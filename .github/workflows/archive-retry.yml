@@ -1,0 +1,30 @@
+name: Retry pending image archives
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asoom-image-archive
+  cancel-in-progress: false
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Retry queued images (two per request, up to twenty per run)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${APP_URL:?Add APP_URL secret}"
+          : "${CRON_SECRET:?Add CRON_SECRET secret}"
+          for i in $(seq 1 10); do
+            result=$(curl --silent --show-error --fail-with-body --max-time 55 --header "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/archive")
+            echo "$result" | jq '{queued, sent, removed}'
+            queued=$(echo "$result" | jq -r '.queued')
+            sent=$(echo "$result" | jq -r '.sent')
+            if [ "$queued" -lt 2 ] || [ "$sent" -eq 0 ]; then break; fi
+          done

@@ -1,0 +1,208 @@
+import { chromium } from "playwright";
+import Chromium, { inflate } from "@sparticuz/chromium";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import assert from "node:assert/strict";
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Portable Chromium for restricted Linux CI; use local Chrome via CHROME_PATH if preferred.
+const libs = await inflate(
+  path.join(root, "node_modules/@sparticuz/chromium/bin/al2023.tar.br"),
+);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || (await Chromium.executablePath()),
+  args: Chromium.args,
+  env: {
+    ...process.env,
+    LD_LIBRARY_PATH: `${libs}/lib:${process.env.LD_LIBRARY_PATH || ""}`,
+  },
+});
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 1000 },
+  acceptDownloads: true,
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const base = process.env.APP_TEST_URL || "http://localhost:3000";
+const check = async (text) => {
+  await page
+    .getByText(text, { exact: false })
+    .first()
+    .waitFor({ state: "visible" });
+  console.log(`✓ ${text}`);
+};
+try {
+  await page.goto(base, { waitUntil: "networkidle" });
+  await check("يومك مليء بالإنجازات");
+  await page
+    .getByRole("button", { name: "ريال يمني YER", exact: true })
+    .click();
+  await check("18,000");
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "الطلبات", exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("textbox", { name: "ابحثي باسم العميل، رقم الطلب أو المنتج…" })
+    .fill("iPhone");
+  assert.equal(await page.locator("tbody tr").count(), 3);
+  console.log("✓ Order search filters results");
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "العملاء", exact: true })
+    .click();
+  await page.getByRole("button", { name: "إضافة عميل", exact: true }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.locator("[name=name]").fill("عميلة تجربة");
+  await page.waitForTimeout(1300);
+  assert.equal(
+    await dialog
+      .locator("[name=name]")
+      .evaluate((el) => el === document.activeElement),
+    true,
+    "Live clock must not steal dialog input focus",
+  );
+  await dialog.locator("[name=phone]").fill("967777999999");
+  await dialog.locator("[name=city]").fill("عدن");
+  await dialog.getByRole("button", { name: "حفظ العميل", exact: true }).click();
+  await check("تم حفظ بيانات العميل");
+  await check("عميلة تجربة");
+  await page
+    .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+    .click();
+  dialog = page.getByRole("dialog");
+  const id = await dialog
+    .locator("[name=customerId] option")
+    .evaluateAll(
+      (nodes) => nodes.find((n) => n.textContent === "عميلة تجربة").value,
+    );
+  await dialog.locator("[name=customerId]").selectOption(id);
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles(path.join(root, "public/icons/icon-192.png"));
+  await dialog.locator(".image-preview img").waitFor();
+  await dialog.locator("[name=product]").fill("منتج اختبار المتصفح");
+  await dialog.locator("[name=total]").fill("200");
+  await dialog.locator("[name=cost]").fill("120");
+  await dialog.locator("[name=initialPaid]").fill("100");
+  await dialog.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+  await check("تمت إضافة الطلب بنجاح");
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "الطلبات", exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("textbox", { name: "ابحثي باسم العميل، رقم الطلب أو المنتج…" })
+    .fill("منتج اختبار المتصفح");
+  await page.locator(".order-link").first().click();
+  dialog = page.getByRole("dialog");
+  await check("تفاصيل الطلب والفاتورة");
+  const downloadPromise = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
+    .click();
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /^AS-\d+\.png$/);
+  console.log("✓ Invoice PNG downloads");
+  await dialog.getByRole("button", { name: "تسجيل دفعة", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("[name=amount]").fill("100");
+  await dialog
+    .getByRole("button", { name: "تأكيد الدفعة", exact: true })
+    .click();
+  await check("تم تسجيل الدفعة وتحديث المتبقي");
+  await page.locator(".order-link").first().click();
+  dialog = page.getByRole("dialog");
+  await check("مدفوع بالكامل");
+  await dialog
+    .getByRole("button", { name: "تعديل بيانات الطلب", exact: true })
+    .click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("[name=product]").fill("منتج اختبار معدّل");
+  await dialog
+    .getByRole("button", { name: "حفظ التعديلات", exact: true })
+    .click();
+  await check("تم تعديل الطلب وتسجيل العملية");
+  await page.reload({ waitUntil: "networkidle" });
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "الطلبات", exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("textbox", { name: "ابحثي باسم العميل، رقم الطلب أو المنتج…" })
+    .fill("منتج اختبار معدّل");
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  console.log("✓ Data persists across reload");
+  await page
+    .locator(".sidebar nav")
+    .getByRole("button", { name: "الإعدادات", exact: true })
+    .click();
+  await page.getByRole("button", { name: "الأقسام", exact: true }).click();
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", { name: "حذف قسم شي إن", exact: true })
+    .click();
+  await check("لا يمكن حذف قسم مرتبط بطلبات");
+  assert.equal(errors.length, 0, errors.join("\n"));
+  const response = await context.request.post(`${base}/api/data`, {
+    data: { action: "load" },
+  });
+  assert.equal(response.status(), 401);
+  console.log("✓ Unauthenticated API is protected");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "الرئيسية", exact: true })
+    .click();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  await page
+    .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+    .click();
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  console.log("✓ Mobile navigation, layout and dialog dismissal");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  for (const name of [
+    "المدفوعات",
+    "الدفعات والشحنات",
+    "التقارير والإحصائيات",
+    "سجل النشاط",
+    "الإعدادات",
+  ]) {
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name, exact: true })
+      .click();
+    await page.locator("h1").waitFor();
+  }
+  console.log("✓ All workspace views render without runtime errors");
+  assert.equal(errors.length, 0, errors.join("\n"));
+  const registered = await page.evaluate(
+    async () =>
+      "serviceWorker" in navigator &&
+      (await navigator.serviceWorker.getRegistrations()).length > 0,
+  );
+  if (registered) {
+    await page.reload({ waitUntil: "networkidle" });
+    await context.setOffline(true);
+    await page.goto(`${base}/?offline-check=1`);
+    await check("نلتقي عند عودة الاتصال");
+    await context.setOffline(false);
+    console.log(
+      "✓ Production PWA provides an offline fallback without caching financial pages",
+    );
+  }
+  console.log("All browser smoke checks passed.");
+} finally {
+  await context.close();
+  await browser.close();
+}
