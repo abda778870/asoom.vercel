@@ -1,0 +1,1275 @@
+"use client";
+import { useState } from "react";
+import {
+  ArrowDownLeft,
+  ArrowUpLeft,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  Filter,
+  ImageOff,
+  Layers3,
+  LogOut,
+  MessageCircle,
+  MoreHorizontal,
+  Package,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Shirt,
+  Smartphone,
+  Trash2,
+  Truck,
+  Users,
+  Wallet,
+} from "lucide-react";
+import {
+  Currency,
+  currencyLabel,
+  dateLabel,
+  invoiceText,
+  money,
+  Order,
+  paidFor,
+  remaining,
+  Status,
+  statusLabel,
+  tagLabel,
+  totals,
+  whatsappLink,
+} from "@/lib/domain";
+import { ViewProps } from "./sales-app";
+import {
+  Amount,
+  Avatar,
+  Badge,
+  CurrencySelect,
+  Empty,
+  ProductIcon,
+  SectionHead,
+  Toggle,
+  ViewAll,
+} from "./ui";
+import { isConfigured } from "@/lib/supabase";
+export function OrderTable(
+  props: ViewProps & { orders: Order[]; compact?: boolean },
+) {
+  const { data, orders, open, mutate, notify, profile, compact } = props;
+  return orders.length ? (
+    <div className="table-scroll">
+      <table className={`orders-table ${compact ? "compact" : ""}`}>
+        <thead>
+          <tr>
+            <th>الطلب</th>
+            <th>العميل</th>
+            <th>القسم</th>
+            <th>المبلغ الإجمالي</th>
+            <th>المدفوع / المتبقي</th>
+            <th>حالة الطلب</th>
+            <th>الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o, i) => {
+            const customer = data.customers.find((c) => c.id === o.customerId);
+            const dept = data.departments.find((d) => d.id === o.departmentId);
+            const paid = paidFor(o.id, data.payments),
+              due = remaining(o, data.payments);
+            return (
+              <tr key={o.id}>
+                <td>
+                  <button
+                    className="order-link"
+                    onClick={() => open({ type: "invoice", order: o })}
+                  >
+                    {o.image ? (
+                      <img
+                        className="product-thumb"
+                        src={o.image}
+                        alt={o.product}
+                      />
+                    ) : (
+                      <ProductIcon phone={dept?.kind === "phone"} />
+                    )}
+                    <span>
+                      <b dir="ltr">#AS-{o.number}</b>
+                      <small>{o.product}</small>
+                    </span>
+                  </button>
+                </td>
+                <td>
+                  <div className="table-customer">
+                    <Avatar name={customer?.name || "عميل"} index={i} />
+                    <div>
+                      <b>{customer?.name}</b>
+                      <small>{dateLabel(o.createdAt)}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span
+                    className={`department-tag ${dept?.kind === "phone" ? "blue" : "pink"}`}
+                  >
+                    {dept?.kind === "phone" ? (
+                      <Smartphone size={12} />
+                    ) : (
+                      <Shirt size={12} />
+                    )}{" "}
+                    {dept?.name || "قسم"}
+                  </span>
+                </td>
+                <td>
+                  <Amount value={money(o.total)} currency={o.currency} />
+                </td>
+                <td>
+                  <div className="payment-split">
+                    <span>
+                      {money(paid)} <small>مدفوع</small>
+                    </span>
+                    <span className={due ? "due" : "settled"}>
+                      {due ? (
+                        `${money(due)} متبقي`
+                      ) : (
+                        <>
+                          <Check size={11} />
+                          مدفوع بالكامل
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <Badge status={o.status} />
+                </td>
+                <td>
+                  <div className="table-actions">
+                    <a
+                      className="whatsapp-btn"
+                      title="إرسال الفاتورة عبر واتساب"
+                      aria-label={`إرسال فاتورة ${o.number} عبر واتساب`}
+                      target="_blank"
+                      rel="noreferrer"
+                      href={whatsappLink(
+                        customer?.phone || "",
+                        invoiceText(o, customer!, data.payments),
+                      )}
+                    >
+                      <MessageCircle size={17} />
+                    </a>
+                    <button
+                      className="icon-btn"
+                      aria-label={`عرض الطلب ${o.number}`}
+                      onClick={() => open({ type: "invoice", order: o })}
+                    >
+                      <MoreHorizontal size={19} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  ) : (
+    <Empty
+      title="لا توجد طلبات بعد"
+      action={
+        <button className="btn primary" onClick={() => open({ type: "order" })}>
+          <Plus size={16} />
+          إضافة أول طلب
+        </button>
+      }
+    />
+  );
+}
+function SearchField({
+  value,
+  onChange,
+  placeholder = "ابحثي باسم العميل، رقم الطلب أو المنتج…",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <div className="search-field">
+      <Search size={17} />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      {value && (
+        <button onClick={() => onChange("")} aria-label="مسح البحث">
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+export function OrdersView(props: ViewProps) {
+  const { data, currency, setCurrency } = props;
+  const [q, setQ] = useState(""),
+    [status, setStatus] = useState("all"),
+    [dept, setDept] = useState("all"),
+    [page, setPage] = useState(1),
+    [onlyDue, setOnlyDue] = useState(false);
+  const filtered = data.orders.filter(
+    (o) =>
+      (status === "all" || o.status === status) &&
+      (dept === "all" || o.departmentId === dept) &&
+      (!onlyDue || remaining(o, data.payments) > 0) &&
+      `${o.number} ${o.product} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  );
+  const reset = (fn: () => void) => {
+    fn();
+    setPage(1);
+  };
+  return (
+    <>
+      <div className="order-summary">
+        <div>
+          <span className="summary-icon purple">
+            <Package size={23} />
+          </span>
+          <p>
+            كل الطلبات<strong>{data.orders.length}</strong>
+          </p>
+        </div>
+        <div>
+          <span className="summary-icon orange">
+            <Layers3 size={23} />
+          </span>
+          <p>
+            قيد التجهيز
+            <strong>
+              {data.orders.filter((o) => o.status === "pending").length}
+            </strong>
+          </p>
+        </div>
+        <div>
+          <span className="summary-icon blue">
+            <Truck size={23} />
+          </span>
+          <p>
+            في الشحن
+            <strong>
+              {data.orders.filter((o) => o.status === "shipping").length}
+            </strong>
+          </p>
+        </div>
+        <div>
+          <span className="summary-icon green">
+            <Check size={23} />
+          </span>
+          <p>
+            تم التسليم
+            <strong>
+              {data.orders.filter((o) => o.status === "completed").length}
+            </strong>
+          </p>
+        </div>
+      </div>
+      <section className="panel">
+        <div className="list-toolbar">
+          <SearchField value={q} onChange={(v) => reset(() => setQ(v))} />
+          <select
+            aria-label="تصفية حسب القسم"
+            value={dept}
+            onChange={(e) => reset(() => setDept(e.target.value))}
+          >
+            <option value="all">كل الأقسام</option>
+            {data.departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className={`btn ${onlyDue ? "primary" : "secondary"}`}
+            onClick={() => reset(() => setOnlyDue(!onlyDue))}
+          >
+            <Filter size={15} />
+            غير المسدد
+          </button>
+        </div>
+        <div className="list-tabs">
+          {["all", "pending", "shipping", "completed", "cancelled"].map((s) => (
+            <button
+              key={s}
+              className={status === s ? "active" : ""}
+              onClick={() => reset(() => setStatus(s))}
+            >
+              {s === "all" ? "جميع الطلبات" : statusLabel[s as Status]}
+              <span>
+                {
+                  data.orders.filter((o) => s === "all" || o.status === s)
+                    .length
+                }
+              </span>
+            </button>
+          ))}
+        </div>
+        <OrderTable
+          {...props}
+          orders={filtered.slice((page - 1) * 8, page * 8)}
+        />
+        <div className="pagination">
+          <span>
+            عرض{" "}
+            {filtered.length
+              ? Math.min((page - 1) * 8 + 1, filtered.length)
+              : 0}
+            –{Math.min(page * 8, filtered.length)} من {filtered.length} طلب
+          </span>
+          <div>
+            <button
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+              aria-label="الصفحة السابقة"
+            >
+              <ChevronRight size={17} />
+            </button>
+            <span>
+              {page} / {Math.max(1, Math.ceil(filtered.length / 8))}
+            </span>
+            <button
+              disabled={page * 8 >= filtered.length}
+              onClick={() => setPage(page + 1)}
+              aria-label="الصفحة التالية"
+            >
+              <ChevronLeft size={17} />
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+export function CustomersView(props: ViewProps) {
+  const { data, open } = props;
+  const [q, setQ] = useState(""),
+    [tag, setTag] = useState("all");
+  const customers = data.customers.filter(
+    (c) =>
+      (tag === "all" || c.tag === tag) &&
+      `${c.name} ${c.phone} ${c.city}`.includes(q),
+  );
+  return (
+    <>
+      <div className="view-toolbar">
+        <SearchField
+          value={q}
+          onChange={setQ}
+          placeholder="ابحثي باسم العميل أو رقم الهاتف…"
+        />
+        <select
+          value={tag}
+          onChange={(e) => setTag(e.target.value)}
+          aria-label="تصنيف العميل"
+        >
+          <option value="all">كل التصنيفات</option>
+          {Object.entries(tagLabel).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <button
+          className="btn primary"
+          onClick={() => open({ type: "customer" })}
+        >
+          <Plus size={17} />
+          إضافة عميل
+        </button>
+      </div>
+      <div className="customer-grid">
+        {customers.map((c, i) => {
+          const orders = data.orders.filter(
+            (o) => o.customerId === c.id && o.status !== "cancelled",
+          );
+          return (
+            <article className="panel customer-card" key={c.id}>
+              <div className="customer-card-top">
+                <Avatar name={c.name} index={i} />
+                <span className={`customer-tag ${c.tag}`}>
+                  <i />
+                  {tagLabel[c.tag]}
+                </span>
+              </div>
+              <h3>{c.name}</h3>
+              <p>
+                {c.city || "لم يحدد العنوان"} <span>·</span>{" "}
+                <b dir="ltr">+{c.phone}</b>
+              </p>
+              <div className="customer-totals">
+                <div>
+                  <span>عدد الطلبات</span>
+                  <strong>{orders.length}</strong>
+                </div>
+                <div>
+                  <span>المبالغ المتبقية</span>
+                  {(["SAR", "YER", "USD"] as Currency[]).map((cur) => {
+                    const due = orders
+                      .filter((o) => o.currency === cur)
+                      .reduce((s, o) => s + remaining(o, data.payments), 0);
+                    return due > 0 ? (
+                      <strong key={cur}>
+                        {money(due)} <small>{currencyLabel[cur]}</small>
+                      </strong>
+                    ) : null;
+                  })}
+                  {orders.every((o) => remaining(o, data.payments) === 0) && (
+                    <strong className="green-text">لا توجد مستحقات</strong>
+                  )}
+                </div>
+              </div>
+              <div className="customer-card-actions">
+                <button
+                  className="btn secondary"
+                  onClick={() => open({ type: "customer", id: c.id })}
+                >
+                  تعديل البيانات
+                </button>
+                <a
+                  className="btn whatsapp"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={whatsappLink(c.phone, `مرحباً ${c.name}، معك أسوم 💜`)}
+                >
+                  <MessageCircle size={16} />
+                  واتساب
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {!customers.length && <Empty title="لم نجد عملاء مطابقين" />}
+    </>
+  );
+}
+export function PaymentsView(props: ViewProps) {
+  const { data, currency, setCurrency, open, profile } = props;
+  const [tab, setTab] = useState("payments");
+  const stats = totals(data, currency);
+  const payments = data.payments.filter(
+    (p) => data.orders.find((o) => o.id === p.orderId)?.currency === currency,
+  );
+  return (
+    <>
+      <div className="view-toolbar">
+        <CurrencySelect value={currency} onChange={setCurrency} />
+        <div className="button-row">
+          {profile.role === "admin" && (
+            <button
+              className="btn secondary"
+              onClick={() => open({ type: "expense" })}
+            >
+              <Plus size={16} />
+              تسجيل مصروف
+            </button>
+          )}
+          <button
+            className="btn primary"
+            onClick={() => open({ type: "payment" })}
+          >
+            <Plus size={16} />
+            تسجيل دفعة
+          </button>
+        </div>
+      </div>
+      <div className="financial-grid">
+        {[
+          {
+            name: "إجمالي التحصيل",
+            value: stats.paid,
+            tone: "green",
+            icon: Wallet,
+          },
+          {
+            name: "متبقي على العملاء",
+            value: stats.due,
+            tone: "orange",
+            icon: CreditCard,
+          },
+          {
+            name: "المصاريف الجانبية",
+            value: stats.expenses,
+            tone: "purple",
+            icon: ArrowUpLeft,
+          },
+        ]
+          .filter(
+            (item) =>
+              item.name !== "المصاريف الجانبية" ||
+              profile.role === "admin" ||
+              profile.permissions.profit,
+          )
+          .map((item) => (
+            <article key={item.name} className={`stat-card ${item.tone}`}>
+              <div className="stat-top">
+                <span>{item.name}</span>
+                <span className="stat-icon">
+                  <item.icon size={22} />
+                </span>
+              </div>
+              <div className="stat-value">
+                {money(item.value)}
+                <small>{currencyLabel[currency]}</small>
+              </div>
+            </article>
+          ))}
+      </div>
+      <section className="panel">
+        <div className="list-tabs">
+          <button
+            className={tab === "payments" ? "active" : ""}
+            onClick={() => setTab("payments")}
+          >
+            سجل الدفعات <span>{payments.length}</span>
+          </button>
+          {profile.role === "admin" && (
+            <button
+              className={tab === "expenses" ? "active" : ""}
+              onClick={() => setTab("expenses")}
+            >
+              المصروفات
+            </button>
+          )}
+        </div>
+        {tab === "payments" ? (
+          payments.length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>الطلب</th>
+                    <th>العميل</th>
+                    <th>المبلغ</th>
+                    <th>التاريخ</th>
+                    <th>بواسطة</th>
+                    <th>السند</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p) => {
+                    const o = data.orders.find((o) => o.id === p.orderId)!;
+                    return (
+                      <tr key={p.id}>
+                        <td>
+                          <button
+                            className="text-btn"
+                            onClick={() => open({ type: "invoice", order: o })}
+                          >
+                            #AS-{o.number}
+                          </button>
+                        </td>
+                        <td>
+                          {
+                            data.customers.find((c) => c.id === o.customerId)
+                              ?.name
+                          }
+                        </td>
+                        <td className="green-text">
+                          + {money(p.amount)} {currencyLabel[currency]}
+                        </td>
+                        <td>{dateLabel(p.createdAt)}</td>
+                        <td>{p.createdBy}</td>
+                        <td>
+                          {p.receipt ? (
+                            <a
+                              href={p.receipt}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-btn"
+                            >
+                              عرض السند <ArrowUpLeft size={14} />
+                            </a>
+                          ) : (
+                            <span className="muted">بدون سند</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty title="لا توجد دفعات بهذه العملة" />
+          )
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>المصروف</th>
+                  <th>المبلغ</th>
+                  <th>التاريخ</th>
+                  <th>بواسطة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.expenses
+                  .filter((e) => e.currency === currency)
+                  .map((e) => (
+                    <tr key={e.id}>
+                      <td>{e.title}</td>
+                      <td>
+                        {money(e.amount)} {currencyLabel[currency]}
+                      </td>
+                      <td>{dateLabel(e.createdAt)}</td>
+                      <td>{e.createdBy}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+export function BatchesView(props: ViewProps) {
+  const { data, mutate, notify } = props;
+  const [busy, setBusy] = useState("");
+  const batches = Array.from(
+    new Set(
+      data.orders
+        .filter((o) => o.batch)
+        .map((o) => `${o.departmentId}|${o.batch}`),
+    ),
+  );
+  return (
+    <>
+      <div className="info-banner">
+        <Layers3 size={20} />
+        <div>
+          <strong>شحنة واحدة، تحديث واحد.</strong>
+          <p>
+            اجمعي طلبات شي إن برقم دفعة واحد عند إضافة الطلب. حدّثي جميع طلباتها
+            هنا بضغطة زر.
+          </p>
+        </div>
+      </div>
+      <div className="batch-grid">
+        {batches.map((key) => {
+          const [departmentId, batch] = key.split("|");
+          const orders = data.orders.filter(
+            (o) => o.batch === batch && o.departmentId === departmentId,
+          );
+          const statuses = Array.from(new Set(orders.map((o) => o.status)));
+          return (
+            <section key={key} className="panel batch-card">
+              <div className="batch-head">
+                <span className="batch-icon">
+                  <Layers3 size={25} />
+                </span>
+                <div>
+                  <h3 dir="ltr">{batch}</h3>
+                  <p>
+                    {data.departments.find((d) => d.id === departmentId)?.name}{" "}
+                    · {orders.length} طلبات
+                  </p>
+                </div>
+                {statuses.length === 1 ? (
+                  <Badge status={statuses[0]} />
+                ) : (
+                  <span className="badge pending">حالات متعددة</span>
+                )}
+              </div>
+              <div className="batch-customers">
+                {orders.slice(0, 6).map((o, i) => (
+                  <Avatar
+                    key={o.id}
+                    name={
+                      data.customers.find((c) => c.id === o.customerId)?.name ||
+                      "عميل"
+                    }
+                    index={i}
+                  />
+                ))}
+                <span>{orders.length} عملاء بانتظار الفرحة</span>
+              </div>
+              <div className="batch-progress">
+                <span
+                  style={{
+                    width: `${(orders.filter((o) => o.status === "completed").length / orders.length) * 100}%`,
+                  }}
+                />
+              </div>
+              <div className="batch-detail">
+                <span>تم التسليم</span>
+                <strong>
+                  {orders.filter((o) => o.status === "completed").length} /{" "}
+                  {orders.length}
+                </strong>
+              </div>
+              <label>
+                تحديث حالة كل الطلبات
+                <select
+                  disabled={busy === key}
+                  value=""
+                  onChange={async (e) => {
+                    if (!e.target.value) return;
+                    if (
+                      !confirm(
+                        `تحديث ${orders.length} طلبات في الدفعة ${batch} إلى ${statusLabel[e.target.value as Status]}؟`,
+                      )
+                    )
+                      return;
+                    setBusy(key);
+                    try {
+                      await mutate("batch", {
+                        batch,
+                        departmentId,
+                        status: e.target.value,
+                      });
+                      notify("تم تحديث جميع طلبات الدفعة");
+                    } catch (e) {
+                      notify((e as Error).message);
+                    } finally {
+                      setBusy("");
+                    }
+                  }}
+                >
+                  <option value="">اختاري الحالة الجديدة</option>
+                  {Object.entries(statusLabel).map(([s, l]) => (
+                    <option value={s} key={s}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          );
+        })}
+      </div>
+      {!batches.length && (
+        <Empty
+          title="لا توجد شحنات مجمعة"
+          text="أضيفي رقم دفعة إلى طلبات شي إن لتجميعها هنا"
+        />
+      )}
+    </>
+  );
+}
+export function downloadFile(
+  name: string,
+  text: string,
+  type = "application/json",
+) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function ReportsView(props: ViewProps) {
+  const { data, profile, notify } = props;
+  const [period, setPeriod] = useState("all");
+  const since =
+    period === "all" ? undefined : Date.now() - Number(period) * 86400000;
+  const canProfit = profile.role === "admin" || profile.permissions.profit;
+  const exportCsv = () => {
+    const rows = [
+      [
+        "رقم الطلب",
+        "العميل",
+        "المنتج",
+        "العملة",
+        "الإجمالي",
+        "المدفوع",
+        "المتبقي",
+        ...(canProfit ? ["التكلفة"] : []),
+        "الحالة",
+        "التاريخ",
+      ],
+      ...data.orders
+        .filter((o) => !since || new Date(o.createdAt).getTime() >= since)
+        .map((o) => [
+          o.number,
+          data.customers.find((c) => c.id === o.customerId)?.name,
+          o.product,
+          o.currency,
+          o.total,
+          paidFor(o.id, data.payments),
+          remaining(o, data.payments),
+          ...(canProfit ? [o.cost ?? "غير محدد"] : []),
+          statusLabel[o.status],
+          o.createdAt.slice(0, 10),
+        ]),
+    ];
+    const safe = (x: unknown) => {
+      let s = String(x ?? "");
+      if (/^[=+@\-\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replaceAll('"', '""')}"`;
+    };
+    downloadFile(
+      `asoom-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      "\ufeff" + rows.map((row) => row.map(safe).join(",")).join("\r\n"),
+      "text/csv;charset=utf-8",
+    );
+    notify("تم تصدير التقرير بنجاح");
+  };
+  return (
+    <>
+      <div className="view-toolbar">
+        <div className="info-inline">
+          <ShieldCheck size={19} />
+          كل عملة مستقلة، دون تحويل أو خلط
+        </div>
+        <div className="button-row">
+          <select
+            aria-label="فترة التقرير"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          >
+            <option value="all">كل الفترات</option>
+            <option value="30">آخر 30 يوماً</option>
+            <option value="7">آخر 7 أيام</option>
+          </select>
+          <button className="btn primary" onClick={exportCsv}>
+            <FileSpreadsheet size={17} />
+            تصدير Excel / CSV
+          </button>
+        </div>
+      </div>
+      <div className="report-grid">
+        {(["SAR", "YER", "USD"] as Currency[]).map((cur) => {
+          const s = totals(data, cur, since);
+          return (
+            <section className="panel report-card" key={cur}>
+              <div className="report-currency">
+                <span>
+                  {cur === "SAR" ? "🇸🇦" : cur === "YER" ? "🇾🇪" : "💵"}
+                </span>
+                <div>
+                  <h3>
+                    {cur === "SAR"
+                      ? "الريال السعودي"
+                      : cur === "YER"
+                        ? "الريال اليمني"
+                        : "الدولار الأمريكي"}
+                  </h3>
+                  <small>
+                    {cur} · {s.count} طلبات
+                  </small>
+                </div>
+              </div>
+              <div className="report-total">
+                <span>إجمالي المبيعات</span>
+                <strong>
+                  {money(s.sales)} <small>{currencyLabel[cur]}</small>
+                </strong>
+              </div>
+              <div className="report-rows">
+                <div>
+                  <span>تم تحصيله</span>
+                  <b className="green-text">{money(s.paid)}</b>
+                </div>
+                <div>
+                  <span>مستحق على العملاء</span>
+                  <b className="orange-text">{money(s.due)}</b>
+                </div>
+                <div>
+                  {canProfit && (
+                    <>
+                      <span>المصاريف الجانبية</span>
+                      <b>{money(s.expenses)}</b>
+                    </>
+                  )}
+                </div>
+                {canProfit && (
+                  <div className="profit-row">
+                    <span>صافي الربح التعاقدي</span>
+                    <b>
+                      {money(s.profit)} {currencyLabel[cur]}
+                    </b>
+                  </div>
+                )}
+              </div>
+              {s.unknownCosts > 0 && canProfit && (
+                <p className="form-note">
+                  الربح لا يشمل {s.unknownCosts} طلبات لم تُحدّد تكلفتها.
+                </p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <div className="info-banner">
+        <FileSpreadsheet size={23} />
+        <div>
+          <strong>صورة أوضح لأعمالك</strong>
+          <p>
+            الربح التعاقدي = قيمة الطلبات غير الملغاة ذات التكلفة المحددة −
+            تكلفتها − المصاريف. لا يمثّل السيولة النقدية. التحصيل والمتبقي
+            للطلبات المنشأة خلال الفترة المختارة.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+export function ActivityView({ data }: ViewProps) {
+  const [q, setQ] = useState("");
+  const activities = data.activities.filter((a) =>
+    `${a.user} ${a.text}`.includes(q),
+  );
+  return (
+    <section className="panel">
+      <div className="list-toolbar">
+        <SearchField
+          value={q}
+          onChange={setQ}
+          placeholder="ابحثي في النشاطات أو باسم الموظفة…"
+        />
+        <span className="muted">{activities.length} عملية مسجلة</span>
+      </div>
+      <div className="timeline">
+        {activities.map((a) => (
+          <div key={a.id} className="timeline-item">
+            <span className={`activity-icon ${a.kind}`}>
+              {a.kind === "payment" ? (
+                <Wallet size={19} />
+              ) : a.kind === "order" ? (
+                <Package size={19} />
+              ) : (
+                <Settings size={19} />
+              )}
+            </span>
+            <div>
+              <p>
+                <strong>{a.user}</strong> {a.text}
+              </p>
+              <small>
+                {new Intl.DateTimeFormat("ar", {
+                  dateStyle: "full",
+                  timeStyle: "short",
+                  timeZone: "Asia/Aden",
+                }).format(new Date(a.createdAt))}
+              </small>
+            </div>
+            <span className="timeline-badge">
+              {a.kind === "payment"
+                ? "عملية مالية"
+                : a.kind === "order"
+                  ? "طلب جديد"
+                  : "تحديث"}
+            </span>
+          </div>
+        ))}
+      </div>
+      {!activities.length && <Empty title="لا يوجد نشاط مطابق" />}
+    </section>
+  );
+}
+export function SettingsView(
+  props: ViewProps & { onLogout: () => void; onInstall: () => void },
+) {
+  const { data, profile, open, mutate, notify, onLogout, onInstall } = props;
+  const [tab, setTab] = useState("general");
+  const tabs =
+    profile.role === "admin"
+      ? [
+          ["general", "عام"],
+          ["departments", "الأقسام"],
+          ["team", "فريق العمل"],
+          ["backup", "النسخ الاحتياطي"],
+        ]
+      : [["general", "عام"]];
+  return (
+    <section className="panel settings-panel">
+      <div className="list-tabs">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            className={tab === id ? "active" : ""}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="settings-content">
+        {tab === "general" ? (
+          <>
+            <div className="settings-profile">
+              <Avatar name={profile.name} />
+              <div>
+                <h2>{profile.name}</h2>
+                <p>
+                  {profile.role === "admin"
+                    ? "مديرة النظام · جميع الصلاحيات"
+                    : "موظفة مبيعات"}{" "}
+                  <span dir="ltr">@{profile.username}</span>
+                </p>
+              </div>
+              <ShieldCheck size={28} />
+            </div>
+            <div className="setting-row">
+              <div>
+                <h4>تثبيت تطبيق أسوم</h4>
+                <p>تجربة أقرب إليك، مباشرة من شاشتك الرئيسية.</p>
+              </div>
+              <button className="btn secondary" onClick={onInstall}>
+                <Download size={16} />
+                تثبيت التطبيق
+              </button>
+            </div>
+            <div className="setting-row">
+              <div>
+                <h4>لغة النظام</h4>
+                <p>العربية · اتجاه من اليمين إلى اليسار · توقيت عدن (UTC+3)</p>
+              </div>
+              <span className="badge completed">العربية</span>
+            </div>
+            <div className="setting-row">
+              <div>
+                <h4>حالة الاتصال</h4>
+                <p>
+                  {isConfigured
+                    ? "متصل بقاعدة بيانات Supabase. صلاحيات محمية على مستوى قاعدة البيانات."
+                    : "وضع تجريبي محلي. البيانات معزولة على هذا المتصفح وليست قاعدة بيانات فعلية."}
+                </p>
+              </div>
+              <span
+                className={`badge ${isConfigured ? "completed" : "pending"}`}
+              >
+                {isConfigured ? "متصل" : "تجريبي"}
+              </span>
+            </div>
+            <div className="setting-row">
+              <div>
+                <h4>{isConfigured ? "تسجيل الخروج" : "البدء من جديد"}</h4>
+                <p>
+                  {isConfigured
+                    ? "إنهاء جلستك الحالية على هذا الجهاز."
+                    : "إعادة تعيين البيانات التجريبية الأصلية وحذف التعديلات المحلية."}
+                </p>
+              </div>
+              <button className="btn danger-light" onClick={onLogout}>
+                <LogOut size={16} />
+                {isConfigured ? "تسجيل الخروج" : "إعادة تعيين"}
+              </button>
+            </div>
+          </>
+        ) : tab === "departments" ? (
+          <>
+            <SectionHead
+              title="أقسام متجرك"
+              sub="أضيفي أقساماً تناسب تجارتك، بلا حدود"
+              action={
+                <button
+                  className="btn primary"
+                  onClick={() => open({ type: "department" })}
+                >
+                  <Plus size={16} />
+                  قسم جديد
+                </button>
+              }
+            />
+            {data.departments.map((d) => (
+              <div key={d.id} className="setting-row">
+                <div className="department-setting">
+                  <ProductIcon phone={d.kind === "phone"} />
+                  <div>
+                    <h4>{d.name}</h4>
+                    <p>
+                      {
+                        data.orders.filter((o) => o.departmentId === d.id)
+                          .length
+                      }{" "}
+                      طلب مرتبط
+                    </p>
+                  </div>
+                </div>
+                <div className="button-row">
+                  <button
+                    className="btn secondary"
+                    onClick={() => open({ type: "department", id: d.id })}
+                  >
+                    تعديل
+                  </button>
+                  <button
+                    className="icon-btn danger-text"
+                    aria-label={`حذف قسم ${d.name}`}
+                    onClick={async () => {
+                      if (!confirm("حذف هذا القسم؟")) return;
+                      try {
+                        await mutate("deleteDepartment", { id: d.id });
+                        notify("تم حذف القسم");
+                      } catch (e) {
+                        notify((e as Error).message);
+                      }
+                    }}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </>
+        ) : tab === "team" ? (
+          <>
+            <SectionHead
+              title="فريق عملك"
+              sub="امنحي كل موظفة الصلاحيات التي تحتاجها فقط"
+              action={
+                <button
+                  className="btn primary"
+                  onClick={() => open({ type: "staff" })}
+                >
+                  <Plus size={16} />
+                  إضافة موظفة
+                </button>
+              }
+            />
+            {!isConfigured && (
+              <div className="info-banner small">
+                <ShieldCheck size={18} />
+                <p>
+                  الحسابات هنا للعرض التجريبي فقط. إنشاء دخول فعلي يتطلب ربط
+                  Supabase.
+                </p>
+              </div>
+            )}
+            {data.profiles.map((p, i) => (
+              <div className="staff-card" key={p.id}>
+                <div className="staff-top">
+                  <Avatar name={p.name} index={i} />
+                  <div>
+                    <h4>
+                      {p.name}{" "}
+                      {p.role === "admin" && (
+                        <span className="role-tag">أدمن</span>
+                      )}
+                    </h4>
+                    <p dir="ltr">@{p.username}</p>
+                  </div>
+                  {p.role !== "admin" && (
+                    <Toggle
+                      label={`تفعيل ${p.name}`}
+                      checked={p.active}
+                      onChange={async (active) => {
+                        try {
+                          await mutate("staff", { ...p, active });
+                          notify(
+                            active ? "تم تفعيل الحساب" : "تم تعطيل الحساب",
+                          );
+                        } catch (e) {
+                          notify((e as Error).message);
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="staff-permissions">
+                  {(
+                    [
+                      ["add", "إضافة وتحديث الطلبات"],
+                      ["payment", "تسجيل دفعة"],
+                      ["delete", "حذف البيانات والصور"],
+                      ["profit", "رؤية الأرباح"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key}>
+                      <span>{label}</span>
+                      <Toggle
+                        label={`${p.name}: ${label}`}
+                        checked={p.permissions[key]}
+                        disabled={p.role === "admin"}
+                        onChange={async (value) => {
+                          try {
+                            await mutate("staff", {
+                              ...p,
+                              permissions: { ...p.permissions, [key]: value },
+                            });
+                            notify("تم تحديث الصلاحيات");
+                          } catch (e) {
+                            notify((e as Error).message);
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>
+        ) : (
+          <>
+            <SectionHead
+              title="بياناتك تستحق الأمان"
+              sub="تصدير يدوي الآن، ونسخة يومية بعد إعداد GitHub Actions"
+            />
+            <div className="backup-card">
+              <div className="backup-illustration">
+                <ShieldCheck size={42} />
+              </div>
+              <h3>نسخة إضافية… راحة بال أكثر.</h3>
+              <p>
+                تصدير بياناتك المحمّلة بصيغة JSON (آخر 1000 نشاط). الصور المرتبطة
+                بروابط ليست مضمنة في التصدير؛ تُؤرشف منفصلة على تليجرام بعد
+                تهيئته.
+              </p>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  downloadFile(
+                    `asoom-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                    JSON.stringify(
+                      {
+                        version: 1,
+                        exportedAt: new Date().toISOString(),
+                        data,
+                      },
+                      null,
+                      2,
+                    ),
+                  );
+                  notify("تم تنزيل نسخة بياناتك");
+                }}
+              >
+                <Download size={17} />
+                تنزيل نسخة احتياطية
+              </button>
+            </div>
+            <div className="info-banner">
+              <Layers3 size={22} />
+              <div>
+                <strong>تكامل تليجرام والنسخ اليومي</strong>
+                {data.integration && (
+                  <p>
+                    إعدادات تليجرام:{" "}
+                    {data.integration.telegramConfigured
+                      ? "مضافة على الخادم (راجعي الاستلام في القناة)"
+                      : "لم تُضبط بعد"}{" "}
+                    · صور بانتظار الأرشفة: {data.integration.pendingImages}
+                  </p>
+                )}
+                <p>
+                  اضبطي متغيرات TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID في Vercel،
+                  وأسرار قاعدة البيانات في GitHub كما هو موضح في دليل المشروع.
+                  هذه الشاشة لا تفترض نجاح الربط قبل التهيئة.
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

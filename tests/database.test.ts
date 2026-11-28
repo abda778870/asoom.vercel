@@ -1,0 +1,231 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+const db = new PGlite();
+const admin = "00000000-0000-4000-8000-000000000001",
+  staff = "00000000-0000-4000-8000-000000000002";
+const customer = "00000000-0000-4000-8000-000000000003",
+  order = "00000000-0000-4000-8000-000000000004";
+let department = "";
+async function act(user: string) {
+  await db.exec(
+    `reset role;set role authenticated;select set_config('request.jwt.claim.sub','${user}',false);`,
+  );
+}
+async function command(action: string, payload: unknown) {
+  return db.query("select public.app_command($1,$2::jsonb) result", [
+    action,
+    JSON.stringify(payload),
+  ]);
+}
+before(async () => {
+  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create schema storage;
+ create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);`);
+  await db.exec(readFileSync("supabase/migrations/001_asoom.sql", "utf8"));
+  await db.exec(`insert into auth.users values('${admin}'),('${staff}');
+ insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
+ insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
+  const d = await db.query<{ id: string }>(
+    "select id from public.departments where kind='fashion'",
+  );
+  department = d.rows[0].id;
+});
+after(async () => await db.close());
+test("migration compiles; anonymous cannot load app or read tables", async () => {
+  await db.exec("set role anon");
+  await assert.rejects(() => db.query("select public.load_app()"));
+  await assert.rejects(() => db.query("select * from public.orders"));
+});
+test("admin creates order and initial payment in one database transaction", async () => {
+  await act(admin);
+  await command("order", {
+    id: order,
+    customerId: customer,
+    departmentId: department,
+    product: "منتج اختبار",
+    details: "M",
+    batch: "SH-1",
+    quantity: 1,
+    total: 100,
+    cost: 65,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 50,
+  });
+  const r = await db.query<{
+    result: {
+      data: {
+        orders: { total: number; cost: number }[];
+        payments: { amount: number }[];
+      };
+    };
+  }>("select public.load_app() result");
+  assert.equal(r.rows[0].result.data.orders[0].total, 100);
+  assert.equal(r.rows[0].result.data.payments[0].amount, 50);
+  assert.equal(r.rows[0].result.data.orders[0].cost, 65);
+});
+test("database rejects overpayment and rolls back; settlement prevents further payment", async () => {
+  await act(admin);
+  await assert.rejects(() =>
+    command("payment", { orderId: order, amount: 51 }),
+  );
+  await command("payment", { orderId: order, amount: 50 });
+  await assert.rejects(() =>
+    command("payment", { orderId: order, amount: 0.01 }),
+  );
+  const r = await db.query<{
+    result: { data: { payments: { amount: number }[] } };
+  }>("select load_app() result");
+  assert.equal(
+    r.rows[0].result.data.payments.reduce((s, p) => s + p.amount, 0),
+    100,
+  );
+});
+test("editing cannot change a paid order currency or reduce total below collected amount", async () => {
+  await act(admin);
+  const edit = {
+    id: order,
+    product: "منتج معدّل",
+    details: "تفاصيل",
+    batch: "SH-1",
+    quantity: 1,
+    total: 100,
+    cost: 65,
+    currency: "SAR",
+  };
+  await assert.rejects(() => command("editOrder", { ...edit, total: 99 }));
+  await assert.rejects(() =>
+    command("editOrder", { ...edit, currency: "USD" }),
+  );
+  await command("editOrder", edit);
+});
+test("image cleanup is queued transactionally only after full settlement and confirmed archival", async () => {
+  const image = `${admin}/00000000-0000-4000-8000-000000000099.jpg`;
+  const other = "00000000-0000-4000-8000-000000000005";
+  await db.exec("reset role");
+  await db.query(
+    "insert into storage.objects(bucket_id,name) values('sales-media',$1)",
+    [image],
+  );
+  await db.query("insert into media_archive(path,caption) values($1,'test')", [
+    image,
+  ]);
+  await act(admin);
+  await command("order", {
+    id: other,
+    customerId: customer,
+    departmentId: department,
+    product: "صورة اختبار",
+    details: "",
+    batch: "",
+    quantity: 1,
+    total: 50,
+    cost: 20,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 25,
+    image,
+  });
+  await assert.rejects(() => command("deleteImage", { id: other }));
+  await command("payment", { orderId: other, amount: 25 });
+  await assert.rejects(() => command("deleteImage", { id: other }));
+  await db.exec("reset role");
+  await db.query("update media_archive set status='sent' where path=$1", [
+    image,
+  ]);
+  await act(admin);
+  await command("deleteImage", { id: other });
+  await db.exec("reset role");
+  const rows = await db.query<{ path: string }>("select path from media_gc");
+  assert.ok(rows.rows.some((r) => r.path === image));
+  const original = await db.query<{ image: string | null }>(
+    "select image from orders where id=$1",
+    [other],
+  );
+  assert.equal(original.rows[0].image, null);
+  await act(admin);
+  await command("deleteOrder", { id: other });
+});
+test("staff cannot see costs, directly select cost column, delete, or grant themselves profit access", async () => {
+  await act(staff);
+  const r = await db.query<{
+    result: { data: { orders: { cost: number | null }[] } };
+  }>("select load_app() result");
+  assert.equal(r.rows[0].result.data.orders[0].cost, null);
+  await assert.rejects(() => db.query("select cost from public.orders"));
+  await assert.rejects(() => command("deleteOrder", { id: order }));
+  await assert.rejects(() =>
+    command("staff", {
+      id: staff,
+      permissions: { profit: true },
+      active: true,
+    }),
+  );
+  await assert.rejects(() =>
+    command("expense", { title: "test", amount: 10, currency: "SAR" }),
+  );
+});
+test("forged storage URL rejected and inactive accounts cannot read/write", async () => {
+  await act(staff);
+  await assert.rejects(() =>
+    command("payment", {
+      orderId: order,
+      amount: 1,
+      receipt: "https://evil.example/image.jpg",
+    }),
+  );
+  await act(admin);
+  await command("staff", {
+    id: staff,
+    permissions: { add: true, payment: true, delete: false, profit: false },
+    active: false,
+  });
+  await act(staff);
+  await assert.rejects(() => db.query("select load_app()"));
+  await assert.rejects(() =>
+    command("customer", {
+      name: "test",
+      phone: "967777123456",
+      city: "",
+      tag: "trusted",
+    }),
+  );
+});
+test("FK protects departments and an invalid operation leaves no activity", async () => {
+  await act(admin);
+  await assert.rejects(() => command("deleteDepartment", { id: department }));
+  await assert.rejects(() =>
+    command("order", {
+      customerId: customer,
+      departmentId: department,
+      product: "bad",
+      quantity: 0,
+      total: -1,
+      currency: "SAR",
+      status: "pending",
+      paymentMethod: "delivery",
+      initialPaid: 0,
+    }),
+  );
+  const r = await db.query<{ result: { data: { orders: unknown[] } } }>(
+    "select load_app() result",
+  );
+  assert.equal(r.rows[0].result.data.orders.length, 1);
+});
+test("distributed login limiter denies attempts past configured limit", async () => {
+  await db.exec("reset role");
+  const first = await db.query<{ ok: boolean }>(
+    "select check_rate_limit('test',1,900) ok",
+  );
+  const second = await db.query<{ ok: boolean }>(
+    "select check_rate_limit('test',1,900) ok",
+  );
+  assert.equal(first.rows[0].ok, true);
+  assert.equal(second.rows[0].ok, false);
+});
