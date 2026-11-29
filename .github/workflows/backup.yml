@@ -14,12 +14,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check optional backup settings
+        id: config
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: node scripts/check-automation.mjs backup
       - name: Install PostgreSQL 17 client
+        if: steps.config.outputs.ready == 'true'
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client-17
       - name: Dump, encrypt, and archive privately
+        if: steps.config.outputs.ready == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -28,3 +38,4 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           bash scripts/backup.sh
+          printf '\n## Encrypted database backup completed\n\nAll encrypted backup parts and the checksum were confirmed by Telegram.\n' >> "$GITHUB_STEP_SUMMARY"

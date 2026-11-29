@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpLeft,
   ArrowUpRight,
@@ -23,13 +23,12 @@ import {
   totals,
 } from "@/lib/domain";
 import { ViewProps } from "./sales-app";
-import { Avatar, CurrencySelect, SectionHead, ViewAll } from "./ui";
+import { CurrencySelect, Empty, SectionHead, ViewAll } from "./ui";
 import { OrderTable } from "./views";
 export default function Dashboard(props: ViewProps) {
   const { data, currency, setCurrency, profile, navigate, open } = props;
   const [period, setPeriod] = useState("month"),
     [hover, setHover] = useState<number | null>(null);
-  const now = new Date();
   const days = period === "week" ? 7 : 30;
   const since = businessDayStart(days - 1);
   const stats = totals(data, currency, since);
@@ -92,19 +91,19 @@ export default function Dashboard(props: ViewProps) {
     {
       key: "completed",
       label: "مكتمل",
-      color: "#8066de",
+      color: "#7155dc",
       value: counts.completed,
     },
     {
       key: "shipping",
       label: "في الشحن",
-      color: "#75b5ed",
+      color: "#43a2da",
       value: counts.shipping,
     },
     {
       key: "pending",
       label: "قيد التجهيز",
-      color: "#f0b66f",
+      color: "#f1ad50",
       value: counts.pending,
     },
   ];
@@ -256,10 +255,59 @@ export default function Dashboard(props: ViewProps) {
           </svg>
         </div>
       </section>
+      <section
+        className="quick-panel quick-start"
+        aria-label="الاختصارات السريعة"
+      >
+        <div className="quick-title">
+          <span>
+            <Sparkles size={19} />
+          </span>
+          <div>
+            <h3>ماذا تريدين إنجازه؟</h3>
+            <p>ابدئي مباشرة، بضغطة واحدة</p>
+          </div>
+        </div>
+        <div className="quick-grid">
+          {[
+            { type: "order", label: "طلب جديد", icon: ShoppingBag },
+            { type: "customer", label: "إضافة عميل", icon: Plus },
+            { type: "payment", label: "تسجيل دفعة", icon: Wallet },
+            { type: "expense", label: "تسجيل مصروف", icon: CircleDollarSign },
+          ]
+            .filter(
+              (x) =>
+                profile.role === "admin" ||
+                (x.type === "expense"
+                  ? false
+                  : x.type === "payment"
+                    ? profile.permissions.payment
+                    : profile.permissions.add),
+            )
+            .map((item) => (
+              <button
+                key={item.type}
+                onClick={() =>
+                  open({
+                    type: item.type as
+                      "order" | "customer" | "payment" | "expense",
+                  })
+                }
+              >
+                <item.icon size={20} />
+                <span>{item.label}</span>
+                <ArrowUpLeft size={14} />
+              </button>
+            ))}
+        </div>
+      </section>
       <div className="overview-toolbar">
         <div>
           <h2>
-            نظرة على أعمالك <span>✨</span>
+            نظرة على أعمالك{" "}
+            <span aria-hidden="true">
+              <Sparkles size={16} />
+            </span>
           </h2>
           <p>أرقام واضحة، لقرارات أكثر ثقة</p>
         </div>
@@ -287,7 +335,6 @@ export default function Dashboard(props: ViewProps) {
             icon: Wallet,
             tone: "purple",
             note: `${stats.count} طلب خلال الفترة`,
-            line: "M0 24 L12 23 L23 27 L34 19 L45 22 L56 12 L65 16 L78 5 L90 8",
           },
           {
             label: "المبالغ المستحقة",
@@ -295,7 +342,6 @@ export default function Dashboard(props: ViewProps) {
             icon: Clock3,
             tone: "orange",
             note: `${relevant.filter((o) => o.total > data.payments.filter((p) => p.orderId === o.id).reduce((s, p) => s + p.amount, 0)).length} طلبات بانتظار السداد`,
-            line: "M0 23 L12 18 L23 24 L34 15 L45 19 L56 8 L65 12 L78 8 L90 4",
           },
           {
             label: "صافي الربح",
@@ -308,7 +354,6 @@ export default function Dashboard(props: ViewProps) {
             note: stats.unknownCosts
               ? `بدون ${stats.unknownCosts} طلبات غير محددة التكلفة`
               : "بعد خصم التكاليف والمصاريف",
-            line: "M0 28 L12 25 L23 26 L34 19 L45 22 L56 13 L65 16 L78 5 L90 8",
           },
           {
             label: "إجمالي الطلبات",
@@ -316,7 +361,6 @@ export default function Dashboard(props: ViewProps) {
             icon: ShoppingBag,
             tone: "blue",
             note: `${counts.completed} طلبات مكتملة`,
-            line: "M0 25 L12 25 L23 18 L34 21 L45 13 L56 16 L65 8 L78 11 L90 3",
           },
         ].map((card, i) => (
           <article key={card.label} className={`stat-card ${card.tone}`}>
@@ -332,18 +376,8 @@ export default function Dashboard(props: ViewProps) {
             </div>
             <div className="stat-bottom">
               <span>
-                {i === 1 ? <Clock3 size={12} /> : <ArrowUpRight size={12} />}{" "}
-                {card.note}
+                {i === 1 && <Clock3 size={12} />} {card.note}
               </span>
-              <svg viewBox="0 0 92 34">
-                <path
-                  d={card.line}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-              </svg>
             </div>
           </article>
         ))}
@@ -372,111 +406,118 @@ export default function Dashboard(props: ViewProps) {
             </strong>
             <span>إجمالي الفترة المحددة</span>
           </div>
-          <div className="chart-wrapper" dir="ltr">
-            <svg
-              viewBox="0 0 648 216"
-              role="img"
-              aria-label="رسم المبيعات والتحصيل خلال الفترة"
-            >
-              <defs>
-                <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                  <stop stopColor="#9f83e7" stopOpacity=".2" />
-                  <stop offset="1" stopColor="#9f83e7" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-                <g key={v}>
-                  <line
-                    x1="42"
-                    x2="622"
-                    y1={178 - v * 148}
-                    y2={178 - v * 148}
-                    stroke="#eeedf5"
-                    strokeDasharray="4 5"
-                  />
-                  <text
-                    x="29"
-                    y={182 - v * 148}
-                    textAnchor="end"
-                    fill="#aaa7ba"
-                    fontSize="10"
+          {relevant.length === 0 ? (
+            <Empty
+              title="بانتظار أول طلب"
+              text="ستظهر المبيعات والتحصيل هنا بعد إضافة طلباتك."
+            />
+          ) : (
+            <div className="chart-wrapper" dir="ltr">
+              <svg
+                viewBox="0 0 648 216"
+                role="img"
+                aria-label="رسم المبيعات والتحصيل خلال الفترة"
+              >
+                <defs>
+                  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                    <stop stopColor="#9f83e7" stopOpacity=".2" />
+                    <stop offset="1" stopColor="#9f83e7" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[0, 0.25, 0.5, 0.75, 1].map((v) => (
+                  <g key={v}>
+                    <line
+                      x1="42"
+                      x2="622"
+                      y1={178 - v * 148}
+                      y2={178 - v * 148}
+                      stroke="#eeedf5"
+                      strokeDasharray="4 5"
+                    />
+                    <text
+                      x="29"
+                      y={182 - v * 148}
+                      textAnchor="end"
+                      fill="#aaa7ba"
+                      fontSize="10"
+                    >
+                      {scale * v >= 1000
+                        ? `${money((scale * v) / 1000)}k`
+                        : money(scale * v)}
+                    </text>
+                  </g>
+                ))}
+                <path d={`${salesPath} L606,178 L42,178 Z`} fill="url(#area)" />
+                <path
+                  d={salesPath}
+                  fill="none"
+                  stroke="#7958dc"
+                  strokeWidth="2.7"
+                />
+                <path
+                  d={paidPath}
+                  fill="none"
+                  stroke="#49a8df"
+                  strokeWidth="2.5"
+                  strokeDasharray="5 4"
+                />
+                {chart.map((v, i) => (
+                  <g
+                    key={i}
+                    onMouseEnter={() => setHover(i)}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => setHover(i)}
+                    tabIndex={0}
+                    role="img"
+                    aria-label={`${v.label}: مبيعات ${v.sales}، محصل ${v.paid}`}
                   >
-                    {scale * v >= 1000
-                      ? `${money((scale * v) / 1000)}k`
-                      : money(scale * v)}
-                  </text>
-                </g>
-              ))}
-              <path d={`${salesPath} L606,178 L42,178 Z`} fill="url(#area)" />
-              <path
-                d={salesPath}
-                fill="none"
-                stroke="#9678df"
-                strokeWidth="2.7"
-              />
-              <path
-                d={paidPath}
-                fill="none"
-                stroke="#8fc6ed"
-                strokeWidth="2.5"
-                strokeDasharray="5 4"
-              />
-              {chart.map((v, i) => (
-                <g
-                  key={i}
-                  onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(i)}
-                  tabIndex={0}
-                  role="img"
-                  aria-label={`${v.label}: مبيعات ${v.sales}، محصل ${v.paid}`}
-                >
-                  <rect
-                    x={20 + i * 94}
-                    y="10"
-                    width="70"
-                    height="175"
-                    fill="transparent"
-                  />
-                  <text
-                    x={42 + i * 94}
-                    y="207"
-                    textAnchor="middle"
-                    fill="#a6a2b6"
-                    fontSize="10"
-                  >
-                    {v.label}
-                  </text>
-                  {hover === i && (
-                    <>
-                      <line
-                        x1={42 + i * 94}
-                        x2={42 + i * 94}
-                        y1="20"
-                        y2="178"
-                        stroke="#b5a0de"
-                        strokeDasharray="3 3"
-                      />
-                      <circle
-                        cx={42 + i * 94}
-                        cy={points("sales")[i][1]}
-                        r="5"
-                        fill="#9272da"
-                        stroke="#fff"
-                        strokeWidth="3"
-                      />
-                    </>
-                  )}
-                </g>
-              ))}
-            </svg>
-            {hover !== null && (
-              <div className="chart-tooltip">
-                {chart[hover].label} · {money(chart[hover].sales)}{" "}
-                {currencyLabel[currency]}
-              </div>
-            )}
-          </div>
+                    <rect
+                      x={20 + i * 94}
+                      y="10"
+                      width="70"
+                      height="175"
+                      fill="transparent"
+                    />
+                    <text
+                      x={42 + i * 94}
+                      y="207"
+                      textAnchor="middle"
+                      fill="#a6a2b6"
+                      fontSize="10"
+                    >
+                      {v.label}
+                    </text>
+                    {hover === i && (
+                      <>
+                        <line
+                          x1={42 + i * 94}
+                          x2={42 + i * 94}
+                          y1="20"
+                          y2="178"
+                          stroke="#b5a0de"
+                          strokeDasharray="3 3"
+                        />
+                        <circle
+                          cx={42 + i * 94}
+                          cy={points("sales")[i][1]}
+                          r="5"
+                          fill="#9272da"
+                          stroke="#fff"
+                          strokeWidth="3"
+                        />
+                      </>
+                    )}
+                  </g>
+                ))}
+              </svg>
+              {hover !== null && (
+                <div className="chart-tooltip">
+                  {chart[hover].label} · {money(chart[hover].sales)}{" "}
+                  {currencyLabel[currency]}
+                </div>
+              )}
+            </div>
+          )}
         </section>
         <section className="panel status-chart">
           <SectionHead
@@ -558,6 +599,12 @@ export default function Dashboard(props: ViewProps) {
             title="آخر النشاطات"
             action={<ViewAll onClick={() => navigate("activity")} />}
           />
+          {data.activities.length === 0 && (
+            <Empty
+              title="لا توجد نشاطات بعد"
+              text="يظهر هنا سجل العمليات التي تنفذها أنت وفريقك."
+            />
+          )}
           {data.activities.slice(0, 3).map((a, i) => (
             <div key={a.id} className="activity-item">
               <span className={`activity-icon ${a.kind}`}>
@@ -585,41 +632,6 @@ export default function Dashboard(props: ViewProps) {
               <span className="activity-dot" />
             </div>
           ))}
-        </section>
-        <section className="quick-panel">
-          <div className="quick-title">
-            <span>
-              <Sparkles size={19} />
-            </span>
-            <div>
-              <h3>خطوة سريعة، إنجاز جديد</h3>
-              <p>أهم أدواتك… أقرب إليك</p>
-            </div>
-          </div>
-          <div className="quick-grid">
-            {[
-              { type: "order", label: "طلب جديد", icon: ShoppingBag },
-              { type: "customer", label: "إضافة عميل", icon: Plus },
-              { type: "payment", label: "تسجيل دفعة", icon: Wallet },
-              { type: "expense", label: "تسجيل مصروف", icon: CircleDollarSign },
-            ]
-              .filter((x) => x.type !== "expense" || profile.role === "admin")
-              .map((item) => (
-                <button
-                  key={item.type}
-                  onClick={() =>
-                    open({
-                      type: item.type as
-                        "order" | "customer" | "payment" | "expense",
-                    })
-                  }
-                >
-                  <item.icon size={20} />
-                  <span>{item.label}</span>
-                  <ArrowUpLeft size={14} />
-                </button>
-              ))}
-          </div>
         </section>
       </div>
     </>

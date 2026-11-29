@@ -15,7 +15,7 @@ import {
   Layers3,
   LogOut,
   MessageCircle,
-  MoreHorizontal,
+  FileText,
   Package,
   Plus,
   Search,
@@ -162,11 +162,12 @@ export function OrderTable(
                       <MessageCircle size={17} />
                     </a>
                     <button
-                      className="icon-btn"
+                      className="icon-btn invoice-view-btn"
+                      title="عرض الفاتورة وتفاصيل الطلب"
                       aria-label={`عرض الطلب ${o.number}`}
                       onClick={() => open({ type: "invoice", order: o })}
                     >
-                      <MoreHorizontal size={19} />
+                      <FileText size={18} />
                     </button>
                   </div>
                 </td>
@@ -180,9 +181,14 @@ export function OrderTable(
     <Empty
       title="لا توجد طلبات بعد"
       action={
-        <button className="btn primary" onClick={() => open({ type: "order" })}>
+        <button
+          className="btn primary"
+          onClick={() =>
+            open({ type: data.customers.length ? "order" : "customer" })
+          }
+        >
           <Plus size={16} />
-          إضافة أول طلب
+          {data.customers.length ? "إضافة أول طلب" : "إضافة أول عميل"}
         </button>
       }
     />
@@ -454,7 +460,20 @@ export function CustomersView(props: ViewProps) {
           );
         })}
       </div>
-      {!customers.length && <Empty title="لم نجد عملاء مطابقين" />}
+      {!customers.length && (
+        <Empty
+          title={
+            data.customers.length
+              ? "لم نجد عملاء مطابقين"
+              : "قائمة العملاء فارغة"
+          }
+          text={
+            data.customers.length
+              ? "جرّبي تغيير البحث أو التصنيف"
+              : "أضيفي أول عميل من زر إضافة عميل، ثم ابدئي تسجيل طلباتك."
+          }
+        />
+      )}
     </>
   );
 }
@@ -972,7 +991,14 @@ export function ActivityView({ data }: ViewProps) {
           </div>
         ))}
       </div>
-      {!activities.length && <Empty title="لا يوجد نشاط مطابق" />}
+      {!activities.length && (
+        <Empty
+          title={
+            data.activities.length ? "لا يوجد نشاط مطابق" : "لا توجد نشاطات بعد"
+          }
+          text="ستظهر هنا العمليات التي تنفذها أنت وفريقك."
+        />
+      )}
     </section>
   );
 }
@@ -1042,13 +1068,13 @@ export function SettingsView(
                 <p>
                   {isConfigured
                     ? "متصل بقاعدة بيانات Supabase. صلاحيات محمية على مستوى قاعدة البيانات."
-                    : "وضع تجريبي محلي. البيانات معزولة على هذا المتصفح وليست قاعدة بيانات فعلية."}
+                    : "البيانات محفوظة على هذا المتصفح فقط، ولا تتزامن بين الأجهزة. فعّلي ربط Supabase للحفظ المشترك وتسجيل دخول الفريق."}
                 </p>
               </div>
               <span
                 className={`badge ${isConfigured ? "completed" : "pending"}`}
               >
-                {isConfigured ? "متصل" : "تجريبي"}
+                {isConfigured ? "متصل" : "على هذا الجهاز"}
               </span>
             </div>
             <div className="setting-row">
@@ -1057,7 +1083,7 @@ export function SettingsView(
                 <p>
                   {isConfigured
                     ? "إنهاء جلستك الحالية على هذا الجهاز."
-                    : "إعادة تعيين البيانات التجريبية الأصلية وحذف التعديلات المحلية."}
+                    : "حذف البيانات المحفوظة على هذا المتصفح والبدء بمساحة فارغة. نزّلي نسخة احتياطية قبل المتابعة."}
                 </p>
               </div>
               <button className="btn danger-light" onClick={onLogout}>
@@ -1141,8 +1167,8 @@ export function SettingsView(
               <div className="info-banner small">
                 <ShieldCheck size={18} />
                 <p>
-                  الحسابات هنا للعرض التجريبي فقط. إنشاء دخول فعلي يتطلب ربط
-                  Supabase.
+                  تُحفظ بيانات الفريق هنا على هذا المتصفح فقط. تفعيل تسجيل الدخول
+                  للموظفات يتطلب ربط Supabase.
                 </p>
               </div>
             )}

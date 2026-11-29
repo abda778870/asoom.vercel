@@ -1,5 +1,6 @@
-import { AppData, Customer, Order, Payment } from "./domain";
-export function createDemo(): AppData {
+// Test-only fixtures. Never import this module from application code.
+import { AppData, Customer, Order, Payment } from "../../src/lib/domain";
+export function createSalesFixture(): AppData {
   const daysAgo = (n: number, h = 10) => {
     const d = new Date();
     d.setDate(d.getDate() - n);
