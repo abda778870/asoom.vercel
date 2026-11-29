@@ -25,6 +25,7 @@ import {
 import { ViewProps } from "./sales-app";
 import { CurrencySelect, Empty, SectionHead, ViewAll } from "./ui";
 import { OrderTable } from "./views";
+import { BRAND_MARK } from "@/lib/brand";
 export default function Dashboard(props: ViewProps) {
   const { data, currency, setCurrency, profile, navigate, open } = props;
   const [period, setPeriod] = useState("month"),
@@ -91,19 +92,19 @@ export default function Dashboard(props: ViewProps) {
     {
       key: "completed",
       label: "مكتمل",
-      color: "#7155dc",
+      color: "#9673a7",
       value: counts.completed,
     },
     {
       key: "shipping",
       label: "في الشحن",
-      color: "#43a2da",
+      color: "#88b1bf",
       value: counts.shipping,
     },
     {
       key: "pending",
       label: "قيد التجهيز",
-      color: "#f1ad50",
+      color: "#d4ac75",
       value: counts.pending,
     },
   ];
@@ -113,146 +114,22 @@ export default function Dashboard(props: ViewProps) {
         <div className="banner-content">
           <span className="banner-tag">
             <Sparkles size={13} />
-            تفاصيل أقل تعقيداً، نجاح أكثر
+            كل التفاصيل… بروح تشبهك
           </span>
-          <h2>شغفك بالتجارة… يستحق نظاماً يشبهك.</h2>
-          <p>طلباتك، عملاؤك، وأرباحك. كل شيء منظّم، وكل خطوة محسوبة.</p>
+          <h2>عالمكِ… بكل تفاصيله الجميلة.</h2>
+          <p>
+            طلباتكِ، عملاؤكِ، وأفكاركِ الكبيرة. مساحة واحدة، واحتمالات بلا حدود.
+          </p>
           <button onClick={() => navigate("orders")}>
             تابعي طلباتك اليوم <ArrowUpLeft size={16} />
           </button>
         </div>
-        <div className="banner-art" aria-hidden="true">
-          <svg viewBox="0 0 340 190">
-            <defs>
-              <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1">
-                <stop stopColor="#d1b8f5" />
-                <stop offset="1" stopColor="#a38bdc" />
-              </linearGradient>
-              <linearGradient id="card" x2="0" y2="1">
-                <stop stopColor="#fff" />
-                <stop offset="1" stopColor="#f3edff" />
-              </linearGradient>
-              <filter id="shadow">
-                <feDropShadow
-                  dx="0"
-                  dy="7"
-                  stdDeviation="7"
-                  floodColor="#7a5eb5"
-                  floodOpacity=".13"
-                />
-              </filter>
-            </defs>
-            <ellipse
-              cx="174"
-              cy="172"
-              rx="117"
-              ry="10"
-              fill="#b0a0d5"
-              opacity=".13"
-            />
-            <circle cx="186" cy="94" r="83" fill="#fff" opacity=".3" />
-            <g transform="rotate(-11 132 110)" filter="url(#shadow)">
-              <path d="M84 72h88l8 88H75z" fill="url(#bag)" />
-              <path
-                d="M107 79V58c0-27 43-27 43 0v21"
-                fill="none"
-                stroke="#8868b8"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <path
-                d="m114 119 12 12 24-29"
-                fill="none"
-                stroke="white"
-                strokeWidth="6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </g>
-            <g transform="rotate(11 225 109)" filter="url(#shadow)">
-              <rect
-                x="176"
-                y="60"
-                width="95"
-                height="105"
-                rx="13"
-                fill="url(#card)"
-              />
-              <rect
-                x="191"
-                y="76"
-                width="25"
-                height="25"
-                rx="8"
-                fill="#e9dffc"
-              />
-              <path
-                d="m198 88 5 5 8-10"
-                stroke="#9e83ce"
-                fill="none"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              <rect
-                x="225"
-                y="80"
-                width="31"
-                height="5"
-                rx="2"
-                fill="#b7a2d9"
-              />
-              <rect
-                x="225"
-                y="91"
-                width="21"
-                height="4"
-                rx="2"
-                fill="#ded2ee"
-              />
-              <rect
-                x="191"
-                y="114"
-                width="64"
-                height="5"
-                rx="2"
-                fill="#e2d8f1"
-              />
-              <rect
-                x="191"
-                y="126"
-                width="45"
-                height="5"
-                rx="2"
-                fill="#e2d8f1"
-              />
-              <rect
-                x="191"
-                y="143"
-                width="35"
-                height="8"
-                rx="4"
-                fill="#c3b0e6"
-              />
-            </g>
-            <circle
-              cx="268"
-              cy="53"
-              r="19"
-              fill="white"
-              filter="url(#shadow)"
-            />
-            <path
-              d="m260 53 6 6 10-13"
-              stroke="#9478d0"
-              fill="none"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <path d="m72 46 3-9 3 9 9 3-9 3-3 9-3-9-9-3z" fill="#b89bdc" />
-            <path d="m290 124 2-7 2 7 7 2-7 2-2 7-2-7-7-2z" fill="#b89bdc" />
-            <circle cx="218" cy="26" r="4" fill="#d0bae8" />
-            <circle cx="53" cy="131" r="4" fill="#d0bae8" />
-          </svg>
+        <div className="banner-art brand-hero-art" aria-hidden="true">
+          <span className="hero-orbit" />
+          <img src={BRAND_MARK} alt="" width={220} height={220} />
+          <span className="hero-brand-caption" dir="ltr">
+            INFINITE WORLDS
+          </span>
         </div>
       </section>
       <section
@@ -451,13 +328,13 @@ export default function Dashboard(props: ViewProps) {
                 <path
                   d={salesPath}
                   fill="none"
-                  stroke="#7958dc"
+                  stroke="#9875aa"
                   strokeWidth="2.7"
                 />
                 <path
                   d={paidPath}
                   fill="none"
-                  stroke="#49a8df"
+                  stroke="#8bb6c3"
                   strokeWidth="2.5"
                   strokeDasharray="5 4"
                 />

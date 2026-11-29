@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "./brand";
 export type Currency = "SAR" | "YER" | "USD";
 export type Status = "pending" | "shipping" | "completed" | "cancelled";
 export type Page =
@@ -178,7 +179,7 @@ export function invoiceText(
   customer: Customer,
   payments: Payment[],
 ) {
-  return `*نظام أسوم للمبيعات* ✨\nفاتورة #AS-${order.number}\nمرحباً ${customer.name} 🌷\n\n${order.product}\n${order.details}\nالكمية: ${order.quantity}\nالإجمالي: ${money(order.total)} ${currencyLabel[order.currency]}\nالمدفوع: ${money(paidFor(order.id, payments))} ${currencyLabel[order.currency]}\nالمتبقي: ${money(remaining(order, payments))} ${currencyLabel[order.currency]}\nحالة الطلب: ${statusLabel[order.status]}\n\nشكراً لثقتك بأسوم، نسعد دائماً بخدمتك 💜`;
+  return `*${BRAND_NAME}* ✨\nفاتورة #AS-${order.number}\nمرحباً ${customer.name} 🌷\n\n${order.product}\n${order.details}\nالكمية: ${order.quantity}\nالإجمالي: ${money(order.total)} ${currencyLabel[order.currency]}\nالمدفوع: ${money(paidFor(order.id, payments))} ${currencyLabel[order.currency]}\nالمتبقي: ${money(remaining(order, payments))} ${currencyLabel[order.currency]}\nحالة الطلب: ${statusLabel[order.status]}\n\nشكراً لثقتك بـ ${BRAND_NAME}، نسعد دائماً بخدمتك 💜`;
 }
 export function whatsappLink(phone: string, text: string) {
   let number = phone.replace(/\D/g, "");

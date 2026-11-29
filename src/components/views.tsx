@@ -56,6 +56,7 @@ import {
   ViewAll,
 } from "./ui";
 import { isConfigured } from "@/lib/supabase";
+import { BRAND_NAME } from "@/lib/brand";
 export function OrderTable(
   props: ViewProps & { orders: Order[]; compact?: boolean },
 ) {
@@ -450,7 +451,10 @@ export function CustomersView(props: ViewProps) {
                   className="btn whatsapp"
                   target="_blank"
                   rel="noreferrer"
-                  href={whatsappLink(c.phone, `مرحباً ${c.name}، معك أسوم 💜`)}
+                  href={whatsappLink(
+                    c.phone,
+                    `مرحباً ${c.name}، معك ${BRAND_NAME} 💜`,
+                  )}
                 >
                   <MessageCircle size={16} />
                   واتساب
@@ -1038,7 +1042,7 @@ export function SettingsView(
                 <h2>{profile.name}</h2>
                 <p>
                   {profile.role === "admin"
-                    ? "مديرة النظام · جميع الصلاحيات"
+                    ? "مالكة المساحة · جميع الصلاحيات"
                     : "موظفة مبيعات"}{" "}
                   <span dir="ltr">@{profile.username}</span>
                 </p>
@@ -1047,7 +1051,7 @@ export function SettingsView(
             </div>
             <div className="setting-row">
               <div>
-                <h4>تثبيت تطبيق أسوم</h4>
+                <h4>تثبيت ASOOM WORLDS</h4>
                 <p>تجربة أقرب إليك، مباشرة من شاشتك الرئيسية.</p>
               </div>
               <button className="btn secondary" onClick={onInstall}>

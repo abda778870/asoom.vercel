@@ -36,6 +36,7 @@ import {
 import { isConfigured, supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
 import { Badge, Brand, Modal, ProductIcon, Toggle } from "./ui";
+import { BRAND_NAME } from "@/lib/brand";
 async function compress(file: File): Promise<string> {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
     throw new Error("اختاري صورة JPG أو PNG أو WebP");
@@ -200,7 +201,7 @@ export default function Forms(
     invoice: "تفاصيل الطلب والفاتورة",
     staff: "إضافة موظفة",
     department: modal.id ? "تعديل القسم" : "إضافة قسم جديد",
-    help: "مرحباً بك في أسوم 💜",
+    help: `مرحباً بك في ${BRAND_NAME} 💜`,
   };
   return (
     <Modal
@@ -933,7 +934,7 @@ function Invoice({
         <div className="invoice-brand">
           <div className="invoice-name-block">
             <Brand small />
-            <span className="invoice-system-name">نظام أسوم للمبيعات</span>
+            <span className="invoice-system-name">INFINITE WORLDS</span>
           </div>
           <div>
             <span>فاتورة مبيعات</span>
@@ -1001,7 +1002,7 @@ function Invoice({
           </div>
         </div>
         <div className="invoice-thanks">
-          شكراً لثقتك بأسوم <span>♡</span>
+          شكراً لثقتك بـ <bdi>{BRAND_NAME}</bdi> <span>♡</span>
           <small>نسعد دائماً بخدمتك، ونتمنى لك تجربة جميلة</small>
         </div>
       </div>

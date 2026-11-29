@@ -29,6 +29,6 @@ send_document() {
   echo 'Telegram did not confirm backup delivery.' >&2; exit 1
  fi
 }
-for part in "$work"/*.part-*; do send_document "$part" "أسوم | نسخة قاعدة بيانات مشفرة | UTC $stamp | $(basename "$part")"; done
+for part in "$work"/*.part-*; do send_document "$part" "ASOOM WORLDS | نسخة قاعدة بيانات مشفرة | UTC $stamp | $(basename "$part")"; done
 send_document "$work/asoom-$stamp.sha256" "SHA256 of concatenated encrypted backup. Keep the encryption password outside Telegram."
 echo "Encrypted backup delivered and verified: $stamp"
