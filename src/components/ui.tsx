@@ -9,18 +9,23 @@ import {
   X,
 } from "lucide-react";
 import { Currency, currencyLabel, Status, statusLabel } from "@/lib/domain";
+import { BRAND_NAME, BRAND_TAGLINE, BRAND_MARK } from "@/lib/brand";
 export function Brand({ small = false }: { small?: boolean }) {
   return (
-    <div className={`brand ${small ? "small" : ""}`}>
+    <div
+      className={`brand ${small ? "small" : ""}`}
+      dir="ltr"
+      aria-label={BRAND_NAME}
+    >
       <div className="brand-icon">
-        <ShoppingBag size={25} />
-        <span className="brand-spark">✦</span>
+        <img src={BRAND_MARK} alt="" width={60} height={64} />
       </div>
-      <div>
+      <div className="brand-wordmark">
         <strong>
-          أسـوم<span>ASOOM</span>
+          <span className="brand-primary">ASOOM</span>
+          <span className="brand-secondary">WORLDS</span>
         </strong>
-        {!small && <p>نظام إدارة المبيعات</p>}
+        {!small && <p>{BRAND_TAGLINE}</p>}
       </div>
     </div>
   );

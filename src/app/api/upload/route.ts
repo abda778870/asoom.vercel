@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get("file");
     const caption = String(
-      form.get("caption") || "صورة مرفقة · نظام أسوم",
+      form.get("caption") || "صورة مرفقة · ASOOM WORLDS",
     ).slice(0, 900);
     if (
       !(file instanceof File) ||
@@ -45,12 +45,10 @@ export async function POST(request: Request) {
       throw new ApiError(
         "تعذر رفع الصورة إلى التخزين. تحققي من إنشاء الحاوية الخاصة.",
       );
-    const { error: queueError } = await admin
-      .from("media_archive")
-      .insert({
-        path,
-        caption: `${caption}\nبواسطة: ${profile.name}\nمرجع المرفق: ${path}`,
-      });
+    const { error: queueError } = await admin.from("media_archive").insert({
+      path,
+      caption: `${caption}\nبواسطة: ${profile.name}\nمرجع المرفق: ${path}`,
+    });
     if (queueError) {
       await admin.storage.from("sales-media").remove([path]);
       throw new ApiError("تعذر توثيق أرشفة المرفق. لم يتم حفظ الصورة.");

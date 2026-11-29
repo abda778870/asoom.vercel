@@ -46,6 +46,22 @@ try {
   });
   await page.goto(base, { waitUntil: "networkidle" });
   await check("يومك مليء بالإنجازات");
+  assert.equal(await page.title(), "ASOOM WORLDS");
+  assert.equal(
+    await page.locator(".sidebar .brand").getAttribute("aria-label"),
+    "ASOOM WORLDS",
+  );
+  await page.waitForFunction(
+    () => document.querySelector(".sidebar .brand img")?.naturalWidth > 0,
+  );
+  assert.doesNotMatch(await page.locator("body").innerText(), /نظام أسوم/);
+  const manifest = await (
+    await context.request.get(`${base}/manifest.webmanifest`)
+  ).json();
+  assert.equal(manifest.name, "ASOOM WORLDS");
+  console.log(
+    "✓ ASOOM WORLDS branding, floral monogram and install name are consistent",
+  );
   assert.doesNotMatch(await page.locator("body").innerText(), /تجريب/);
   await page
     .getByRole("region", { name: "الاختصارات السريعة" })
@@ -222,7 +238,8 @@ try {
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
-  console.log("✓ Mobile navigation, layout and dialog dismissal");
+  assert.equal(await page.locator(".mobile-brand").isVisible(), true);
+  console.log("✓ Mobile branding, navigation, layout and dialog dismissal");
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const name of [
     "المدفوعات",
@@ -271,6 +288,11 @@ try {
     await context.setOffline(true);
     await page.goto(`${base}/?offline-check=1`);
     await check("نلتقي عند عودة الاتصال");
+    await check("ASOOM WORLDS");
+    await page.waitForFunction(
+      () => document.querySelector("img.mark")?.naturalWidth > 0,
+    );
+    console.log("✓ Updated floral logo stays visible on the offline fallback");
     await context.setOffline(false);
     console.log(
       "✓ Production PWA provides an offline fallback without caching financial pages",

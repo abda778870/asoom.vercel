@@ -40,6 +40,7 @@ import {
 import { applyLocalCommand, Command } from "@/lib/operations";
 import { api, isConfigured, supabase } from "@/lib/supabase";
 import { Brand, Avatar } from "./ui";
+import { BRAND_NAME, BRAND_MARK } from "@/lib/brand";
 import Dashboard from "./dashboard";
 import {
   OrdersView,
@@ -318,11 +319,17 @@ export default function SalesApp() {
           <button className="text-btn" onClick={resetPassword}>
             نسيتِ كلمة المرور؟
           </button>
-          <small>نظام أسوم للمبيعات · إدارة أبسط، نمو أكبر</small>
+          <small>ASOOM WORLDS · INFINITE WORLDS</small>
         </div>
         <div className="auth-art">
           <div className="art-orbit" />
-          <ShoppingBag size={120} strokeWidth={1} />
+          <img
+            className="auth-brand-art"
+            src={BRAND_MARK}
+            alt=""
+            width={260}
+            height={260}
+          />
           <h2>
             شغفك بالتجارة،
             <br />
@@ -339,7 +346,13 @@ export default function SalesApp() {
       )}
       <aside className={`sidebar ${mobileMenu ? "visible" : ""}`}>
         <div className="sidebar-brand">
-          <Brand />
+          <button
+            className="brand-home"
+            aria-label="ASOOM WORLDS · الرئيسية"
+            onClick={() => navigate("dashboard")}
+          >
+            <Brand />
+          </button>
           <button
             className="icon-btn mobile-only"
             onClick={() => setMobileMenu(false)}
@@ -349,9 +362,11 @@ export default function SalesApp() {
           </button>
         </div>
         <div className="workspace">
-          <span className="workspace-icon">أ</span>
+          <span className="workspace-icon">
+            <img src={BRAND_MARK} alt="" width={29} height={29} />
+          </span>
           <div>
-            <strong>مساحة عمل أسوم</strong>
+            <strong>مساحتك الخاصة</strong>
             <span>
               <i /> {isConfigured ? "متصل وآمن" : "إدارة المبيعات"}
             </span>
@@ -383,7 +398,7 @@ export default function SalesApp() {
           ))}
         </nav>
         <div className="sidebar-divider" />
-        <span className="nav-caption">إدارة النظام</span>
+        <span className="nav-caption">إدارة المساحة</span>
         <nav>
           <button
             className={page === "activity" ? "active" : ""}
@@ -406,7 +421,7 @@ export default function SalesApp() {
             <div className="tip-icon">
               <Sparkles size={21} />
             </div>
-            <h4>شغلك أسهل مع أسوم</h4>
+            <h4>تفاصيل مرتبة، عالم أجمل</h4>
             <p>
               كل طلب، كل عميل، وكل التفاصيل
               <br />
@@ -417,7 +432,7 @@ export default function SalesApp() {
                 install ? install.prompt() : setModal({ type: "help" })
               }
             >
-              {install ? "تثبيت التطبيق" : "اكتشفي نظامك"}
+              {install ? "تثبيت التطبيق" : "اكتشفي مساحتك"}
               <ArrowUpLeft size={15} />
             </button>
             <span className="tip-star one">✦</span>
@@ -431,7 +446,7 @@ export default function SalesApp() {
             <div>
               <strong>{profile.name}</strong>
               <small>
-                {profile.role === "admin" ? "مديرة النظام" : "موظفة المبيعات"}
+                {profile.role === "admin" ? "مالكة المساحة" : "موظفة المبيعات"}
               </small>
             </div>
             <Settings size={17} />
@@ -448,6 +463,9 @@ export default function SalesApp() {
             >
               <Menu size={22} />
             </button>
+            <div className="mobile-brand">
+              <Brand small />
+            </div>
             <span>مساحة العمل</span>
             <span className="slash">/</span>
             <strong>{pageNames[page]}</strong>
@@ -544,7 +562,7 @@ export default function SalesApp() {
                 <span />
                 {page === "dashboard"
                   ? "مساحة صغيرة، لإنجازات كبيرة"
-                  : "نظام أسوم للمبيعات"}
+                  : BRAND_NAME}
               </div>
               <h1>
                 {page === "dashboard" ? (
@@ -583,51 +601,53 @@ export default function SalesApp() {
               )}
             </div>
           </div>
-          {page === "dashboard" ? (
-            <Dashboard {...props} />
-          ) : page === "orders" ? (
-            <OrdersView {...props} />
-          ) : page === "customers" ? (
-            <CustomersView {...props} />
-          ) : page === "payments" ? (
-            <PaymentsView {...props} />
-          ) : page === "batches" ? (
-            <BatchesView {...props} />
-          ) : page === "reports" ? (
-            <ReportsView {...props} />
-          ) : page === "activity" ? (
-            <ActivityView {...props} />
-          ) : (
-            <SettingsView
-              {...props}
-              onLogout={async () => {
-                if (isConfigured) {
-                  await supabase!.auth.signOut({ scope: "local" });
-                  setAuthed(false);
-                  setData(emptyData);
-                } else {
-                  if (
-                    confirm(
-                      "إفراغ النظام؟ سيُحذف العملاء والطلبات والدفعات والمصاريف المحفوظة على هذا المتصفح فقط. ننصح بتنزيل نسخة احتياطية أولاً. لا يمكن التراجع عن الحذف.",
-                    )
-                  ) {
-                    setData(createInitialData());
-                    notify("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
+          <div key={page} className="workspace-view">
+            {page === "dashboard" ? (
+              <Dashboard {...props} />
+            ) : page === "orders" ? (
+              <OrdersView {...props} />
+            ) : page === "customers" ? (
+              <CustomersView {...props} />
+            ) : page === "payments" ? (
+              <PaymentsView {...props} />
+            ) : page === "batches" ? (
+              <BatchesView {...props} />
+            ) : page === "reports" ? (
+              <ReportsView {...props} />
+            ) : page === "activity" ? (
+              <ActivityView {...props} />
+            ) : (
+              <SettingsView
+                {...props}
+                onLogout={async () => {
+                  if (isConfigured) {
+                    await supabase!.auth.signOut({ scope: "local" });
+                    setAuthed(false);
+                    setData(emptyData);
+                  } else {
+                    if (
+                      confirm(
+                        "إفراغ النظام؟ سيُحذف العملاء والطلبات والدفعات والمصاريف المحفوظة على هذا المتصفح فقط. ننصح بتنزيل نسخة احتياطية أولاً. لا يمكن التراجع عن الحذف.",
+                      )
+                    ) {
+                      setData(createInitialData());
+                      notify("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
+                    }
                   }
-                }
-              }}
-              onInstall={async () => {
-                if (install) await install.prompt();
-                else setModal({ type: "help" });
-              }}
-            />
-          )}
+                }}
+                onInstall={async () => {
+                  if (install) await install.prompt();
+                  else setModal({ type: "help" });
+                }}
+              />
+            )}
+          </div>
           <footer className="page-footer">
             <span>
               صُنع بحب، ليكبر شغفك <span>♡</span>
             </span>
             <span>
-              نظام أسوم للمبيعات <i />{" "}
+              <bdi>{BRAND_NAME}</bdi> <i />{" "}
               {isConfigured
                 ? "اتصال محمي"
                 : "البيانات محفوظة على هذا المتصفح فقط"}
