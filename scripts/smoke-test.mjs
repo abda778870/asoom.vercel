@@ -32,22 +32,66 @@ const check = async (text) => {
   console.log(`✓ ${text}`);
 };
 try {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("legacy-check")) {
+      localStorage.setItem(
+        "asoom-demo-v1",
+        JSON.stringify({
+          customers: [{ name: "اسم قديم" }],
+          orders: [{ number: 1048 }],
+        }),
+      );
+      sessionStorage.setItem("legacy-check", "done");
+    }
+  });
   await page.goto(base, { waitUntil: "networkidle" });
   await check("يومك مليء بالإنجازات");
+  assert.doesNotMatch(await page.locator("body").innerText(), /تجريب/);
   await page
-    .getByRole("button", { name: "ريال يمني YER", exact: true })
+    .getByRole("region", { name: "الاختصارات السريعة" })
+    .getByRole("button", { name: "طلب جديد", exact: true })
     .click();
-  await check("18,000");
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  console.log("✓ Simplified quick actions open forms without demo labels");
+  await page.waitForFunction(
+    () => localStorage.getItem("asoom-sales-v2") !== null,
+  );
+  const initial = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("asoom-sales-v2")),
+  );
+  for (const key of [
+    "customers",
+    "orders",
+    "payments",
+    "expenses",
+    "activities",
+  ])
+    assert.equal(initial[key].length, 0, key);
+  assert.equal(initial.profiles.filter((p) => p.role === "staff").length, 0);
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("asoom-demo-v1")),
+    null,
+  );
+  for (const name of ["ريال سعودي SAR", "ريال يمني YER", "دولار $"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const values = await page.locator(".stat-value").allTextContents();
+    assert.equal(values.length, 4);
+    assert.ok(
+      values.every((value) => Number(value.replace(/[^\d.]/g, "")) === 0),
+      `${name}: ${values}`,
+    );
+  }
+  console.log(
+    "✓ Fresh and migrated workspaces are empty with zero totals in all currencies",
+  );
   await page
     .locator(".sidebar nav")
     .getByRole("button", { name: "الطلبات", exact: false })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: "ابحثي باسم العميل، رقم الطلب أو المنتج…" })
-    .fill("iPhone");
-  assert.equal(await page.locator("tbody tr").count(), 3);
-  console.log("✓ Order search filters results");
+  await check("لا توجد طلبات بعد");
+  assert.equal(await page.locator("tbody tr").count(), 0);
   await page
     .locator(".sidebar nav")
     .getByRole("button", { name: "العملاء", exact: true })
@@ -88,6 +132,11 @@ try {
   await dialog.locator("[name=initialPaid]").fill("100");
   await dialog.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
   await check("تمت إضافة الطلب بنجاح");
+  const owned = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("asoom-sales-v2")),
+  );
+  assert.equal(owned.orders.length, 1);
+  assert.equal(owned.orders[0].number, 1001);
   await page
     .locator(".sidebar nav")
     .getByRole("button", { name: "الطلبات", exact: false })
@@ -135,11 +184,15 @@ try {
     .getByRole("textbox", { name: "ابحثي باسم العميل، رقم الطلب أو المنتج…" })
     .fill("منتج اختبار معدّل");
   assert.equal(await page.locator("tbody tr").count(), 1);
-  console.log("✓ Data persists across reload");
+  console.log(
+    "✓ Owner-entered data persists across reload without adding sample records",
+  );
   await page
     .locator(".sidebar nav")
     .getByRole("button", { name: "الإعدادات", exact: true })
     .click();
+  await check("على هذا الجهاز");
+  await check("البيانات محفوظة على هذا المتصفح فقط، ولا تتزامن بين الأجهزة");
   await page.getByRole("button", { name: "الأقسام", exact: true }).click();
   page.once("dialog", (d) => d.accept());
   await page
@@ -185,6 +238,28 @@ try {
     await page.locator("h1").waitFor();
   }
   console.log("✓ All workspace views render without runtime errors");
+  await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
+  assert.equal(await page.locator(".staff-card").count(), 1);
+  await page.getByRole("button", { name: "عام", exact: true }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "إعادة تعيين", exact: true }).click();
+  await check("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
+  await page.reload({ waitUntil: "networkidle" });
+  const cleared = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("asoom-sales-v2")),
+  );
+  for (const key of [
+    "customers",
+    "orders",
+    "payments",
+    "expenses",
+    "activities",
+  ])
+    assert.equal(cleared[key].length, 0, key);
+  assert.equal(cleared.profiles.filter((p) => p.role === "staff").length, 0);
+  console.log(
+    "✓ Reset stays empty after reload and never restores sample customers, orders or staff",
+  );
   assert.equal(errors.length, 0, errors.join("\n"));
   const registered = await page.evaluate(
     async () =>

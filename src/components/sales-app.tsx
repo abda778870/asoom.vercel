@@ -20,6 +20,7 @@ import {
   CircleHelp,
   Download,
   History,
+  Hand,
   WifiOff,
 } from "lucide-react";
 import {
@@ -30,8 +31,13 @@ import {
   Page,
   Profile,
 } from "@/lib/domain";
-import { createDemo } from "@/lib/demo";
-import { applyDemo, Command } from "@/lib/operations";
+import {
+  createInitialData,
+  loadLocalData,
+  LOCAL_DATA_KEY,
+  localProfile,
+} from "@/lib/local-data";
+import { applyLocalCommand, Command } from "@/lib/operations";
 import { api, isConfigured, supabase } from "@/lib/supabase";
 import { Brand, Avatar } from "./ui";
 import Dashboard from "./dashboard";
@@ -87,21 +93,13 @@ const pageNames: Record<Page, string> = {
   activity: "سجل النشاط",
   settings: "الإعدادات",
 };
-const demoAdmin: Profile = {
-  id: "demo-admin",
-  name: "أسوم",
-  username: "asoom",
-  role: "admin",
-  active: true,
-  permissions: { add: true, payment: true, delete: true, profit: true },
-};
 type InstallPrompt = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
 };
 export default function SalesApp() {
   const [data, setData] = useState<AppData>(emptyData),
-    [profile, setProfile] = useState<Profile>(demoAdmin),
+    [profile, setProfile] = useState<Profile>(localProfile),
     [page, setPage] = useState<Page>("dashboard"),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
@@ -146,22 +144,9 @@ export default function SalesApp() {
         }
       } else {
         try {
-          const saved = localStorage.getItem("asoom-demo-v1");
-          const parsed = saved ? JSON.parse(saved) : null;
-          const valid =
-            parsed &&
-            [
-              "orders",
-              "customers",
-              "departments",
-              "payments",
-              "expenses",
-              "activities",
-              "profiles",
-            ].every((key) => Array.isArray(parsed[key]));
-          setData(valid ? parsed : createDemo());
+          setData(loadLocalData(localStorage));
         } catch {
-          setData(createDemo());
+          setData(createInitialData());
         }
       }
       if (alive) setReady(true);
@@ -191,7 +176,7 @@ export default function SalesApp() {
   useEffect(() => {
     if (ready && !isConfigured) {
       try {
-        localStorage.setItem("asoom-demo-v1", JSON.stringify(data));
+        localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
       } catch {
         notify(
           "مساحة التخزين المحلية ممتلئة. صدّري نسخة احتياطية واحذفي الصور المسددة.",
@@ -226,7 +211,7 @@ export default function SalesApp() {
       await api(action, payload);
       await load();
     } else {
-      const next = applyDemo(dataRef.current, action, payload, profile);
+      const next = applyLocalCommand(dataRef.current, action, payload, profile);
       dataRef.current = next;
       setData(next);
     }
@@ -368,7 +353,7 @@ export default function SalesApp() {
           <div>
             <strong>مساحة عمل أسوم</strong>
             <span>
-              <i /> {isConfigured ? "متصل وآمن" : "النسخة التجريبية"}
+              <i /> {isConfigured ? "متصل وآمن" : "إدارة المبيعات"}
             </span>
           </div>
           <ChevronDown size={15} />
@@ -550,7 +535,7 @@ export default function SalesApp() {
               <WifiOff size={16} /> أنت غير متصل بالإنترنت.{" "}
               {isConfigured
                 ? "البيانات المعروضة آخر نسخة محملة؛ لا يمكن إجراء عمليات مالية الآن."
-                : "التعديلات التجريبية تحفظ على هذا الجهاز فقط."}
+                : "التعديلات محفوظة على هذا المتصفح فقط."}
             </div>
           )}
           <div className="page-heading">
@@ -565,7 +550,9 @@ export default function SalesApp() {
                 {page === "dashboard" ? (
                   <>
                     أهلاً {profile.name}، يومك مليء بالإنجازات{" "}
-                    <span className="wave">👋</span>
+                    <span className="wave" aria-hidden="true">
+                      <Hand size={24} strokeWidth={1.7} />
+                    </span>
                   </>
                 ) : (
                   pageNames[page]
@@ -621,11 +608,11 @@ export default function SalesApp() {
                 } else {
                   if (
                     confirm(
-                      "إعادة تعيين البيانات التجريبية؟ ستُحذف تغييرات هذا الجهاز فقط.",
+                      "إفراغ النظام؟ سيُحذف العملاء والطلبات والدفعات والمصاريف المحفوظة على هذا المتصفح فقط. ننصح بتنزيل نسخة احتياطية أولاً. لا يمكن التراجع عن الحذف.",
                     )
                   ) {
-                    setData(createDemo());
-                    notify("تمت استعادة البيانات التجريبية");
+                    setData(createInitialData());
+                    notify("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
                   }
                 }
               }}
@@ -643,7 +630,7 @@ export default function SalesApp() {
               نظام أسوم للمبيعات <i />{" "}
               {isConfigured
                 ? "اتصال محمي"
-                : "بيانات تجريبية · محفوظة على جهازك"}
+                : "البيانات محفوظة على هذا المتصفح فقط"}
             </span>
             <button onClick={() => setModal({ type: "help" })}>
               <CircleHelp size={14} />

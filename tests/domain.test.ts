@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDemo } from "../src/lib/demo";
-import { applyDemo } from "../src/lib/operations";
+import { createSalesFixture } from "./fixtures/sales";
+import { applyLocalCommand } from "../src/lib/operations";
 import {
   invoiceText,
   paidFor,
@@ -11,7 +11,7 @@ import {
   whatsappLink,
 } from "../src/lib/domain";
 test("currencies are isolated and expense subtracts only its own currency", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   const sar = totals(d, "SAR"),
     yer = totals(d, "YER"),
     usd = totals(d, "USD");
@@ -26,7 +26,7 @@ test("currencies are isolated and expense subtracts only its own currency", () =
   assert.equal(sar.due, sar.sales - sar.paid);
 });
 test("payments reject zero, NaN, overpayment and cancelled order", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   const o = d.orders[0];
   assert.throws(() => validatePayment(o, d.payments, 0));
   assert.throws(() => validatePayment(o, d.payments, NaN));
@@ -40,10 +40,10 @@ test("payments reject zero, NaN, overpayment and cancelled order", () => {
   );
 });
 test("settlement is atomic in local reducer and records user; no mutation of old data", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   const o = d.orders[0],
     old = d.payments.length;
-  const next = applyDemo(
+  const next = applyLocalCommand(
     d,
     "payment",
     { orderId: o.id, amount: remaining(o, d.payments) },
@@ -55,15 +55,15 @@ test("settlement is atomic in local reducer and records user; no mutation of old
   assert.equal(paidFor(o.id, next.payments), o.total);
 });
 test("staff permission and safe department deletion", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   assert.throws(() =>
-    applyDemo(d, "deleteOrder", { id: d.orders[0].id }, d.profiles[1]),
+    applyLocalCommand(d, "deleteOrder", { id: d.orders[0].id }, d.profiles[1]),
   );
   assert.throws(() =>
-    applyDemo(d, "deleteDepartment", { id: "shein" }, d.profiles[0]),
+    applyLocalCommand(d, "deleteDepartment", { id: "shein" }, d.profiles[0]),
   );
   assert.throws(() =>
-    applyDemo(
+    applyLocalCommand(
       d,
       "expense",
       { title: "شحن", amount: 1, currency: "SAR" },
@@ -72,8 +72,8 @@ test("staff permission and safe department deletion", () => {
   );
 });
 test("batch update stays in the department, media deletion requires settlement", () => {
-  const d = createDemo();
-  const next = applyDemo(
+  const d = createSalesFixture();
+  const next = applyLocalCommand(
     d,
     "batch",
     { batch: "SH-024", departmentId: "shein", status: "completed" },
@@ -89,11 +89,11 @@ test("batch update stays in the department, media deletion requires settlement",
     d.orders.find((o) => o.departmentId === "phone")!.status,
   );
   assert.throws(() =>
-    applyDemo(d, "deleteImage", { id: d.orders[0].id }, d.profiles[0]),
+    applyLocalCommand(d, "deleteImage", { id: d.orders[0].id }, d.profiles[0]),
   );
 });
 test("unknown cost is excluded and disclosed, not silently treated as zero", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   d.orders = [{ ...d.orders[0], cost: null }];
   d.expenses = [];
   const s = totals(d, "SAR");
@@ -101,7 +101,7 @@ test("unknown cost is excluded and disclosed, not silently treated as zero", () 
   assert.equal(s.unknownCosts, 1);
 });
 test("invoice preserves currency and whatsapp normalizes Yemen phone", () => {
-  const d = createDemo();
+  const d = createSalesFixture();
   const text = invoiceText(d.orders[0], d.customers[0], d.payments);
   assert.match(text, /AS-1048/);
   assert.match(text, /ر\.س/);

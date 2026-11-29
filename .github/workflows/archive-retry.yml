@@ -11,20 +11,35 @@ concurrency:
 jobs:
   retry:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+      - name: Check optional archive settings
+        id: config
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: node scripts/check-automation.mjs archive
       - name: Retry queued images (two per request, up to twenty per run)
+        if: steps.config.outputs.ready == 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
-          : "${APP_URL:?Add APP_URL secret}"
-          : "${CRON_SECRET:?Add CRON_SECRET secret}"
+          total_sent=0
           for i in $(seq 1 10); do
-            result=$(curl --silent --show-error --fail-with-body --max-time 55 --header "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/archive")
+            result=$(curl --silent --show-error --fail-with-body --connect-timeout 10 --max-time 55 --proto '=https' --header "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/archive")
+            echo "$result" | jq -e '(.queued | type == "number") and (.sent | type == "number") and (.removed | type == "number") and (.queued >= 0 and .queued <= 2) and (.sent >= 0 and .sent <= .queued) and (.removed >= 0) and (.queued == (.queued | floor)) and (.sent == (.sent | floor)) and (.removed == (.removed | floor))' >/dev/null
             echo "$result" | jq '{queued, sent, removed}'
             queued=$(echo "$result" | jq -r '.queued')
             sent=$(echo "$result" | jq -r '.sent')
-            if [ "$queued" -lt 2 ] || [ "$sent" -eq 0 ]; then break; fi
+            total_sent=$((total_sent + sent))
+            if [ "$sent" -lt "$queued" ]; then
+              echo '::error::Images remain pending. Check Telegram settings and server connectivity; unconfirmed images were not marked as archived.'
+              echo '## ❌ Image archiving incomplete — some images remain pending. Check Telegram settings on the server.' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            if [ "$queued" -lt 2 ]; then break; fi
           done
+          printf '\n## Image archive retry completed\n\nConfirmed image deliveries in this run: %s. A maximum of twenty images is processed per run; any additional backlog stays queued.\n' "$total_sent" >> "$GITHUB_STEP_SUMMARY"

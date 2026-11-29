@@ -22,7 +22,7 @@ export type Command =
   | "deleteDepartment"
   | "staff"
   | "deleteImage";
-export function applyDemo(
+export function applyLocalCommand(
   data: AppData,
   action: Command,
   payload: Record<string, unknown>,
