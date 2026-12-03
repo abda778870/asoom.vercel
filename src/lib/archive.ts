@@ -2,7 +2,7 @@ import "server-only";
 import { adminClient } from "./server";
 import { hasConfirmedArchive } from "./media-policy";
 import { readTelegramSettings } from "./telegram-settings";
-import { telegramRequest } from "./telegram-client";
+import { confirmedDocument, telegramRequest } from "./telegram-client";
 export async function archiveMedia(
   path: string,
   caption: string,
@@ -17,11 +17,30 @@ export async function archiveMedia(
   const admin = adminClient();
   const { data: job, error: jobError } = await admin
     .from("media_archive")
-    .select("status,attempts")
+    .select("status,attempts,file_id,bot_id")
     .eq("path", path)
     .single();
   if (jobError) return false;
-  if (job.status === "sent") return true;
+  if (job.status === "sent" && job.file_id) {
+    if (job.bot_id !== connection.token.split(":")[0]) return false;
+    try {
+      const check = new FormData();
+      check.set("file_id", job.file_id);
+      const remote = (await telegramRequest(connection, "getFile", check)) as {
+        file_path?: string;
+      };
+      if (!remote?.file_path) return false;
+    } catch {
+      return false;
+    }
+    const { error } = await admin.storage.from("sales-media").remove([path]);
+    if (error) return false;
+    const { error: markError } = await admin
+      .from("media_archive")
+      .update({ storage_purged: true })
+      .eq("path", path);
+    return !markError;
+  }
   await admin
     .from("media_archive")
     .update({ attempts: job.attempts + 1 })
@@ -36,12 +55,32 @@ export async function archiveMedia(
     form.append("disable_notification", "true");
     form.append("caption", caption.slice(0, 1000));
     form.append("document", data, "asoom-image.jpg");
-    await telegramRequest(connection, "sendDocument", form);
+    const result = confirmedDocument(
+      await telegramRequest(connection, "sendDocument", form),
+    );
     const { error: markError } = await admin
       .from("media_archive")
-      .update({ status: "sent" })
+      .update({
+        status: "sent",
+        file_id: result.document.file_id,
+        file_unique_id: result.document.file_unique_id,
+        message_id: result.message_id,
+        chat_id: connection.chatId,
+        bot_id: connection.token.split(":")[0],
+        mime_type: "image/jpeg",
+      })
       .eq("path", path);
-    return !markError;
+    if (markError) return false;
+    // Legacy files only: preserve the same textual reference, then remove the Storage duplicate.
+    const { error: removeError } = await admin.storage
+      .from("sales-media")
+      .remove([path]);
+    if (removeError) return false;
+    const { error: purgeError } = await admin
+      .from("media_archive")
+      .update({ storage_purged: true })
+      .eq("path", path);
+    return !purgeError;
   } catch {
     console.warn("Image archive pending; will retry on next scheduled run.");
     return false;
@@ -54,7 +93,7 @@ export async function flushGarbage() {
   for (const { path } of data || []) {
     const { data: archive, error: archiveError } = await admin
       .from("media_archive")
-      .select("status")
+      .select("status,file_id")
       .eq("path", path)
       .maybeSingle();
     if (!hasConfirmedArchive(archive, archiveError)) continue;

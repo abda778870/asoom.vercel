@@ -999,6 +999,7 @@ function Invoice({
       </div>
       <InvoiceImageActions
         target={ref}
+        orderId={order.id}
         number={order.number}
         phone={customer.phone}
         revision={JSON.stringify([order, customer, paid])}
@@ -1076,7 +1077,8 @@ function Invoice({
       )}
       {canDelete && (
         <div className="invoice-danger">
-          {due === 0 &&
+          {!isConfigured &&
+            due === 0 &&
             (order.image ||
               data.payments.some(
                 (p) => p.orderId === order.id && p.receipt,

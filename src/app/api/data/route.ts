@@ -10,6 +10,7 @@ import {
 } from "@/lib/server";
 import { flushGarbage } from "@/lib/archive";
 import { readTelegramSettings } from "@/lib/telegram-settings";
+import { signMediaTicket } from "@/lib/media-tickets";
 import type { AppData } from "@/lib/domain";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
         const { count } = await admin
           .from("media_archive")
           .select("*", { count: "exact", head: true })
-          .eq("status", "pending");
+          .or("file_id.is.null,storage_purged.eq.false");
         let telegramConfigured = false;
         try {
           telegramConfigured = Boolean(
@@ -40,25 +41,18 @@ export async function POST(request: Request) {
           pendingImages: count || 0,
         };
       }
-      const paths = [
-        ...app.orders.map((o) => o.image),
-        ...app.payments.map((p) => p.receipt),
-      ].filter((p): p is string => Boolean(p));
-      if (paths.length) {
-        const { data: urls, error: signError } = await admin.storage
-          .from("sales-media")
-          .createSignedUrls(paths, 3600);
-        if (signError) throw new ApiError("تعذر تحميل روابط الصور الآمنة");
-        const map = new Map(urls?.map((x) => [x.path, x.signedUrl]));
-        app.orders = app.orders.map((o) => ({
-          ...o,
-          image: o.image ? map.get(o.image) || undefined : undefined,
-        }));
-        app.payments = app.payments.map((p) => ({
-          ...p,
-          receipt: p.receipt ? map.get(p.receipt) || undefined : undefined,
-        }));
-      }
+      const mediaUrl = (path: string | undefined) =>
+        path
+          ? `/api/media?ticket=${encodeURIComponent(signMediaTicket(path, profile.id, process.env.SUPABASE_SERVICE_ROLE_KEY || ""))}`
+          : undefined;
+      app.orders = app.orders.map((order) => ({
+        ...order,
+        image: mediaUrl(order.image),
+      }));
+      app.payments = app.payments.map((payment) => ({
+        ...payment,
+        receipt: mediaUrl(payment.receipt),
+      }));
       return NextResponse.json(
         { data: app, profile: data.profile },
         { headers: { "Cache-Control": "no-store" } },

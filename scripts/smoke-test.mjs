@@ -294,12 +294,17 @@ try {
   for (const endpoint of [
     "/api/integrations/telegram",
     "/api/cron/backup-config",
+    "/api/backup",
+    "/api/backup/migrate-media",
+    "/api/cron/recovery-backup",
   ]) {
     const blocked = await context.request.post(`${base}${endpoint}`, {
       data: { action: "save", token: "never-save-this" },
     });
     assert.equal(blocked.status(), 401);
   }
+  const unsignedMedia = await context.request.get(`${base}/api/media`);
+  assert.equal(unsignedMedia.status(), 401);
   console.log("✓ Unauthenticated API is protected");
   await page.setViewportSize({ width: 390, height: 844 });
   await page

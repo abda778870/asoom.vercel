@@ -93,7 +93,9 @@ export default function TelegramSettings({
           <h3 id="telegram-settings-title">
             <Send size={20} /> ربط بوت تليجرام
           </h3>
-          <p>احفظي البوت مرة واحدة لأرشفة الصور وإرسال النسخ الاحتياطية.</p>
+          <p>
+            احفظي البوت مرة واحدة لحفظ الملفات في تليجرام بدل مساحة Supabase.
+          </p>
         </div>
         <span
           className={`badge ${status?.configured ? "completed" : "pending"}`}
@@ -203,8 +205,15 @@ export default function TelegramSettings({
           )}
         </>
       )}
+      <p className="form-note">
+        احتفظي بنفس البوت ورسائل الأرشيف؛ مراجع الملفات مرتبطة به. لا يمكن
+        استعادة صورة حُذفت من تليجرام من النص وحده. الملفات الجديدة لا تُرفع إلى
+        Supabase Storage.
+      </p>
       {pendingImages !== undefined && (
-        <p className="form-note">صور بانتظار الأرشفة: {pendingImages}</p>
+        <p className="form-note">
+          مرفقات قديمة تحتاج نقلاً أو إزالة نسخة Storage: {pendingImages}
+        </p>
       )}
       {message && (
         <p role="status" className="form-note telegram-message">

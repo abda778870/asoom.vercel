@@ -47,3 +47,10 @@ jobs:
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           bash scripts/backup.sh
           printf '\n## Encrypted database backup completed\n\nAll encrypted backup parts and the checksum were confirmed by Telegram.\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Send portable recovery bundle for in-app restore
+        if: steps.config.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: node scripts/create-recovery-backup.mjs

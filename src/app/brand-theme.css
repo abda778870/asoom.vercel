@@ -1335,3 +1335,47 @@ td,
     gap: 10px;
   }
 }
+.recovery-settings > label,
+.recovery-preview label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.recovery-settings > button {
+  margin: 6px 0;
+}
+.recovery-settings > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #72547f;
+}
+.recovery-settings hr {
+  border: 0;
+  border-top: 1px solid var(--brand-line);
+  margin: 25px 0;
+}
+.recovery-settings ol {
+  padding-inline-start: 22px;
+}
+.recovery-settings li {
+  margin: 7px 0;
+}
+.recovery-preview > div {
+  width: 100%;
+  min-width: 0;
+}
+.extra-export {
+  margin-top: 20px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.extra-export > summary {
+  cursor: pointer;
+  color: #80648a;
+  font-size: 13px;
+  line-height: 1.9;
+}

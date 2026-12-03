@@ -122,6 +122,57 @@ await page.route("**/api/integrations/telegram", async (route) => {
     },
   });
 });
+let restoreRequests = 0;
+let refuseRestore = true;
+await page.route("**/api/backup", async (route) => {
+  const req = route.request();
+  assert.equal(req.headers().authorization, `Bearer ${token}`);
+  const body = await new Request(req.url(), {
+    method: "POST",
+    headers: req.headers(),
+    body: req.postDataBuffer(),
+  }).formData();
+  assert.equal(body.get("password"), "test-only-recovery-password");
+  if (body.get("action") === "export") {
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Telegram-Delivered": "true",
+      },
+      body: "TEST_ENCRYPTED_RECOVERY_FIXTURE",
+    });
+  } else if (body.get("action") === "preview") {
+    await route.fulfill({
+      status: 200,
+      json: {
+        fileHash: "test-file-hash",
+        targetHost: "target-project.supabase.co",
+        createdAt: new Date().toISOString(),
+        counts: { customers: 1, orders: 3, payments: 3, media: 1 },
+        botIds: ["123456789"],
+      },
+    });
+  } else {
+    restoreRequests++;
+    assert.equal(body.get("confirmation"), "target-project.supabase.co");
+    assert.equal(body.get("fileHash"), "test-file-hash");
+    await route.fulfill(
+      refuseRestore
+        ? {
+            status: 409,
+            json: { error: "قاعدة الوجهة غير فارغة؛ لم نغيّر البيانات" },
+          }
+        : { status: 200, json: { ok: true } },
+    );
+  }
+});
+await page.route("**/api/backup/migrate-media", async (route) =>
+  route.fulfill({
+    status: 200,
+    json: { migrated: 2, remaining: 0, failed: 0 },
+  }),
+);
 try {
   await page.goto(base, { waitUntil: "networkidle" });
   for (const width of [320, 390, 768, 1440]) {
@@ -209,6 +260,77 @@ try {
         exact: true,
       })
       .waitFor();
+    await page
+      .locator("[name=recoveryPassword]")
+      .fill("test-only-recovery-password");
+    const recoveryDownload = page.waitForEvent("download");
+    await page
+      .getByRole("button", {
+        name: "إنشاء نسخة استرجاع وإرسالها لتليجرام",
+        exact: true,
+      })
+      .click();
+    assert.ok((await recoveryDownload).suggestedFilename().endsWith(".asoom"));
+    await page
+      .getByText("أكد تليجرام استلام نسخة منها", { exact: false })
+      .waitFor();
+    assert.equal(
+      await page.locator("[name=recoveryPassword]").inputValue(),
+      "",
+    );
+    await page
+      .locator("[name=recoveryPassword]")
+      .fill("test-only-recovery-password");
+    await page
+      .locator("[name=recoveryFile]")
+      .setInputFiles({
+        name: "recovery.asoom",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("TEST_ENCRYPTED_RECOVERY_FIXTURE"),
+      });
+    await page
+      .getByRole("button", {
+        name: "معاينة النسخة دون تغيير البيانات",
+        exact: true,
+      })
+      .click();
+    await page.getByText("معاينة النسخة المشفرة", { exact: true }).waitFor();
+    assert.equal(restoreRequests, 0);
+    const restoreButton = page.getByRole("button", {
+      name: "استرجاع إلى القاعدة الفارغة",
+      exact: true,
+    });
+    assert.equal(await restoreButton.isDisabled(), true);
+    await page
+      .locator("[name=recoveryConfirmation]")
+      .fill("target-project.supabase.co");
+    await restoreButton.click();
+    await page
+      .getByText("قاعدة الوجهة غير فارغة؛ لم نغيّر البيانات", { exact: true })
+      .waitFor();
+    refuseRestore = false;
+    await restoreButton.click();
+    await page.getByText("اكتمل الاسترجاع", { exact: false }).waitFor();
+    assert.equal(restoreRequests, 2);
+    assert.equal(
+      await page.locator("[name=recoveryPassword]").inputValue(),
+      "",
+    );
+    await page
+      .getByRole("button", {
+        name: "نقل دفعة مرفقات قديمة وتوفير المساحة",
+        exact: true,
+      })
+      .click();
+    await page.getByText("نُقل مع تأكيد تليجرام: 2", { exact: false }).waitFor();
+    assert.ok(
+      !(
+        await page.evaluate(() => JSON.stringify({ ...localStorage }))
+      ).includes("test-only-recovery-password"),
+    );
+    console.log(
+      "✓ Encrypted recovery download, preview-before-import, typed target confirmation, nonempty rejection, success and legacy migration UI pass (mock server)",
+    );
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 950 });
       assert.equal(

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  adminClient,
   ApiError,
   authenticate,
   errorResponse,
@@ -61,6 +62,20 @@ export async function POST(request: Request) {
       }
     } else connection = (await readTelegramSettings()).connection;
     if (!connection) throw new ApiError("احفظي ربط البوت أولاً");
+    if (body.action === "save") {
+      const { data: otherBot, error } = await adminClient()
+        .from("media_archive")
+        .select("id")
+        .not("file_id", "is", null)
+        .neq("bot_id", connection.token.split(":")[0])
+        .limit(1);
+      if (error) throw new ApiError("طبّقي ترحيل 003 قبل تعديل ربط البوت.", 503);
+      if (otherBot?.length)
+        throw new ApiError(
+          "لديك مرفقات مرتبطة ببوت آخر. استخدمي البوت الأصلي نفسه حتى لا تنقطع مراجع الصور.",
+          409,
+        );
+    }
     try {
       await testTelegramConnection(connection);
     } catch (e) {

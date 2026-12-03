@@ -29,6 +29,9 @@ before(async () => {
   await db.exec(
     readFileSync("supabase/migrations/002_telegram_settings.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/003_telegram_media_recovery.sql", "utf8"),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -112,12 +115,9 @@ test("image cleanup is queued transactionally only after full settlement and con
   const other = "00000000-0000-4000-8000-000000000005";
   await db.exec("reset role");
   await db.query(
-    "insert into storage.objects(bucket_id,name) values('sales-media',$1)",
+    "insert into media_archive(path,caption,status,file_id,bot_id,storage_purged) values($1,'test','sent','TEST_FILE_ID','123456789',true)",
     [image],
   );
-  await db.query("insert into media_archive(path,caption) values($1,'test')", [
-    image,
-  ]);
   await act(admin);
   await command("order", {
     id: other,
@@ -137,6 +137,11 @@ test("image cleanup is queued transactionally only after full settlement and con
   });
   await assert.rejects(() => command("deleteImage", { id: other }));
   await command("payment", { orderId: other, amount: 25 });
+  await db.exec("reset role");
+  await db.query("update media_archive set status='pending' where path=$1", [
+    image,
+  ]);
+  await act(admin);
   await assert.rejects(() => command("deleteImage", { id: other }));
   await db.exec("reset role");
   await db.query("update media_archive set status='sent' where path=$1", [
@@ -174,7 +179,7 @@ test("staff cannot see costs, directly select cost column, delete, or grant them
     command("expense", { title: "test", amount: 10, currency: "SAR" }),
   );
 });
-test("forged storage URL rejected and inactive accounts cannot read/write", async () => {
+test("forged attachment URL rejected and inactive accounts cannot read/write", async () => {
   await act(staff);
   await assert.rejects(() =>
     command("payment", {

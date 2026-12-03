@@ -57,6 +57,7 @@ import {
 import { isConfigured } from "@/lib/supabase";
 import { BRAND_NAME } from "@/lib/brand";
 import TelegramSettings from "./telegram-settings";
+import RecoverySettings from "./recovery-settings";
 export function OrderTable(
   props: ViewProps & { orders: Order[]; compact?: boolean },
 ) {
@@ -1236,41 +1237,47 @@ export function SettingsView(
           <>
             <SectionHead
               title="بياناتك تستحق الأمان"
-              sub="تصدير يدوي الآن، ونسخة يومية بعد إعداد GitHub Actions"
+              sub="المرفقات في تليجرام، والسجلات في نسخة مشفرة قابلة للاسترجاع"
             />
-            <div className="backup-card">
-              <div className="backup-illustration">
-                <ShieldCheck size={42} />
-              </div>
-              <h3>نسخة إضافية… راحة بال أكثر.</h3>
-              <p>
-                تصدير بياناتك المحمّلة بصيغة JSON (آخر 1000 نشاط). الصور المرتبطة
-                بروابط ليست مضمنة في التصدير؛ تُؤرشف منفصلة على تليجرام بعد
-                تهيئته.
-              </p>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  downloadFile(
-                    `asoom-backup-${new Date().toISOString().slice(0, 10)}.json`,
-                    JSON.stringify(
-                      {
-                        version: 1,
-                        exportedAt: new Date().toISOString(),
-                        data,
-                      },
-                      null,
-                      2,
-                    ),
-                  );
-                  notify("تم تنزيل نسخة بياناتك");
-                }}
-              >
-                <Download size={17} />
-                تنزيل نسخة احتياطية
-              </button>
-            </div>
             <TelegramSettings pendingImages={data.integration?.pendingImages} />
+            <RecoverySettings />
+            <details className="extra-export">
+              <summary>
+                تصدير إضافي لبيانات العرض JSON — ليس ملف استرجاع
+              </summary>
+              <div className="backup-card">
+                <div className="backup-illustration">
+                  <ShieldCheck size={42} />
+                </div>
+                <h3>نسخة إضافية… راحة بال أكثر.</h3>
+                <p>
+                  تصدير بياناتك المحمّلة بصيغة JSON (آخر 1000 نشاط). الصور
+                  المرتبطة بروابط ليست مضمنة في التصدير؛ تُؤرشف منفصلة على
+                  تليجرام بعد تهيئته.
+                </p>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    downloadFile(
+                      `asoom-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                      JSON.stringify(
+                        {
+                          version: 1,
+                          exportedAt: new Date().toISOString(),
+                          data,
+                        },
+                        null,
+                        2,
+                      ),
+                    );
+                    notify("تم تنزيل نسخة بياناتك");
+                  }}
+                >
+                  <Download size={17} />
+                  تصدير بيانات العرض JSON
+                </button>
+              </div>
+            </details>
           </>
         )}
       </div>

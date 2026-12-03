@@ -5,9 +5,9 @@ import {
   ApiError,
   authenticate,
   errorResponse,
-  requirePermission,
 } from "@/lib/server";
-import { archiveMedia } from "@/lib/archive";
+import { readTelegramSettings } from "@/lib/telegram-settings";
+import { telegramRequest, confirmedDocument } from "@/lib/telegram-client";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
@@ -23,50 +23,100 @@ export async function POST(request: Request) {
       throw new ApiError("الصورة تتجاوز 2 ميجابايت", 413);
     const form = await request.formData();
     const file = form.get("file");
+    const invoice = form.get("purpose") === "invoice";
+    const orderId = String(form.get("orderId") || "");
     const caption = String(
       form.get("caption") || "صورة مرفقة · ASOOM WORLDS",
     ).slice(0, 900);
     if (
       !(file instanceof File) ||
-      file.type !== "image/jpeg" ||
+      file.type !== (invoice ? "image/png" : "image/jpeg") ||
       file.size > 2097152 ||
       file.size < 4
     )
-      throw new ApiError("يُسمح بصورة JPEG مضغوطة حتى 2 ميجابايت");
+      throw new ApiError(
+        invoice
+          ? "يُسمح بفاتورة PNG حتى 2 ميجابايت"
+          : "يُسمح بصورة JPEG مضغوطة حتى 2 ميجابايت",
+      );
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255)
+    if (
+      invoice
+        ? ![137, 80, 78, 71, 13, 10, 26, 10].every(
+            (value, i) => bytes[i] === value,
+          )
+        : bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255
+    )
       throw new ApiError("ملف الصورة غير صالح");
-    const path = `${user.id}/${randomUUID()}.jpg`;
     const admin = adminClient();
-    const { error } = await admin.storage
-      .from("sales-media")
-      .upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+    const { error: schemaError } = await admin
+      .from("media_archive")
+      .select("file_id")
+      .limit(0);
+    if (schemaError)
+      throw new ApiError("طبّقي ترحيل 003 قبل رفع المرفقات إلى تليجرام.", 503);
+    if (invoice) {
+      const { data: order, error } = await admin
+        .from("orders")
+        .select("id")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (error || !order) throw new ApiError("الطلب غير موجود");
+    }
+    const { connection } = await readTelegramSettings();
+    if (!connection)
+      throw new ApiError(
+        "اربطي بوت تليجرام من الإعدادات أولاً. لم تُرفع الصورة إلى Supabase.",
+        503,
+      );
+    const path = `${user.id}/${randomUUID()}.${invoice ? "png" : "jpg"}`;
+    const telegramForm = new FormData();
+    telegramForm.append("chat_id", connection.chatId);
+    telegramForm.append(
+      "document",
+      file,
+      invoice ? `invoice-${orderId}.png` : "asoom-image.jpg",
+    );
+    telegramForm.append(
+      "caption",
+      `${caption}\nبواسطة: ${profile.name}\nمرجع: ${path}`.slice(0, 1000),
+    );
+    telegramForm.append("disable_notification", "true");
+    let result;
+    try {
+      result = confirmedDocument(
+        await telegramRequest(connection, "sendDocument", telegramForm),
+      );
+    } catch {
+      throw new ApiError(
+        "تعذر تأكيد حفظ المرفق في تليجرام. لم يُحفظ في Supabase؛ أبقي الصورة وحاولي مجدداً.",
+        502,
+      );
+    }
+    const { error } = await admin.from("media_archive").insert({
+      path,
+      caption,
+      status: "sent",
+      attempts: 1,
+      file_id: result.document.file_id,
+      file_unique_id: result.document.file_unique_id,
+      message_id: result.message_id,
+      chat_id: connection.chatId,
+      bot_id: connection.token.split(":")[0],
+      storage_purged: true,
+      mime_type: file.type,
+      purpose: invoice ? "invoice" : "attachment",
+      order_id: invoice ? orderId : null,
+    });
     if (error)
       throw new ApiError(
-        "تعذر رفع الصورة إلى التخزين. تحققي من إنشاء الحاوية الخاصة.",
+        "وصل الملف إلى تليجرام لكن تعذر تسجيل مرجعه. تأكدي من تطبيق ترحيل 003؛ لم نحفظ أي ملف في Supabase.",
+        503,
       );
-    const { error: queueError } = await admin.from("media_archive").insert({
-      path,
-      caption: `${caption}\nبواسطة: ${profile.name}\nمرجع المرفق: ${path}`,
-    });
-    if (queueError) {
-      await admin.storage.from("sales-media").remove([path]);
-      throw new ApiError("تعذر توثيق أرشفة المرفق. لم يتم حفظ الصورة.");
-    }
-    const archived = await archiveMedia(
-      path,
-      `${caption}\nبواسطة: ${profile.name}`,
+    return NextResponse.json(
+      { path, archived: true },
+      { headers: { "Cache-Control": "no-store" } },
     );
-    return NextResponse.json({
-      path,
-      archived,
-      ...(!archived
-        ? {
-            warning:
-              "تم رفع الصورة. أرشفة تليجرام في قائمة الانتظار حتى تهيئة الاتصال أو إعادة المحاولة.",
-          }
-        : {}),
-    });
   } catch (error) {
     return errorResponse(error);
   }
