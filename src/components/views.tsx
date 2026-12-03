@@ -32,7 +32,6 @@ import {
   Currency,
   currencyLabel,
   dateLabel,
-  invoiceText,
   money,
   Order,
   paidFor,
@@ -57,6 +56,7 @@ import {
 } from "./ui";
 import { isConfigured } from "@/lib/supabase";
 import { BRAND_NAME } from "@/lib/brand";
+import TelegramSettings from "./telegram-settings";
 export function OrderTable(
   props: ViewProps & { orders: Order[]; compact?: boolean },
 ) {
@@ -149,19 +149,14 @@ export function OrderTable(
                 </td>
                 <td>
                   <div className="table-actions">
-                    <a
+                    <button
                       className="whatsapp-btn"
-                      title="إرسال الفاتورة عبر واتساب"
-                      aria-label={`إرسال فاتورة ${o.number} عبر واتساب`}
-                      target="_blank"
-                      rel="noreferrer"
-                      href={whatsappLink(
-                        customer?.phone || "",
-                        invoiceText(o, customer!, data.payments),
-                      )}
+                      title="مشاركة الفاتورة كصورة"
+                      aria-label={`مشاركة فاتورة ${o.number} كصورة`}
+                      onClick={() => open({ type: "invoice", order: o })}
                     >
                       <MessageCircle size={17} />
-                    </a>
+                    </button>
                     <button
                       className="icon-btn invoice-view-btn"
                       title="عرض الفاتورة وتفاصيل الطلب"
@@ -1275,26 +1270,7 @@ export function SettingsView(
                 تنزيل نسخة احتياطية
               </button>
             </div>
-            <div className="info-banner">
-              <Layers3 size={22} />
-              <div>
-                <strong>تكامل تليجرام والنسخ اليومي</strong>
-                {data.integration && (
-                  <p>
-                    إعدادات تليجرام:{" "}
-                    {data.integration.telegramConfigured
-                      ? "مضافة على الخادم (راجعي الاستلام في القناة)"
-                      : "لم تُضبط بعد"}{" "}
-                    · صور بانتظار الأرشفة: {data.integration.pendingImages}
-                  </p>
-                )}
-                <p>
-                  اضبطي متغيرات TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID في Vercel،
-                  وأسرار قاعدة البيانات في GitHub كما هو موضح في دليل المشروع.
-                  هذه الشاشة لا تفترض نجاح الربط قبل التهيئة.
-                </p>
-              </div>
-            </div>
+            <TelegramSettings pendingImages={data.integration?.pendingImages} />
           </>
         )}
       </div>

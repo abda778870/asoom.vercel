@@ -119,7 +119,12 @@ test("backup is also skipped until all its secrets are configured, with no false
   const missing = runCheck("backup", {});
   assert.equal(missing.status, 0);
   assert.match(missing.output, /ready=false/);
-  for (const key of Object.keys(backupEnv))
+  for (const key of [
+    "SUPABASE_DB_URL",
+    "BACKUP_ENCRYPTION_PASSWORD",
+    "APP_URL",
+    "CRON_SECRET",
+  ])
     assert.match(missing.summary, new RegExp(key));
   const configured = runCheck("backup", backupEnv);
   assert.equal(configured.status, 0);

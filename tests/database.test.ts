@@ -26,6 +26,9 @@ before(async () => {
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);`);
   await db.exec(readFileSync("supabase/migrations/001_asoom.sql", "utf8"));
+  await db.exec(
+    readFileSync("supabase/migrations/002_telegram_settings.sql", "utf8"),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -228,4 +231,30 @@ test("distributed login limiter denies attempts past configured limit", async ()
   );
   assert.equal(first.rows[0].ok, true);
   assert.equal(second.rows[0].ok, false);
+});
+
+test("bot settings are service-only even for authenticated admins and never included in load_app", async () => {
+  await db.exec(
+    "reset role; insert into public.integration_settings(id,encrypted_value) values('telegram','encrypted-test-not-a-real-secret')",
+  );
+  await db.exec("update public.profiles set active=true");
+  for (const user of [admin, staff]) {
+    await act(user);
+    await assert.rejects(() =>
+      db.query("select * from public.integration_settings"),
+    );
+    await assert.rejects(() =>
+      db.query(
+        "update public.integration_settings set encrypted_value='changed'",
+      ),
+    );
+    const result = await db.query("select public.load_app() as app");
+    assert.ok(
+      !JSON.stringify(result.rows).includes("encrypted-test-not-a-real-secret"),
+    );
+  }
+  await db.exec("reset role;set role anon");
+  await assert.rejects(() =>
+    db.query("select * from public.integration_settings"),
+  );
 });

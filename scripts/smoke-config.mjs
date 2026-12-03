@@ -97,6 +97,31 @@ await page.route("**/api/data", async (route) => {
       : { error: "الحساب غير مفعّل" },
   });
 });
+let savedTelegram = false;
+await page.route("**/api/integrations/telegram", async (route) => {
+  assert.equal(route.request().headers().authorization, `Bearer ${token}`);
+  if (route.request().method() === "POST") {
+    const body = route.request().postDataJSON();
+    if (body.action === "save") {
+      assert.equal(
+        body.token,
+        "123456789:TEST_ONLY_abcdefghijklmnopqrstuvwxyz",
+      );
+      assert.equal(body.chatId, "-1001234567890");
+      savedTelegram = true;
+    }
+  }
+  await route.fulfill({
+    status: 200,
+    json: {
+      configured: savedTelegram,
+      source: savedTelegram ? "settings" : "none",
+      chatId: savedTelegram ? "-1001234567890" : "",
+      verifiedAt: savedTelegram ? new Date().toISOString() : null,
+      migrationRequired: false,
+    },
+  });
+});
 try {
   await page.goto(base, { waitUntil: "networkidle" });
   for (const width of [320, 390, 768, 1440]) {
@@ -158,6 +183,46 @@ try {
         .count(),
       0,
     );
+    await page
+      .getByRole("button", { name: "النسخ الاحتياطي", exact: true })
+      .click();
+    await page.getByRole("heading", { name: "ربط بوت تليجرام" }).waitFor();
+    await page
+      .locator("[name=telegramToken]")
+      .fill("123456789:TEST_ONLY_abcdefghijklmnopqrstuvwxyz");
+    await page.locator("[name=telegramChatId]").fill("-1001234567890");
+    await page
+      .getByRole("button", { name: "حفظ واختبار الربط", exact: true })
+      .click();
+    await page.getByText("تم حفظ الربط المشفّر", { exact: false }).waitFor();
+    assert.equal(await page.locator("[name=telegramToken]").inputValue(), "");
+    assert.ok(
+      !(
+        await page.evaluate(() => JSON.stringify({ ...localStorage }))
+      ).includes("TEST_ONLY_abcdefghijklmnopqrstuvwxyz"),
+    );
+    await page
+      .getByRole("button", { name: "اختبار الربط المحفوظ", exact: true })
+      .click();
+    await page
+      .getByText("أكد تليجرام إرسال رسالة الاختبار. راجعي المحادثة المحددة.", {
+        exact: true,
+      })
+      .waitFor();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 950 });
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+        `Telegram settings overflow at ${width}px`,
+      );
+    }
+    console.log(
+      "✓ Admin bot settings save/test UX clears the token field and never stores credentials in localStorage (mock server)",
+    );
+    await page.getByRole("button", { name: "عام", exact: true }).click();
     await page
       .getByRole("button", { name: "تسجيل الخروج", exact: true })
       .click();

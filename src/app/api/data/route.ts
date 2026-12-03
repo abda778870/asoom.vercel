@@ -9,6 +9,7 @@ import {
   requirePermission,
 } from "@/lib/server";
 import { flushGarbage } from "@/lib/archive";
+import { readTelegramSettings } from "@/lib/telegram-settings";
 import type { AppData } from "@/lib/domain";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,10 +27,16 @@ export async function POST(request: Request) {
           .from("media_archive")
           .select("*", { count: "exact", head: true })
           .eq("status", "pending");
+        let telegramConfigured = false;
+        try {
+          telegramConfigured = Boolean(
+            (await readTelegramSettings()).connection,
+          );
+        } catch {
+          /* Settings screen exposes actionable integration errors without blocking sales. */
+        }
         app.integration = {
-          telegramConfigured: Boolean(
-            process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID,
-          ),
+          telegramConfigured,
           pendingImages: count || 0,
         };
       }
@@ -115,32 +122,28 @@ export async function POST(request: Request) {
           "تعذر إنشاء الحساب. قد يكون اسم المستخدم مستخدماً بالفعل.",
         );
       const userId = created.user.id;
-      const { error: insertError } = await admin
-        .from("profiles")
-        .insert({
-          id: userId,
-          name: name.trim(),
-          username: normalized,
-          role: "staff",
-          permissions: {
-            add: permissions.add,
-            payment: permissions.payment,
-            delete: permissions.delete,
-            profit: permissions.profit,
-          },
-          active: true,
-        });
+      const { error: insertError } = await admin.from("profiles").insert({
+        id: userId,
+        name: name.trim(),
+        username: normalized,
+        role: "staff",
+        permissions: {
+          add: permissions.add,
+          payment: permissions.payment,
+          delete: permissions.delete,
+          profit: permissions.profit,
+        },
+        active: true,
+      });
       if (insertError) {
         await admin.auth.admin.deleteUser(userId);
         throw databaseError(insertError.code, insertError.message);
       }
-      const { error: logError } = await admin
-        .from("activities")
-        .insert({
-          actor: profile.id,
-          text: `أنشأت حساب الموظفة ${name.trim()}`,
-          kind: "system",
-        });
+      const { error: logError } = await admin.from("activities").insert({
+        actor: profile.id,
+        text: `أنشأت حساب الموظفة ${name.trim()}`,
+        kind: "system",
+      });
       if (logError) {
         await admin.auth.admin.deleteUser(userId);
         throw new ApiError("تعذر توثيق إنشاء الحساب؛ تم التراجع عن العملية");

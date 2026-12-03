@@ -1,13 +1,19 @@
 import "server-only";
 import { adminClient } from "./server";
 import { hasConfirmedArchive } from "./media-policy";
+import { readTelegramSettings } from "./telegram-settings";
+import { telegramRequest } from "./telegram-client";
 export async function archiveMedia(
   path: string,
   caption: string,
 ): Promise<boolean> {
-  const token = process.env.TELEGRAM_BOT_TOKEN,
-    chat = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) return false;
+  let connection;
+  try {
+    connection = (await readTelegramSettings()).connection;
+  } catch {
+    return false;
+  }
+  if (!connection) return false;
   const admin = adminClient();
   const { data: job, error: jobError } = await admin
     .from("media_archive")
@@ -26,17 +32,11 @@ export async function archiveMedia(
       .download(path);
     if (error || !data) throw new Error("Storage download failed");
     const form = new FormData();
-    form.append("chat_id", chat);
+    form.append("chat_id", connection.chatId);
     form.append("disable_notification", "true");
     form.append("caption", caption.slice(0, 1000));
     form.append("document", data, "asoom-image.jpg");
-    const response = await fetch(
-      `https://api.telegram.org/bot${token}/sendDocument`,
-      { method: "POST", body: form, signal: AbortSignal.timeout(20000) },
-    );
-    const result = await response.json();
-    if (!response.ok || !result.ok)
-      throw new Error("Telegram rejected archive");
+    await telegramRequest(connection, "sendDocument", form);
     const { error: markError } = await admin
       .from("media_archive")
       .update({ status: "sent" })

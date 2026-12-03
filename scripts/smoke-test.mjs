@@ -171,6 +171,77 @@ try {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^AS-\d+\.png$/);
   console.log("✓ Invoice PNG downloads");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => true,
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data) => {
+        const file = data.files[0];
+        window.__sharedInvoice = {
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          signature: Array.from(
+            new Uint8Array(await file.arrayBuffer()).slice(0, 8),
+          ),
+          hasText: Boolean(data.text),
+        };
+      },
+    });
+  });
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  await page.waitForFunction(() => Boolean(window.__sharedInvoice));
+  const shared = await page.evaluate(() => window.__sharedInvoice);
+  assert.match(shared.name, /^AS-\d+\.png$/);
+  assert.equal(shared.type, "image/png");
+  assert.ok(shared.size > 1000);
+  assert.deepEqual(shared.signature, [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(shared.hasText, false);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async () => {
+        throw new DOMException("cancelled", "AbortError");
+      },
+    }),
+  );
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  assert.equal(
+    await page
+      .getByRole("region", { name: "بدائل مشاركة صورة الفاتورة" })
+      .count(),
+    0,
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => false,
+    }),
+  );
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "بدائل مشاركة صورة الفاتورة" })
+    .waitFor();
+  assert.ok(
+    (
+      await page
+        .getByRole("link", { name: "فتح محادثة العميل" })
+        .getAttribute("href")
+    ).startsWith("https://wa.me/"),
+  );
+  console.log(
+    "✓ Invoice shares an actual PNG file (not invoice text), cancellation stays quiet, unsupported browsers get an honest attachment fallback",
+  );
+
   await dialog.getByRole("button", { name: "تسجيل دفعة", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.locator("[name=amount]").fill("100");
@@ -220,6 +291,15 @@ try {
     data: { action: "load" },
   });
   assert.equal(response.status(), 401);
+  for (const endpoint of [
+    "/api/integrations/telegram",
+    "/api/cron/backup-config",
+  ]) {
+    const blocked = await context.request.post(`${base}${endpoint}`, {
+      data: { action: "save", token: "never-save-this" },
+    });
+    assert.equal(blocked.status(), 401);
+  }
   console.log("✓ Unauthenticated API is protected");
   await page.setViewportSize({ width: 390, height: 844 });
   await page
