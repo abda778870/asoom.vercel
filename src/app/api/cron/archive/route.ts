@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const { data, error } = await admin
       .from("media_archive")
       .select("path,caption")
-      .eq("status", "pending")
+      .or("file_id.is.null,storage_purged.eq.false")
       .order("created_at")
       .limit(2);
     if (error) throw new ApiError("تعذر قراءة قائمة الأرشفة", 500);

@@ -18,13 +18,23 @@ const requirements = {
  * @param {Record<string, string | undefined>} env
  */
 export function checkAutomation(kind, env = process.env) {
-  const required = requirements[kind];
+  let required = requirements[kind];
   if (!required) throw new Error("Unknown automation. Use archive or backup.");
+  const savedBot =
+    kind === "backup" &&
+    !(env.TELEGRAM_BOT_TOKEN?.trim() && env.TELEGRAM_CHAT_ID?.trim());
+  if (savedBot)
+    required = [
+      "SUPABASE_DB_URL",
+      "BACKUP_ENCRYPTION_PASSWORD",
+      "APP_URL",
+      "CRON_SECRET",
+    ];
   const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length) return { state: "unconfigured", missing, invalid: [] };
 
   const invalid = [];
-  if (kind === "archive") {
+  if (kind === "archive" || savedBot) {
     try {
       const url = new URL(env.APP_URL);
       if (

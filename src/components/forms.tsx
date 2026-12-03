@@ -15,13 +15,12 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { toPng } from "html-to-image";
+import InvoiceImageActions from "./invoice-image-actions";
 import {
   Customer,
   currencyLabel,
   Currency,
   dateLabel,
-  invoiceText,
   money,
   Order,
   paidFor,
@@ -31,7 +30,6 @@ import {
   statusLabel,
   tagLabel,
   uid,
-  whatsappLink,
 } from "@/lib/domain";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
@@ -900,7 +898,6 @@ function Invoice({
   onClose,
 }: FormProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState(false);
   const order = data.orders.find((o) => o.id === modal.order?.id);
   if (!order) return <p>الطلب غير موجود</p>;
   const customer = data.customers.find((c) => c.id === order.customerId)!;
@@ -909,25 +906,6 @@ function Invoice({
   const canEdit = profile.role === "admin" || profile.permissions.add,
     canPay = profile.role === "admin" || profile.permissions.payment,
     canDelete = profile.role === "admin" || profile.permissions.delete;
-  const save = async () => {
-    setBusy(true);
-    try {
-      const image = await toPng(ref.current!, {
-        pixelRatio: 2,
-        cacheBust: false,
-        backgroundColor: "#fff",
-      });
-      const a = document.createElement("a");
-      a.href = image;
-      a.download = `AS-${order.number}.png`;
-      a.click();
-      notify("تم حفظ الفاتورة كصورة");
-    } catch {
-      notify("تعذر حفظ الصورة. جرّبي مجدداً بعد تحميل صورة المنتج.");
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <>
       <div className="invoice-sheet" ref={ref}>
@@ -1019,27 +997,15 @@ function Invoice({
           </span>
         )}
       </div>
+      <InvoiceImageActions
+        target={ref}
+        orderId={order.id}
+        number={order.number}
+        phone={customer.phone}
+        revision={JSON.stringify([order, customer, paid])}
+        notify={notify}
+      />
       <div className="invoice-action-grid">
-        <a
-          className="btn whatsapp"
-          href={whatsappLink(
-            customer.phone,
-            invoiceText(order, customer, data.payments),
-          )}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <MessageCircle size={17} />
-          إرسال عبر واتساب
-        </a>
-        <button className="btn primary" disabled={busy} onClick={save}>
-          {busy ? (
-            <LoaderCircle size={17} className="spin" />
-          ) : (
-            <Download size={17} />
-          )}
-          حفظ الفاتورة كصورة
-        </button>
         {canEdit && (
           <button
             className="btn secondary"
@@ -1111,7 +1077,8 @@ function Invoice({
       )}
       {canDelete && (
         <div className="invoice-danger">
-          {due === 0 &&
+          {!isConfigured &&
+            due === 0 &&
             (order.image ||
               data.payments.some(
                 (p) => p.orderId === order.id && p.receipt,

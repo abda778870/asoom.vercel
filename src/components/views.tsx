@@ -32,7 +32,6 @@ import {
   Currency,
   currencyLabel,
   dateLabel,
-  invoiceText,
   money,
   Order,
   paidFor,
@@ -57,6 +56,8 @@ import {
 } from "./ui";
 import { isConfigured } from "@/lib/supabase";
 import { BRAND_NAME } from "@/lib/brand";
+import TelegramSettings from "./telegram-settings";
+import RecoverySettings from "./recovery-settings";
 export function OrderTable(
   props: ViewProps & { orders: Order[]; compact?: boolean },
 ) {
@@ -149,19 +150,14 @@ export function OrderTable(
                 </td>
                 <td>
                   <div className="table-actions">
-                    <a
+                    <button
                       className="whatsapp-btn"
-                      title="إرسال الفاتورة عبر واتساب"
-                      aria-label={`إرسال فاتورة ${o.number} عبر واتساب`}
-                      target="_blank"
-                      rel="noreferrer"
-                      href={whatsappLink(
-                        customer?.phone || "",
-                        invoiceText(o, customer!, data.payments),
-                      )}
+                      title="مشاركة الفاتورة كصورة"
+                      aria-label={`مشاركة فاتورة ${o.number} كصورة`}
+                      onClick={() => open({ type: "invoice", order: o })}
                     >
                       <MessageCircle size={17} />
-                    </a>
+                    </button>
                     <button
                       className="icon-btn invoice-view-btn"
                       title="عرض الفاتورة وتفاصيل الطلب"
@@ -1081,20 +1077,18 @@ export function SettingsView(
                 {isConfigured ? "متصل" : "على هذا الجهاز"}
               </span>
             </div>
-            <div className="setting-row">
-              <div>
-                <h4>{isConfigured ? "تسجيل الخروج" : "البدء من جديد"}</h4>
-                <p>
-                  {isConfigured
-                    ? "إنهاء جلستك الحالية على هذا الجهاز."
-                    : "حذف البيانات المحفوظة على هذا المتصفح والبدء بمساحة فارغة. نزّلي نسخة احتياطية قبل المتابعة."}
-                </p>
+            {isConfigured && (
+              <div className="setting-row">
+                <div>
+                  <h4>تسجيل الخروج</h4>
+                  <p>إنهاء جلستك الحالية على هذا الجهاز دون حذف بياناتك.</p>
+                </div>
+                <button className="btn secondary" onClick={onLogout}>
+                  <LogOut size={16} />
+                  تسجيل الخروج
+                </button>
               </div>
-              <button className="btn danger-light" onClick={onLogout}>
-                <LogOut size={16} />
-                {isConfigured ? "تسجيل الخروج" : "إعادة تعيين"}
-              </button>
-            </div>
+            )}
           </>
         ) : tab === "departments" ? (
           <>
@@ -1243,60 +1237,47 @@ export function SettingsView(
           <>
             <SectionHead
               title="بياناتك تستحق الأمان"
-              sub="تصدير يدوي الآن، ونسخة يومية بعد إعداد GitHub Actions"
+              sub="المرفقات في تليجرام، والسجلات في نسخة مشفرة قابلة للاسترجاع"
             />
-            <div className="backup-card">
-              <div className="backup-illustration">
-                <ShieldCheck size={42} />
-              </div>
-              <h3>نسخة إضافية… راحة بال أكثر.</h3>
-              <p>
-                تصدير بياناتك المحمّلة بصيغة JSON (آخر 1000 نشاط). الصور المرتبطة
-                بروابط ليست مضمنة في التصدير؛ تُؤرشف منفصلة على تليجرام بعد
-                تهيئته.
-              </p>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  downloadFile(
-                    `asoom-backup-${new Date().toISOString().slice(0, 10)}.json`,
-                    JSON.stringify(
-                      {
-                        version: 1,
-                        exportedAt: new Date().toISOString(),
-                        data,
-                      },
-                      null,
-                      2,
-                    ),
-                  );
-                  notify("تم تنزيل نسخة بياناتك");
-                }}
-              >
-                <Download size={17} />
-                تنزيل نسخة احتياطية
-              </button>
-            </div>
-            <div className="info-banner">
-              <Layers3 size={22} />
-              <div>
-                <strong>تكامل تليجرام والنسخ اليومي</strong>
-                {data.integration && (
-                  <p>
-                    إعدادات تليجرام:{" "}
-                    {data.integration.telegramConfigured
-                      ? "مضافة على الخادم (راجعي الاستلام في القناة)"
-                      : "لم تُضبط بعد"}{" "}
-                    · صور بانتظار الأرشفة: {data.integration.pendingImages}
-                  </p>
-                )}
+            <TelegramSettings pendingImages={data.integration?.pendingImages} />
+            <RecoverySettings />
+            <details className="extra-export">
+              <summary>
+                تصدير إضافي لبيانات العرض JSON — ليس ملف استرجاع
+              </summary>
+              <div className="backup-card">
+                <div className="backup-illustration">
+                  <ShieldCheck size={42} />
+                </div>
+                <h3>نسخة إضافية… راحة بال أكثر.</h3>
                 <p>
-                  اضبطي متغيرات TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID في Vercel،
-                  وأسرار قاعدة البيانات في GitHub كما هو موضح في دليل المشروع.
-                  هذه الشاشة لا تفترض نجاح الربط قبل التهيئة.
+                  تصدير بياناتك المحمّلة بصيغة JSON (آخر 1000 نشاط). الصور
+                  المرتبطة بروابط ليست مضمنة في التصدير؛ تُؤرشف منفصلة على
+                  تليجرام بعد تهيئته.
                 </p>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    downloadFile(
+                      `asoom-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                      JSON.stringify(
+                        {
+                          version: 1,
+                          exportedAt: new Date().toISOString(),
+                          data,
+                        },
+                        null,
+                        2,
+                      ),
+                    );
+                    notify("تم تنزيل نسخة بياناتك");
+                  }}
+                >
+                  <Download size={17} />
+                  تصدير بيانات العرض JSON
+                </button>
               </div>
-            </div>
+            </details>
           </>
         )}
       </div>

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Profile } from "./domain";
+import { resolveSupabaseConfig } from "./supabase-config";
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -16,7 +17,10 @@ export function adminClient() {
     key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key)
     throw new ApiError("لم يتم إعداد اتصال الخادم بـ Supabase بعد", 503);
-  return createClient(url, key, {
+  const config = resolveSupabaseConfig(url, "server-url-validation");
+  if (config.mode !== "cloud")
+    throw new ApiError(config.error || "اتصال الخادم غير معدّ", 503);
+  return createClient(config.url, key.trim(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -28,7 +32,10 @@ export async function authenticate(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
     key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new ApiError("اتصال قاعدة البيانات غير معدّ", 503);
-  const client = createClient(url, key, {
+  const config = resolveSupabaseConfig(url, key);
+  if (config.mode !== "cloud")
+    throw new ApiError(config.error || "اتصال قاعدة البيانات غير معدّ", 503);
+  const client = createClient(config.url, config.key, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });

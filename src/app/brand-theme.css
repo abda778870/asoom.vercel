@@ -1269,3 +1269,113 @@ td,
   padding-top: 38px;
   padding-bottom: 38px;
 }
+.telegram-settings {
+  border: 1px solid var(--brand-line);
+  border-radius: 16px;
+  padding: 22px;
+  margin-top: 22px;
+  background: #fffdfa;
+}
+.telegram-settings .section-head h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.telegram-settings form {
+  margin: 20px 0;
+}
+.telegram-settings .form-grid {
+  margin-bottom: 10px;
+}
+.telegram-settings input {
+  width: 100%;
+  min-width: 0;
+}
+.telegram-settings .button-row,
+.invoice-share-fallback .button-row {
+  flex-wrap: wrap;
+}
+.telegram-settings .info-banner {
+  margin-top: 18px;
+}
+.telegram-settings p,
+.telegram-message,
+.invoice-share-fallback p {
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+.invoice-image-actions {
+  margin-top: 18px;
+}
+.invoice-share-fallback {
+  border: 1px solid var(--brand-line);
+  border-radius: 14px;
+  background: #faf5f0;
+  padding: 18px;
+  margin: 12px 0;
+}
+.invoice-share-fallback > img {
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  display: block;
+  margin: 14px auto;
+  border-radius: 8px;
+}
+.invoice-share-fallback p {
+  font-size: 13px;
+  color: #78637e;
+}
+@media (max-width: 600px) {
+  .telegram-settings {
+    padding: 15px;
+  }
+  .telegram-settings .section-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+.recovery-settings > label,
+.recovery-preview label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.recovery-settings > button {
+  margin: 6px 0;
+}
+.recovery-settings > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #72547f;
+}
+.recovery-settings hr {
+  border: 0;
+  border-top: 1px solid var(--brand-line);
+  margin: 25px 0;
+}
+.recovery-settings ol {
+  padding-inline-start: 22px;
+}
+.recovery-settings li {
+  margin: 7px 0;
+}
+.recovery-preview > div {
+  width: 100%;
+  min-width: 0;
+}
+.extra-export {
+  margin-top: 20px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.extra-export > summary {
+  cursor: pointer;
+  color: #80648a;
+  font-size: 13px;
+  line-height: 1.9;
+}

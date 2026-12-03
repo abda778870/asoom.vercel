@@ -171,6 +171,77 @@ try {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^AS-\d+\.png$/);
   console.log("✓ Invoice PNG downloads");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => true,
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data) => {
+        const file = data.files[0];
+        window.__sharedInvoice = {
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          signature: Array.from(
+            new Uint8Array(await file.arrayBuffer()).slice(0, 8),
+          ),
+          hasText: Boolean(data.text),
+        };
+      },
+    });
+  });
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  await page.waitForFunction(() => Boolean(window.__sharedInvoice));
+  const shared = await page.evaluate(() => window.__sharedInvoice);
+  assert.match(shared.name, /^AS-\d+\.png$/);
+  assert.equal(shared.type, "image/png");
+  assert.ok(shared.size > 1000);
+  assert.deepEqual(shared.signature, [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(shared.hasText, false);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async () => {
+        throw new DOMException("cancelled", "AbortError");
+      },
+    }),
+  );
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  assert.equal(
+    await page
+      .getByRole("region", { name: "بدائل مشاركة صورة الفاتورة" })
+      .count(),
+    0,
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: () => false,
+    }),
+  );
+  await dialog
+    .getByRole("button", { name: "مشاركة الفاتورة كصورة", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "بدائل مشاركة صورة الفاتورة" })
+    .waitFor();
+  assert.ok(
+    (
+      await page
+        .getByRole("link", { name: "فتح محادثة العميل" })
+        .getAttribute("href")
+    ).startsWith("https://wa.me/"),
+  );
+  console.log(
+    "✓ Invoice shares an actual PNG file (not invoice text), cancellation stays quiet, unsupported browsers get an honest attachment fallback",
+  );
+
   await dialog.getByRole("button", { name: "تسجيل دفعة", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.locator("[name=amount]").fill("100");
@@ -220,6 +291,20 @@ try {
     data: { action: "load" },
   });
   assert.equal(response.status(), 401);
+  for (const endpoint of [
+    "/api/integrations/telegram",
+    "/api/cron/backup-config",
+    "/api/backup",
+    "/api/backup/migrate-media",
+    "/api/cron/recovery-backup",
+  ]) {
+    const blocked = await context.request.post(`${base}${endpoint}`, {
+      data: { action: "save", token: "never-save-this" },
+    });
+    assert.equal(blocked.status(), 401);
+  }
+  const unsignedMedia = await context.request.get(`${base}/api/media`);
+  assert.equal(unsignedMedia.status(), 401);
   console.log("✓ Unauthenticated API is protected");
   await page.setViewportSize({ width: 390, height: 844 });
   await page
@@ -258,24 +343,99 @@ try {
   await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
   assert.equal(await page.locator(".staff-card").count(), 1);
   await page.getByRole("button", { name: "عام", exact: true }).click();
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "إعادة تعيين", exact: true }).click();
-  await check("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
-  await page.reload({ waitUntil: "networkidle" });
-  const cleared = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("asoom-sales-v2")),
+  assert.equal(
+    await page
+      .getByRole("button", { name: "إعادة تعيين", exact: true })
+      .count(),
+    0,
   );
-  for (const key of [
-    "customers",
-    "orders",
-    "payments",
-    "expenses",
-    "activities",
-  ])
-    assert.equal(cleared[key].length, 0, key);
-  assert.equal(cleared.profiles.filter((p) => p.role === "staff").length, 0);
+  assert.equal(
+    await page.getByText("البدء من جديد", { exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "تسجيل الخروج", exact: true })
+      .count(),
+    0,
+  );
+  const beforeSettingsReload = await page.evaluate(() =>
+    localStorage.getItem("asoom-sales-v2"),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+    beforeSettingsReload,
+  );
   console.log(
-    "✓ Reset stays empty after reload and never restores sample customers, orders or staff",
+    "✓ Settings contain no workspace reset/delete-all action and preserve owner records",
+  );
+
+  // Isolated contexts: malformed or unavailable storage must never be silently wiped.
+  const damaged = await browser.newContext();
+  const damagedPage = await damaged.newPage();
+  await damagedPage.addInitScript(() =>
+    localStorage.setItem("asoom-sales-v2", "{unreadable-owner-records"),
+  );
+  await damagedPage.goto(base, { waitUntil: "networkidle" });
+  await damagedPage
+    .getByRole("heading", { name: "تعذر قراءة البيانات المحفوظة" })
+    .waitFor();
+  assert.equal(
+    await damagedPage.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+    "{unreadable-owner-records",
+  );
+  const recoveryDownload = damagedPage.waitForEvent("download");
+  await damagedPage
+    .getByRole("button", { name: "تنزيل نسخة للاستعادة" })
+    .click();
+  assert.equal(
+    (await recoveryDownload).suggestedFilename(),
+    "asoom-local-recovery.json",
+  );
+  await damaged.close();
+
+  const full = await browser.newContext();
+  const fullPage = await full.newPage();
+  await fullPage.goto(base, { waitUntil: "networkidle" });
+  await fullPage
+    .getByRole("region", { name: "الاختصارات السريعة" })
+    .getByRole("button", { name: "إضافة عميل", exact: true })
+    .click();
+  await fullPage.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "asoom-sales-v2")
+        throw new DOMException("full", "QuotaExceededError");
+      return original.call(this, key, value);
+    };
+  });
+  await fullPage
+    .getByRole("dialog")
+    .locator("[name=name]")
+    .fill("عميل لم يُحفظ");
+  await fullPage
+    .getByRole("dialog")
+    .locator("[name=phone]")
+    .fill("967777111222");
+  await fullPage
+    .getByRole("dialog")
+    .getByRole("button", { name: "حفظ العميل", exact: true })
+    .click();
+  await fullPage
+    .getByText("لم تُحفظ العملية", { exact: false })
+    .first()
+    .waitFor();
+  assert.equal(await fullPage.getByRole("dialog").count(), 1);
+  assert.equal(
+    await fullPage.evaluate(
+      () => JSON.parse(localStorage.getItem("asoom-sales-v2")).customers.length,
+    ),
+    0,
+  );
+  await full.close();
+  console.log(
+    "✓ Corrupt records stay untouched with a recovery download; quota errors never claim success",
   );
   assert.equal(errors.length, 0, errors.join("\n"));
   const registered = await page.evaluate(

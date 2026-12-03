@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Never enable shell tracing: URLs and environment contain secrets.
-: "${SUPABASE_DB_URL:?Add the transaction/direct PostgreSQL URL as a GitHub secret}"
+: "${SUPABASE_DB_URL:?Add a direct or session-pooler PostgreSQL URL (not transaction pooler) as a GitHub secret}"
 : "${TELEGRAM_BOT_TOKEN:?Missing bot token}"
 : "${TELEGRAM_CHAT_ID:?Missing private chat/channel ID}"
 : "${BACKUP_ENCRYPTION_PASSWORD:?Use a strong, separately stored encryption password}"

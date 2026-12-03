@@ -17,11 +17,21 @@ jobs:
       - name: Check optional backup settings
         id: config
         env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
         run: node scripts/check-automation.mjs backup
+      - name: Load Telegram connection saved in application settings
+        if: steps.config.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/load-telegram-config.mjs
       - name: Install PostgreSQL 17 client
         if: steps.config.outputs.ready == 'true'
         run: |
@@ -32,10 +42,15 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           bash scripts/backup.sh
           printf '\n## Encrypted database backup completed\n\nAll encrypted backup parts and the checksum were confirmed by Telegram.\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Send portable recovery bundle for in-app restore
+        if: steps.config.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: node scripts/create-recovery-backup.mjs

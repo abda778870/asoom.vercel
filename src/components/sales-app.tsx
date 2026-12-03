@@ -32,13 +32,19 @@ import {
   Profile,
 } from "@/lib/domain";
 import {
-  createInitialData,
   loadLocalData,
   LOCAL_DATA_KEY,
+  saveLocalData,
   localProfile,
 } from "@/lib/local-data";
 import { applyLocalCommand, Command } from "@/lib/operations";
-import { api, isConfigured, supabase } from "@/lib/supabase";
+import {
+  api,
+  isConfigured,
+  isLocalMode,
+  supabase,
+  supabaseConfig,
+} from "@/lib/supabase";
 import { Brand, Avatar } from "./ui";
 import { BRAND_NAME, BRAND_MARK } from "@/lib/brand";
 import Dashboard from "./dashboard";
@@ -114,6 +120,7 @@ export default function SalesApp() {
     [offline, setOffline] = useState(false),
     [install, setInstall] = useState<InstallPrompt | null>(null),
     [authError, setAuthError] = useState(""),
+    [localError, setLocalError] = useState(false),
     [busy, setBusy] = useState(false);
   const closeModal = useCallback(() => setModal(null), []);
   const dataRef = useRef(data);
@@ -143,11 +150,12 @@ export default function SalesApp() {
         } catch (e) {
           setAuthError((e as Error).message);
         }
-      } else {
+      } else if (isLocalMode) {
         try {
           setData(loadLocalData(localStorage));
         } catch {
-          setData(createInitialData());
+          // Never replace unreadable owner records with an empty workspace.
+          setLocalError(true);
         }
       }
       if (alive) setReady(true);
@@ -175,17 +183,6 @@ export default function SalesApp() {
     };
   }, [load]);
   useEffect(() => {
-    if (ready && !isConfigured) {
-      try {
-        localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
-      } catch {
-        notify(
-          "مساحة التخزين المحلية ممتلئة. صدّري نسخة احتياطية واحذفي الصور المسددة.",
-        );
-      }
-    }
-  }, [data, ready, notify]);
-  useEffect(() => {
     if (!isConfigured || !ready || !authed) return;
     const refresh = () => {
       if (document.visibilityState === "visible" && navigator.onLine)
@@ -212,7 +209,10 @@ export default function SalesApp() {
       await api(action, payload);
       await load();
     } else {
+      if (!isLocalMode || localError)
+        throw new Error("تعذر فتح مساحة العمل بأمان");
       const next = applyLocalCommand(dataRef.current, action, payload, profile);
+      saveLocalData(localStorage, next);
       dataRef.current = next;
       setData(next);
     }
@@ -277,7 +277,71 @@ export default function SalesApp() {
         : "إذا كان البريد مسجلاً سيصلك رابط استعادة كلمة المرور",
     );
   };
-  if (ready && !authed)
+  if (supabaseConfig.error || localError)
+    return (
+      <div
+        className="auth-screen"
+        style={{ display: "grid", gridTemplateColumns: "1fr" }}
+      >
+        <div className="auth-card">
+          <Brand />
+          <h1>
+            {localError
+              ? "تعذر قراءة البيانات المحفوظة"
+              : "راجعي إعدادات الربط"}
+          </h1>
+          <p role="alert">
+            {supabaseConfig.error ||
+              "لم نغيّر أو نحذف بياناتك. لا تمسحي بيانات المتصفح؛ نزّلي نسخة من الحفظ الموجود قبل طلب المساعدة."}
+          </p>
+          {localError && (
+            <button
+              className="btn secondary"
+              onClick={() => {
+                try {
+                  const raw = localStorage.getItem(LOCAL_DATA_KEY);
+                  if (raw === null) throw new Error("missing");
+                  const url = URL.createObjectURL(
+                    new Blob([raw], { type: "application/json" }),
+                  );
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = "asoom-local-recovery.json";
+                  link.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                } catch {
+                  setAuthError(
+                    "تعذر تنزيل النسخة. تأكدي أن المتصفح يسمح بالوصول إلى تخزين الموقع.",
+                  );
+                }
+              }}
+            >
+              تنزيل نسخة للاستعادة
+            </button>
+          )}
+          {authError && <p role="status">{authError}</p>}
+          <button
+            className="btn primary full"
+            onClick={() => location.reload()}
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      </div>
+    );
+  if (!ready)
+    return (
+      <div
+        className="auth-screen"
+        style={{ display: "grid", gridTemplateColumns: "1fr" }}
+      >
+        <div className="auth-card">
+          <Brand />
+          <p role="status">جارٍ فتح مساحة العمل بأمان…</p>
+        </div>
+      </div>
+    );
+  if (!authed)
     return (
       <div className="auth-screen">
         <div className="auth-card">
@@ -620,19 +684,20 @@ export default function SalesApp() {
               <SettingsView
                 {...props}
                 onLogout={async () => {
-                  if (isConfigured) {
-                    await supabase!.auth.signOut({ scope: "local" });
+                  if (!isConfigured || !supabase) return;
+                  try {
+                    const { error } = await supabase.auth.signOut({
+                      scope: "local",
+                    });
+                    if (error) throw error;
                     setAuthed(false);
                     setData(emptyData);
-                  } else {
-                    if (
-                      confirm(
-                        "إفراغ النظام؟ سيُحذف العملاء والطلبات والدفعات والمصاريف المحفوظة على هذا المتصفح فقط. ننصح بتنزيل نسخة احتياطية أولاً. لا يمكن التراجع عن الحذف.",
-                      )
-                    ) {
-                      setData(createInitialData());
-                      notify("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
-                    }
+                    setModal(null);
+                    setAuthError("");
+                  } catch {
+                    notify(
+                      "تعذر تسجيل الخروج. حاولي مرة أخرى؛ لم تُحذف أي بيانات.",
+                    );
                   }
                 }}
                 onInstall={async () => {
