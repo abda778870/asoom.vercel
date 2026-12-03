@@ -206,7 +206,36 @@ try {
     await submit.waitFor();
     assert.equal(await page.locator(".app-shell").count(), 0);
     await page.locator("[name=login]").fill("owner@example.test");
-    await page.locator("[name=password]").fill("test-only-password");
+    const passwordInput = page.locator("[name=password]");
+    await passwordInput.fill("test-only-password");
+    assert.equal(await passwordInput.getAttribute("type"), "password");
+    await page
+      .getByRole("button", { name: "إظهار كلمة المرور", exact: true })
+      .click();
+    assert.equal(await passwordInput.getAttribute("type"), "text");
+    assert.equal(await passwordInput.inputValue(), "test-only-password");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "إخفاء كلمة المرور", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(
+      await page.getByText("تعذر تسجيل الدخول", { exact: false }).count(),
+      0,
+      "toggle must not submit the form",
+    );
+    await page
+      .getByRole("button", { name: "إخفاء كلمة المرور", exact: true })
+      .click();
+    assert.equal(await passwordInput.getAttribute("type"), "password");
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+      saved,
+    );
+    console.log(
+      "✓ Password visibility toggle preserves value, never submits or overwrites saved data",
+    );
     await submit.click();
     await page.getByText("تعذر تسجيل الدخول", { exact: false }).waitFor();
     assert.equal(await page.locator(".app-shell").count(), 0);
@@ -281,13 +310,11 @@ try {
     await page
       .locator("[name=recoveryPassword]")
       .fill("test-only-recovery-password");
-    await page
-      .locator("[name=recoveryFile]")
-      .setInputFiles({
-        name: "recovery.asoom",
-        mimeType: "application/octet-stream",
-        buffer: Buffer.from("TEST_ENCRYPTED_RECOVERY_FIXTURE"),
-      });
+    await page.locator("[name=recoveryFile]").setInputFiles({
+      name: "recovery.asoom",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("TEST_ENCRYPTED_RECOVERY_FIXTURE"),
+    });
     await page
       .getByRole("button", {
         name: "معاينة النسخة دون تغيير البيانات",

@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/password-input";
 import { FormEvent, ReactNode, useRef, useState } from "react";
 import {
   Camera,
@@ -819,9 +820,8 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
       </label>
       <label>
         كلمة المرور
-        <input
+        <PasswordInput
           name="password"
-          type="password"
           required
           minLength={10}
           autoComplete="new-password"

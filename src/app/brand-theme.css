@@ -1379,3 +1379,36 @@ td,
   font-size: 13px;
   line-height: 1.9;
 }
+
+.password-field {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+.password-field input {
+  padding-inline-end: 52px;
+  width: 100%;
+}
+.password-field .password-toggle {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #775b80;
+  cursor: pointer;
+}
+.password-field .password-toggle:hover {
+  background: #f3edf4;
+}
+.password-field .password-toggle:focus-visible {
+  outline: 2px solid #775b80;
+  outline-offset: 1px;
+}
