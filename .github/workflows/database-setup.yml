@@ -1,0 +1,59 @@
+name: Initial database setup
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type SETUP to apply missing migrations after encrypted backup (main only)"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: asoom-production-deploy-hook
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'SETUP'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate destination
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
+          DATABASE_BACKUP_CONFIRMED: "true"
+        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch { console.error('Invalid database configuration. No secrets logged.'); process.exit(1); }"
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-17
+      - name: Create encrypted backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          bash scripts/pre-migration-backup.sh
+      - name: Retain encrypted backup even if migrations fail
+        if: "!cancelled()"
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-initial-setup-${{ github.run_id }}
+          path: backups/pre-migration/*.enc
+          if-no-files-found: error
+          retention-days: 7
+      - name: Apply pending SQL migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
+          DATABASE_BACKUP_CONFIRMED: "true"
+        run: npm run db:migrate
