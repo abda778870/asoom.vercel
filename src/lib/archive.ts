@@ -1,5 +1,6 @@
 import "server-only";
 import { adminClient } from "./server";
+import { hasConfirmedArchive } from "./media-policy";
 export async function archiveMedia(
   path: string,
   caption: string,
@@ -51,12 +52,12 @@ export async function flushGarbage() {
   const { data } = await admin.from("media_gc").select("path").limit(50);
   let removed = 0;
   for (const { path } of data || []) {
-    const { data: pending } = await admin
+    const { data: archive, error: archiveError } = await admin
       .from("media_archive")
       .select("status")
       .eq("path", path)
       .maybeSingle();
-    if (pending?.status === "pending") continue;
+    if (!hasConfirmedArchive(archive, archiveError)) continue;
     const { error } = await admin.storage.from("sales-media").remove([path]);
     if (!error) {
       await admin.from("media_gc").delete().eq("path", path);

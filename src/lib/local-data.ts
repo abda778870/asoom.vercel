@@ -57,3 +57,17 @@ export function loadLocalData(storage: LocalStorage): AppData {
   storage.removeItem(LEGACY_DATA_KEY);
   return initial;
 }
+
+/** Commit before reporting success so quota/privacy failures cannot lose a saved operation. */
+export function saveLocalData(
+  storage: Pick<Storage, "setItem">,
+  data: AppData,
+): void {
+  try {
+    storage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
+  } catch {
+    throw new Error(
+      "لم تُحفظ العملية: تخزين المتصفح غير متاح أو ممتلئ. نزّلي نسخة احتياطية من بياناتك وحاولي مجدداً.",
+    );
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseConfig } from "@/lib/supabase";
 import { Brand } from "@/components/ui";
 export default function ResetPassword() {
   const [message, setMessage] = useState(""),
@@ -75,7 +75,8 @@ export default function ResetPassword() {
           </form>
         ) : (
           <p className="form-note">
-            افتحي هذه الصفحة من رابط استعادة كلمة المرور المُرسل إلى بريدك.
+            {supabaseConfig.error ||
+              "افتحي هذه الصفحة من رابط استعادة كلمة المرور المُرسل إلى بريدك."}
           </p>
         )}
         {message && (

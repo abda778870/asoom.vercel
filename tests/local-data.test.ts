@@ -5,6 +5,7 @@ import {
   LEGACY_DATA_KEY,
   loadLocalData,
   LOCAL_DATA_KEY,
+  saveLocalData,
 } from "../src/lib/local-data";
 import { totals } from "../src/lib/domain";
 import { applyLocalCommand } from "../src/lib/operations";
@@ -92,7 +93,7 @@ test("owner-entered records remain after reload and are never reseeded", () => {
   assert.equal(reloaded.orders.length, 0);
 });
 
-test("reset produces an independent empty workspace, never restores sample records", () => {
+test("new workspace objects never mutate an existing owner workspace", () => {
   const old = createInitialData();
   old.customers.push({
     id: "c",
@@ -144,4 +145,34 @@ test("the first user order receives number 1001, not a seeded invoice number", (
   assert.equal(result.orders.length, 1);
   assert.equal(result.orders[0].number, 1001);
   assert.equal(result.payments.length, 1);
+});
+
+test("unreadable or invalid owner storage is never overwritten or removed", () => {
+  for (const raw of ["{broken-json", JSON.stringify({ customers: [] })]) {
+    const storage = memoryStorage();
+    storage.setItem(LOCAL_DATA_KEY, raw);
+    assert.throws(() => loadLocalData(storage));
+    assert.equal(storage.getItem(LOCAL_DATA_KEY), raw);
+  }
+});
+
+test("local saves fail visibly on quota errors and retain the previous stored data", () => {
+  const storage = memoryStorage();
+  const data = loadLocalData(storage);
+  const previous = storage.getItem(LOCAL_DATA_KEY);
+  assert.throws(
+    () =>
+      saveLocalData(
+        {
+          setItem: () => {
+            throw new Error("quota");
+          },
+        },
+        data,
+      ),
+    /لم تُحفظ العملية/,
+  );
+  assert.equal(storage.getItem(LOCAL_DATA_KEY), previous);
+  saveLocalData(storage, data);
+  assert.deepEqual(loadLocalData(storage), data);
 });

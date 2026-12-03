@@ -258,24 +258,99 @@ try {
   await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
   assert.equal(await page.locator(".staff-card").count(), 1);
   await page.getByRole("button", { name: "عام", exact: true }).click();
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "إعادة تعيين", exact: true }).click();
-  await check("أصبحت مساحة العمل فارغة وجاهزة لبياناتك");
-  await page.reload({ waitUntil: "networkidle" });
-  const cleared = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("asoom-sales-v2")),
+  assert.equal(
+    await page
+      .getByRole("button", { name: "إعادة تعيين", exact: true })
+      .count(),
+    0,
   );
-  for (const key of [
-    "customers",
-    "orders",
-    "payments",
-    "expenses",
-    "activities",
-  ])
-    assert.equal(cleared[key].length, 0, key);
-  assert.equal(cleared.profiles.filter((p) => p.role === "staff").length, 0);
+  assert.equal(
+    await page.getByText("البدء من جديد", { exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "تسجيل الخروج", exact: true })
+      .count(),
+    0,
+  );
+  const beforeSettingsReload = await page.evaluate(() =>
+    localStorage.getItem("asoom-sales-v2"),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+    beforeSettingsReload,
+  );
   console.log(
-    "✓ Reset stays empty after reload and never restores sample customers, orders or staff",
+    "✓ Settings contain no workspace reset/delete-all action and preserve owner records",
+  );
+
+  // Isolated contexts: malformed or unavailable storage must never be silently wiped.
+  const damaged = await browser.newContext();
+  const damagedPage = await damaged.newPage();
+  await damagedPage.addInitScript(() =>
+    localStorage.setItem("asoom-sales-v2", "{unreadable-owner-records"),
+  );
+  await damagedPage.goto(base, { waitUntil: "networkidle" });
+  await damagedPage
+    .getByRole("heading", { name: "تعذر قراءة البيانات المحفوظة" })
+    .waitFor();
+  assert.equal(
+    await damagedPage.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+    "{unreadable-owner-records",
+  );
+  const recoveryDownload = damagedPage.waitForEvent("download");
+  await damagedPage
+    .getByRole("button", { name: "تنزيل نسخة للاستعادة" })
+    .click();
+  assert.equal(
+    (await recoveryDownload).suggestedFilename(),
+    "asoom-local-recovery.json",
+  );
+  await damaged.close();
+
+  const full = await browser.newContext();
+  const fullPage = await full.newPage();
+  await fullPage.goto(base, { waitUntil: "networkidle" });
+  await fullPage
+    .getByRole("region", { name: "الاختصارات السريعة" })
+    .getByRole("button", { name: "إضافة عميل", exact: true })
+    .click();
+  await fullPage.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "asoom-sales-v2")
+        throw new DOMException("full", "QuotaExceededError");
+      return original.call(this, key, value);
+    };
+  });
+  await fullPage
+    .getByRole("dialog")
+    .locator("[name=name]")
+    .fill("عميل لم يُحفظ");
+  await fullPage
+    .getByRole("dialog")
+    .locator("[name=phone]")
+    .fill("967777111222");
+  await fullPage
+    .getByRole("dialog")
+    .getByRole("button", { name: "حفظ العميل", exact: true })
+    .click();
+  await fullPage
+    .getByText("لم تُحفظ العملية", { exact: false })
+    .first()
+    .waitFor();
+  assert.equal(await fullPage.getByRole("dialog").count(), 1);
+  assert.equal(
+    await fullPage.evaluate(
+      () => JSON.parse(localStorage.getItem("asoom-sales-v2")).customers.length,
+    ),
+    0,
+  );
+  await full.close();
+  console.log(
+    "✓ Corrupt records stay untouched with a recovery download; quota errors never claim success",
   );
   assert.equal(errors.length, 0, errors.join("\n"));
   const registered = await page.evaluate(

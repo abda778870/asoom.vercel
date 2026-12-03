@@ -1081,20 +1081,18 @@ export function SettingsView(
                 {isConfigured ? "متصل" : "على هذا الجهاز"}
               </span>
             </div>
-            <div className="setting-row">
-              <div>
-                <h4>{isConfigured ? "تسجيل الخروج" : "البدء من جديد"}</h4>
-                <p>
-                  {isConfigured
-                    ? "إنهاء جلستك الحالية على هذا الجهاز."
-                    : "حذف البيانات المحفوظة على هذا المتصفح والبدء بمساحة فارغة. نزّلي نسخة احتياطية قبل المتابعة."}
-                </p>
+            {isConfigured && (
+              <div className="setting-row">
+                <div>
+                  <h4>تسجيل الخروج</h4>
+                  <p>إنهاء جلستك الحالية على هذا الجهاز دون حذف بياناتك.</p>
+                </div>
+                <button className="btn secondary" onClick={onLogout}>
+                  <LogOut size={16} />
+                  تسجيل الخروج
+                </button>
               </div>
-              <button className="btn danger-light" onClick={onLogout}>
-                <LogOut size={16} />
-                {isConfigured ? "تسجيل الخروج" : "إعادة تعيين"}
-              </button>
-            </div>
+            )}
           </>
         ) : tab === "departments" ? (
           <>
