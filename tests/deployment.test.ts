@@ -64,7 +64,7 @@ test("deployment failures are honest and never echo server responses or hook sec
     );
   }
 });
-test("deployment automation cannot run against a PR and contains no database credentials or writes", () => {
+test("deployment automation gates migrations and deployment on trusted main validation", () => {
   const source = readFileSync(".github/workflows/deploy.yml", "utf8");
   const workflow = parse(source);
   assert.deepEqual(workflow.on.workflow_run.branches, ["main"]);
@@ -77,10 +77,17 @@ test("deployment automation cannot run against a PR and contains no database cre
     workflow.jobs.deploy.if,
     /head_repository.full_name == github.repository/,
   );
-  assert.doesNotMatch(
-    source,
-    /SUPABASE|DATABASE|psql|setup:owner|pull_request_target/,
+  assert.doesNotMatch(source, /setup:owner|pull_request_target/);
+  const steps = workflow.jobs.deploy.steps;
+  const migration = steps.findIndex(
+    (step: { run?: string }) => step.run === "npm run db:migrate",
   );
+  const deploy = steps.findIndex(
+    (step: { run?: string }) =>
+      step.run === "node scripts/trigger-deployment.mjs",
+  );
+  assert.ok(migration > 0 && deploy > migration);
+  assert.equal(steps[migration].if, "vars.AUTO_DATABASE_MIGRATIONS == 'true'");
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
 });

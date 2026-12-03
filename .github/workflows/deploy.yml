@@ -14,7 +14,7 @@ jobs:
     # Never run a hook for PR validation or failed validation. Main is the production branch.
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 15
     steps:
       # Use trusted production code, never a PR's workflow code or artifacts.
       - uses: actions/checkout@v4
@@ -23,6 +23,45 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies for optional database migrations
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
+        run: npm ci
+      - name: Install PostgreSQL 17 client
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-17
+      - name: Validate database destination before backup
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
+          DATABASE_BACKUP_CONFIRMED: "true"
+        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch { console.error('Invalid database destination configuration. No secrets logged.'); process.exit(1); }"
+      - name: Encrypt backup before touching schema
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          bash scripts/pre-migration-backup.sh
+      - name: Retain encrypted pre-migration backup
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-pre-migration-${{ github.run_id }}
+          path: backups/pre-migration/*.enc
+          if-no-files-found: error
+          retention-days: 7
+      - name: Apply new migrations exactly once
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
+          DATABASE_BACKUP_CONFIRMED: "true"
+        run: npm run db:migrate
       - name: Request Vercel production deployment (optional)
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}

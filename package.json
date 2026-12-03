@@ -13,7 +13,8 @@
     "format": "prettier --write src tests scripts/*.mjs *.json *.mjs *.ts .github/workflows/*.yml README.md",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
     "test:config": "node scripts/smoke-config.mjs",
-    "setup:owner": "node --env-file-if-exists=.env.local scripts/setup-owner.mjs"
+    "setup:owner": "node --env-file-if-exists=.env.local scripts/setup-owner.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate-database.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",
@@ -32,10 +33,12 @@
     "@sparticuz/chromium": "^158.0.0",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.3.0",
+    "pg": "^8.23.1",
     "prettier": "^3.10.1",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.1.0",
