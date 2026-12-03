@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/password-input";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase, supabaseConfig } from "@/lib/supabase";
@@ -51,9 +52,8 @@ export default function ResetPassword() {
           >
             <label>
               كلمة المرور الجديدة
-              <input
+              <PasswordInput
                 name="password"
-                type="password"
                 required
                 minLength={10}
                 autoComplete="new-password"
@@ -61,9 +61,8 @@ export default function ResetPassword() {
             </label>
             <label>
               تأكيد كلمة المرور
-              <input
+              <PasswordInput
                 name="confirm"
-                type="password"
                 required
                 minLength={10}
                 autoComplete="new-password"

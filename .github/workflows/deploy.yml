@@ -1,0 +1,29 @@
+name: Deploy validated production changes
+on:
+  workflow_run:
+    workflows: [Validate application]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: asoom-production-deploy-hook
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Never run a hook for PR validation or failed validation. Main is the production branch.
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Use trusted production code, never a PR's workflow code or artifacts.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Request Vercel production deployment (optional)
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: node scripts/trigger-deployment.mjs

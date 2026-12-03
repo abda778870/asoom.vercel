@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/password-input";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -365,9 +366,8 @@ export default function SalesApp() {
             </label>
             <label>
               كلمة المرور
-              <input
+              <PasswordInput
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 placeholder="••••••••"
                 required
