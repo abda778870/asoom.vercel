@@ -230,6 +230,8 @@ export default function SalesApp() {
       if (error) throw error;
       setAuthed(false);
       setData(emptyData);
+      setPage("dashboard");
+      setSearch("");
       setModal(null);
       setAuthError("");
       setMobileMenu(false);
@@ -662,9 +664,7 @@ export default function SalesApp() {
               )}
             </div>
           </div>
-          {page !== "settings" && (
-            <AccountSecurity profile={profile} onlyTechnical />
-          )}
+          <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
               <Dashboard {...props} />

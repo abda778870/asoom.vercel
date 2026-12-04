@@ -114,11 +114,7 @@ export default function ForgotPassword() {
                 );
                 void run(async () => {
                   if (!supabase) throw new Error("اتصال الخدمة غير مُعدّ");
-                  const address = await requestRecoveryCode(
-                    supabase.auth,
-                    value,
-                    location.origin,
-                  );
+                  const address = await requestRecoveryCode(value);
                   setEmail(address);
                   setWait(60);
                   setStep("code");
@@ -217,11 +213,7 @@ export default function ForgotPassword() {
                   onClick={() =>
                     void run(async () => {
                       if (!supabase) return;
-                      await requestRecoveryCode(
-                        supabase.auth,
-                        email,
-                        location.origin,
-                      );
+                      await requestRecoveryCode(email);
                       setWait(60);
                       setMessage(
                         "قُبل طلب كود جديد. استخدمي آخر رسالة؛ قبول الطلب لا يضمن وصولها.",
@@ -249,10 +241,11 @@ export default function ForgotPassword() {
               <details className="auth-setup-help">
                 <summary>وصل رابط بدلاً من كود، أو لم تصل الرسالة؟</summary>
                 <p>
-                  يمكن فتح رابط الاستعادة الموجود في الرسالة. ليظهر كود هنا،
-                  يحتاج مسؤول المشروع إضافة الكود إلى قالب Reset Password في
-                  Supabase وضبط خدمة البريد. لا يعني قبول الطلب أن رسالة وصلت
-                  بالفعل.
+                  الرسالة الجديدة من ASOOM WORLDS تحتوي كوداً، لا رابطاً. استخدمي
+                  آخر كود وصلك، وراجعي البريد غير المرغوب فيه. إذا وصل رابط فقط
+                  فقد تكون رسالة قديمة أو نسخة الموقع لم تُحدّث. عند غياب الرسائل
+                  على المسؤول مراجعة إعداد SMTP في الاستضافة؛ لا تعدّلي حسابك من
+                  قاعدة البيانات.
                 </p>
               </details>
             </>

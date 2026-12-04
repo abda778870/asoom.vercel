@@ -1,5 +1,5 @@
 "use client";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useState, useRef } from "react";
 import { toBlob } from "html-to-image";
 import { Download, LoaderCircle, MessageCircle, Share2 } from "lucide-react";
 import { isConfigured, supabase } from "@/lib/supabase";
@@ -20,6 +20,69 @@ export default function InvoiceImageActions({
   revision: string;
   notify: (message: string) => void;
 }) {
+  const directLock = useRef(false);
+  const [accepted, setAccepted] = useState(false);
+  const [direct, setDirect] = useState(false),
+    [sending, setSending] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const session = (await supabase?.auth.getSession())?.data.session;
+        if (!session) return;
+        const response = await fetch("/api/invoices/whatsapp", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const result = await response.json();
+        if (alive && response.ok) setDirect(result.configured === true);
+      } catch {
+        /* Manual image sharing remains available. */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const sendDirect = async () => {
+    if (!file || directLock.current) return;
+    if (
+      !confirm(
+        `إرسال صورة الفاتورة إلى رقم العميل ${phone} عبر رقم واتساب العمل؟ أكّدي موافقته على المراسلة وأنه راسل رقم العمل خلال آخر 24 ساعة. قد تنطبق رسوم وشروط Meta.`,
+      )
+    )
+      return;
+    directLock.current = true;
+    setSending(true);
+    try {
+      const session = (await supabase?.auth.getSession())?.data.session;
+      if (!session) throw new Error("تسجيل الدخول مطلوب");
+      const body = new FormData();
+      body.set("file", file);
+      body.set("orderId", orderId);
+      body.set("consent", "true");
+      const response = await fetch("/api/invoices/whatsapp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok || result.accepted !== true)
+        throw new Error(result.error || "لم يتأكد إرسال الفاتورة");
+      setAccepted(true);
+      notify(
+        "قبل واتساب صورة الفاتورة لرقم العميل؛ هذا ليس تأكيد وصولها أو قراءتها.",
+      );
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "لم يتأكد الإرسال؛ راجعي المحادثة قبل المحاولة مجدداً.",
+      );
+    } finally {
+      directLock.current = false;
+      setSending(false);
+    }
+  };
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState(false);
   const [fallback, setFallback] = useState(false);
@@ -60,6 +123,7 @@ export default function InvoiceImageActions({
   useEffect(() => {
     let alive = true;
     setFile(null);
+    setAccepted(false);
     setError(false);
     setFallback(false);
     const render = async () => {
@@ -135,6 +199,32 @@ export default function InvoiceImageActions({
         >
           {archiving ? "جارٍ الأرشفة…" : "أرشفة صورة الفاتورة في تليجرام"}
         </button>
+      )}
+      <div className="invoice-action-grid">
+        <button
+          className="btn whatsapp"
+          disabled={!direct || !file || sending || accepted}
+          onClick={() => void sendDirect()}
+        >
+          <MessageCircle size={17} />
+          {sending ? "جارٍ طلب الإرسال…" : "إرسال الصورة لرقم العميل مباشرة"}
+        </button>
+        <a
+          className="btn secondary"
+          href={whatsappLink(phone, "")}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <MessageCircle size={17} />
+          فتح واتساب العميل مباشرة
+        </a>
+      </div>
+      {!direct && (
+        <p className="form-note">
+          لتفعيل إرسال الصورة للرقم دون اختيار جهة اتصال: يحتاج المسؤول ربط
+          WhatsApp Business API. رابط المحادثة يفتح رقم العميل، لكنه لا يرفق
+          الصورة تلقائياً.
+        </p>
       )}
       <div className="invoice-action-grid">
         <button

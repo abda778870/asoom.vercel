@@ -53,7 +53,7 @@ function mock(
       calls.push({ kind: "logout" });
       return { error: options.logoutError ? {} : null };
     },
-  } as unknown as Parameters<typeof requestRecoveryCode>[0];
+  } as unknown as Parameters<typeof verifyRecoveryCode>[0];
   return { auth, calls };
 }
 test("recovery OTP normalizes Arabic/Persian digits without stripping leading zeroes", () => {
@@ -62,35 +62,35 @@ test("recovery OTP normalizes Arabic/Persian digits without stripping leading ze
   for (const v of ["123", "12345x", "12345678901", "1 2 3 4 5 6"])
     assert.equal(normalizeRecoveryCode(v), null);
 });
-test("recovery requests go through native reset flow and handle limits without creating users", async () => {
-  const m = mock();
+test("recovery requests use the system mail endpoint, normalize email and surface configuration/rate errors", async () => {
+  const calls: unknown[] = [];
+  const request: typeof fetch = async (url, init) => {
+    calls.push([url, JSON.parse(String(init?.body))]);
+    return new Response("{}", { status: 200 });
+  };
   assert.equal(
-    await requestRecoveryCode(
-      m.auth,
-      " OWNER@example.test ",
-      "https://app.test",
-    ),
+    await requestRecoveryCode(" OWNER@example.test ", request),
     "owner@example.test",
   );
-  assert.deepEqual(m.calls, [{ kind: "request", value: "owner@example.test" }]);
-  await assert.rejects(
-    () =>
-      requestRecoveryCode(
-        mock({ rate: true }).auth,
-        "owner@example.test",
-        "https://app.test",
-      ),
-    /انتظري/,
-  );
-  const invalid = mock();
+  assert.deepEqual(calls, [
+    ["/api/auth/recovery", { email: "owner@example.test" }],
+  ]);
+  for (const [status, error] of [
+    [429, "انتظري قبل إعادة المحاولة"],
+    [503, "SMTP غير معد"],
+  ] as const)
+    await assert.rejects(
+      () =>
+        requestRecoveryCode(
+          "owner@example.test",
+          async () => new Response(JSON.stringify({ error }), { status }),
+        ),
+      new RegExp(error),
+    );
   await assert.rejects(() =>
-    requestRecoveryCode(
-      invalid.auth,
-      "name@staff.asoom.internal",
-      "https://app.test",
-    ),
+    requestRecoveryCode("name@staff.asoom.internal", request),
   );
-  assert.equal(invalid.calls.length, 0);
+  assert.equal(calls.length, 1);
 });
 test("only native recovery OTP with matching identity advances; expired or mismatched code does not", async () => {
   const m = mock();

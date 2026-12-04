@@ -3,7 +3,7 @@ import { authFeedback, realEmail } from "./auth-feedback";
 
 type RecoveryAuth = Pick<
   SupabaseClient["auth"],
-  "resetPasswordForEmail" | "verifyOtp" | "updateUser" | "signOut"
+  "verifyOtp" | "updateUser" | "signOut"
 >;
 export function normalizeRecoveryCode(value: string) {
   const digits = value
@@ -13,24 +13,25 @@ export function normalizeRecoveryCode(value: string) {
   return /^\d{6,10}$/.test(digits) ? digits : null;
 }
 export async function requestRecoveryCode(
-  auth: RecoveryAuth,
   value: string,
-  origin: string,
+  request: typeof fetch = fetch,
 ) {
   const email = realEmail(value);
   if (!email)
-    throw new Error("أدخلي بريد الحساب الحقيقي المسجّل، وليس اسم المستخدم.");
+    throw new Error("أدخلي بريد الاسترداد الحقيقي المسجّل، وليس اسم المستخدم.");
+  let response: Response;
   try {
-    const { error } = await auth.resetPasswordForEmail(email, {
-      redirectTo: `${new URL(origin).origin}/reset-password`,
+    response = await request("/api/auth/recovery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
     });
-    if (error) throw new Error(authFeedback(error, "recovery"));
-  } catch (error) {
-    // Only our fixed safe provider feedback is exposed, never a response body or token.
-    if (error instanceof Error && error.message.startsWith("محاولات كثيرة"))
-      throw error;
-    throw new Error(authFeedback(null, "recovery"));
+  } catch {
+    throw new Error("تعذر الاتصال بخدمة بريد النظام. حاولي مجدداً.");
   }
+  const result = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(result?.error || "تعذر طلب كود الاسترداد من النظام");
   return email;
 }
 export async function verifyRecoveryCode(

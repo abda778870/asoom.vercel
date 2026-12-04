@@ -41,6 +41,10 @@ const profile = {
 };
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
+let invoiceCase = false,
+  whatsappConfigured = false,
+  directSendFails = true,
+  directSendCalls = 0;
 let removedColleague = false,
   removalFails = true,
   removalCalls = 0;
@@ -68,21 +72,22 @@ const authUser = {
   user_metadata: {},
   created_at: new Date().toISOString(),
 };
+await page.route("**/api/auth/recovery", async (route) => {
+  assert.equal(route.request().postDataJSON().email, "owner@example.test");
+  await route.fulfill({
+    status: recoveryFails ? 429 : 200,
+    json: recoveryFails
+      ? { error: "محاولات كثيرة أو تجاوز حد إرسال البريد؛ انتظري قليلاً" }
+      : { message: "إذا كان البريد مؤكداً فسيصلك كود من النظام" },
+  });
+});
 await page.route("https://*.supabase.co/**", async (route) => {
   cloudCalls++;
   const url = new URL(route.request().url());
   if (url.pathname.endsWith("/recover")) {
-    assert.equal(route.request().postDataJSON().email, "owner@example.test");
-    assert.equal(url.searchParams.get("redirect_to"), `${base}/reset-password`);
-    await route.fulfill({
-      status: recoveryFails ? 429 : 200,
-      json: recoveryFails
-        ? {
-            error_code: "over_email_send_rate_limit",
-            message: "test rate limit",
-          }
-        : {},
-    });
+    throw new Error(
+      "Default Supabase link email must not be requested by the system-code flow",
+    );
   } else if (url.pathname.endsWith("/verify")) {
     const body = route.request().postDataJSON();
     assert.equal(body.email, "owner@example.test");
@@ -204,12 +209,44 @@ await page.route("**/api/data", async (route) => {
       ? {
           profile,
           data: {
-            customers: [],
-            orders: [],
+            customers: invoiceCase
+              ? [
+                  {
+                    id: "c1",
+                    name: "عميلة الفاتورة",
+                    phone: "777123456",
+                    city: "عدن",
+                    tag: "trusted",
+                  },
+                ]
+              : [],
+            orders: invoiceCase
+              ? [
+                  {
+                    id: "40000000-0000-4000-8000-000000000002",
+                    number: 1001,
+                    customerId: "c1",
+                    departmentId: "d1",
+                    product: "منتج الفاتورة",
+                    details: "",
+                    batch: "",
+                    quantity: 1,
+                    total: 100,
+                    cost: 60,
+                    currency: "SAR",
+                    status: "pending",
+                    paymentMethod: "delivery",
+                    createdAt: "2026-11-28T10:00:00Z",
+                    createdBy: profile.name,
+                  },
+                ]
+              : [],
             payments: [],
             expenses: [],
             activities: [],
-            departments: [],
+            departments: invoiceCase
+              ? [{ id: "d1", name: "قسم الفاتورة", kind: "other" }]
+              : [],
             profiles: [
               profile,
               ...(removedColleague
@@ -219,6 +256,29 @@ await page.route("**/api/data", async (route) => {
           },
         }
       : { error: "الحساب غير مفعّل" },
+  });
+});
+await page.route("**/api/invoices/whatsapp", async (route) => {
+  if (route.request().method() === "GET") {
+    await route.fulfill({
+      status: 200,
+      json: { configured: whatsappConfigured },
+    });
+    return;
+  }
+  directSendCalls++;
+  assert.ok(
+    route.request().headers()["content-type"].startsWith("multipart/form-data"),
+  );
+  const raw = route.request().postDataBuffer().toString("latin1");
+  assert.ok(raw.includes("40000000-0000-4000-8000-000000000002"));
+  assert.ok(raw.includes("image/png"));
+  assert.ok(!raw.includes('name="phone"'));
+  await route.fulfill({
+    status: directSendFails ? 502 : 200,
+    json: directSendFails
+      ? { error: "لم يتأكد إرسال الفاتورة؛ راجعي المحادثة" }
+      : { accepted: true, recipient: "967777123456" },
   });
 });
 let emailSendFails = true,
@@ -882,12 +942,27 @@ try {
     await submit.click();
     await page.locator(".app-shell").waitFor();
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .waitFor();
-    const recoveryEmail = page.getByLabel("بريدك للاسترداد");
+    await page.setViewportSize({ width: 360, height: 740 });
+    const firstDialog = page.getByRole("dialog", {
+      name: "تجهيز بريد الاسترداد لأول دخول",
+    });
+    await firstDialog.screenshot({
+      path: ".arena/auth-review/first-email-mobile.png",
+    });
+    assert.equal(
+      await firstDialog.evaluate((el) => el.scrollWidth > el.clientWidth),
+      false,
+    );
+    const recoveryEmail = page
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByLabel("بريدك للاسترداد");
     await recoveryEmail.fill("staff-recovery@example.test");
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .click();
     await page
       .getByText("إرسال رمز تأكيد البريد غير مُعدّ على الخادم", { exact: true })
@@ -895,7 +970,8 @@ try {
     assert.equal(authUser.email, "staff@staff.asoom.internal");
     emailSendFails = false;
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .click();
     await page.getByLabel("رمز تأكيد البريد").fill("00123456");
     assert.equal(authUser.email, "staff@staff.asoom.internal");
@@ -908,9 +984,24 @@ try {
       .getByRole("button", { name: "تأكيد البريد", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
-      .waitFor({ state: "hidden" });
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .waitFor({ state: "detached" });
     assert.equal(authUser.email, "staff-recovery@example.test");
+    assert.equal(
+      await page
+        .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+        .count(),
+      0,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    assert.equal(
+      await page
+        .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+        .count(),
+      0,
+    );
     await page
       .locator(".sidebar nav")
       .getByRole("button", { name: "الإعدادات", exact: true })
@@ -921,6 +1012,60 @@ try {
         0,
       );
     await page.getByRole("button", { name: "الأقسام", exact: true }).waitFor();
+    invoiceCase = true;
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الطلبات", exact: false })
+      .click();
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    const directButton = page.getByRole("button", {
+      name: "إرسال الصورة لرقم العميل مباشرة",
+      exact: true,
+    });
+    assert.equal(await directButton.isDisabled(), true);
+    assert.ok(
+      (
+        await page
+          .getByRole("link", { name: "فتح واتساب العميل مباشرة", exact: true })
+          .getAttribute("href")
+      ).includes("wa.me/967777123456"),
+    );
+    await page.getByRole("button", { name: "إغلاق", exact: true }).click();
+    whatsappConfigured = true;
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("button")).some(
+        (b) =>
+          b.textContent.includes("إرسال الصورة لرقم العميل مباشرة") &&
+          !b.disabled,
+      ),
+    );
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await directButton.click();
+    assert.equal(directSendCalls, 0);
+    page.once("dialog", (dialog) => dialog.accept());
+    await directButton.click();
+    await page
+      .getByText("لم يتأكد إرسال الفاتورة؛ راجعي المحادثة", { exact: false })
+      .waitFor();
+    directSendFails = false;
+    page.once("dialog", (dialog) => dialog.accept());
+    await directButton.click();
+    await page
+      .getByText("قبل واتساب صورة الفاتورة لرقم العميل", { exact: false })
+      .waitFor();
+    assert.equal(directSendCalls, 2);
+    await page.getByRole("button", { name: "إغلاق", exact: true }).click();
+    console.log(
+      "✓ Direct invoice image: gated by configuration, opens exact customer number, confirmation/cancellation, API error and acceptance (mocks)",
+    );
     await page.setViewportSize({ width: 360, height: 740 });
     assert.equal(await page.locator(".mobile-logout").isVisible(), true);
     assert.equal(
