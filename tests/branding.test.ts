@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import sharp from "sharp";
 import { BRAND_NAME, BRAND_MARK, BRAND_THEME_COLOR } from "../src/lib/brand";
-import { createInitialData, LOCAL_DATA_KEY } from "../src/lib/local-data";
+import { createInitialData, LOCAL_DATA_KEY } from "./helpers/legacy-local-data";
 import { invoiceText } from "../src/lib/domain";
 import { createSalesFixture } from "./fixtures/sales";
 

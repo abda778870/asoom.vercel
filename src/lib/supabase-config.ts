@@ -1,5 +1,4 @@
 export type SupabaseConfig =
-  | { mode: "local"; error: null }
   | { mode: "invalid"; error: string }
   | { mode: "cloud"; error: null; url: string; key: string };
 
@@ -10,7 +9,6 @@ export function resolveSupabaseConfig(
 ): SupabaseConfig {
   const url = rawUrl?.trim() || "";
   const key = rawKey?.trim() || "";
-  if (!url && !key) return { mode: "local", error: null };
   if (!url || !key)
     return {
       mode: "invalid",

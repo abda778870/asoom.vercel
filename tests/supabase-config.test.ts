@@ -5,9 +5,9 @@ import { resolveSupabaseConfig } from "../src/lib/supabase-config";
 const url = "https://project.supabase.co";
 const publishable = "sb_publishable_test-only-not-a-live-key";
 
-test("only a completely absent connection enables the local workspace", () => {
-  assert.equal(resolveSupabaseConfig(undefined, undefined).mode, "local");
-  assert.equal(resolveSupabaseConfig(" ", " ").mode, "local");
+test("missing or partial connection always blocks the workspace; no local fallback", () => {
+  assert.equal(resolveSupabaseConfig(undefined, undefined).mode, "invalid");
+  assert.equal(resolveSupabaseConfig(" ", " ").mode, "invalid");
   for (const [u, k] of [
     [url, undefined],
     [undefined, publishable],

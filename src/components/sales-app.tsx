@@ -1,6 +1,6 @@
 "use client";
 import PasswordInput from "@/components/password-input";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Bell,
   Search,
@@ -32,20 +32,9 @@ import {
   Page,
   Profile,
 } from "@/lib/domain";
-import {
-  loadLocalData,
-  LOCAL_DATA_KEY,
-  saveLocalData,
-  localProfile,
-} from "@/lib/local-data";
-import { applyLocalCommand, Command } from "@/lib/operations";
-import {
-  api,
-  isConfigured,
-  isLocalMode,
-  supabase,
-  supabaseConfig,
-} from "@/lib/supabase";
+import type { Command } from "@/lib/commands";
+import { api, isConfigured, supabase, supabaseConfig } from "@/lib/supabase";
+import LegacyLocalRecovery from "./legacy-local-recovery";
 import { Brand, Avatar } from "./ui";
 import { BRAND_NAME, BRAND_MARK } from "@/lib/brand";
 import Dashboard from "./dashboard";
@@ -107,12 +96,19 @@ type InstallPrompt = Event & {
 };
 export default function SalesApp() {
   const [data, setData] = useState<AppData>(emptyData),
-    [profile, setProfile] = useState<Profile>(localProfile),
+    [profile, setProfile] = useState<Profile>({
+      id: "",
+      name: "",
+      username: "",
+      role: "staff",
+      active: false,
+      permissions: { add: false, payment: false, delete: false, profit: false },
+    }),
     [page, setPage] = useState<Page>("dashboard"),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
     [ready, setReady] = useState(false),
-    [authed, setAuthed] = useState(!isConfigured),
+    [authed, setAuthed] = useState(false),
     [search, setSearch] = useState(""),
     [toast, setToast] = useState(""),
     [notifications, setNotifications] = useState(false),
@@ -121,11 +117,8 @@ export default function SalesApp() {
     [offline, setOffline] = useState(false),
     [install, setInstall] = useState<InstallPrompt | null>(null),
     [authError, setAuthError] = useState(""),
-    [localError, setLocalError] = useState(false),
     [busy, setBusy] = useState(false);
   const closeModal = useCallback(() => setModal(null), []);
-  const dataRef = useRef(data);
-  dataRef.current = data;
   const notify = useCallback((text: string) => setToast(text), []);
   useEffect(() => {
     if (toast) {
@@ -150,13 +143,6 @@ export default function SalesApp() {
           if (session) await load();
         } catch (e) {
           setAuthError((e as Error).message);
-        }
-      } else if (isLocalMode) {
-        try {
-          setData(loadLocalData(localStorage));
-        } catch {
-          // Never replace unreadable owner records with an empty workspace.
-          setLocalError(true);
         }
       }
       if (alive) setReady(true);
@@ -204,19 +190,14 @@ export default function SalesApp() {
     };
   }, [ready, authed, load]);
   const mutate = async (action: Command, payload: Record<string, unknown>) => {
-    if (isConfigured) {
-      if (!navigator.onLine)
-        throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت");
-      await api(action, payload);
-      await load();
-    } else {
-      if (!isLocalMode || localError)
-        throw new Error("تعذر فتح مساحة العمل بأمان");
-      const next = applyLocalCommand(dataRef.current, action, payload, profile);
-      saveLocalData(localStorage, next);
-      dataRef.current = next;
-      setData(next);
-    }
+    if (!isConfigured)
+      throw new Error(
+        "الحفظ يتطلب إعداد Supabase وتسجيل الدخول؛ لا يوجد حفظ محلي بديل.",
+      );
+    if (!navigator.onLine)
+      throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت؛ لم تُحفظ محلياً.");
+    await api(action, payload);
+    await load();
   };
   const navigate = (p: Page) => {
     setPage(p);
@@ -240,6 +221,7 @@ export default function SalesApp() {
     setBusy(true);
     setAuthError("");
     const f = new FormData(e.currentTarget);
+    let credentialsAccepted = false;
     try {
       const login = String(f.get("login")).trim();
       const password = String(f.get("password"));
@@ -257,11 +239,17 @@ export default function SalesApp() {
         });
         const result = await res.json();
         if (!res.ok) throw new Error(result.error);
-        await supabase!.auth.setSession(result.session);
+        const { error } = await supabase!.auth.setSession(result.session);
+        if (error) throw error;
       }
+      credentialsAccepted = true;
       await load();
-    } catch {
-      setAuthError("تعذر تسجيل الدخول. راجعي البيانات وتفعيل الحساب.");
+    } catch (error) {
+      setAuthError(
+        credentialsAccepted
+          ? `تعذر تسجيل الدخول إلى مساحة العمل بعد التحقق من الحساب: ${error instanceof Error ? error.message : "راجعي تجهيز الجداول وصلاحيات الحساب."}`
+          : "تعذر تسجيل الدخول. راجعي البيانات وتفعيل الحساب.",
+      );
     } finally {
       setBusy(false);
     }
@@ -278,7 +266,7 @@ export default function SalesApp() {
         : "إذا كان البريد مسجلاً سيصلك رابط استعادة كلمة المرور",
     );
   };
-  if (supabaseConfig.error || localError)
+  if (supabaseConfig.error)
     return (
       <div
         className="auth-screen"
@@ -286,41 +274,18 @@ export default function SalesApp() {
       >
         <div className="auth-card">
           <Brand />
-          <h1>
-            {localError
-              ? "تعذر قراءة البيانات المحفوظة"
-              : "راجعي إعدادات الربط"}
-          </h1>
-          <p role="alert">
-            {supabaseConfig.error ||
-              "لم نغيّر أو نحذف بياناتك. لا تمسحي بيانات المتصفح؛ نزّلي نسخة من الحفظ الموجود قبل طلب المساعدة."}
+          <h1>راجعي إعدادات الربط</h1>
+          <p role="alert">{supabaseConfig.error}</p>
+          <p>
+            لم نفتح مساحة محلية بديلة، ولم نغيّر أو نحذف أي بيانات. إعداد الاتصال
+            لا يعني أن الجداول وحساب المالك جُهّزا.
           </p>
-          {localError && (
-            <button
-              className="btn secondary"
-              onClick={() => {
-                try {
-                  const raw = localStorage.getItem(LOCAL_DATA_KEY);
-                  if (raw === null) throw new Error("missing");
-                  const url = URL.createObjectURL(
-                    new Blob([raw], { type: "application/json" }),
-                  );
-                  const link = document.createElement("a");
-                  link.href = url;
-                  link.download = "asoom-local-recovery.json";
-                  link.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                } catch {
-                  setAuthError(
-                    "تعذر تنزيل النسخة. تأكدي أن المتصفح يسمح بالوصول إلى تخزين الموقع.",
-                  );
-                }
-              }}
-            >
-              تنزيل نسخة للاستعادة
-            </button>
-          )}
-          {authError && <p role="status">{authError}</p>}
+          <p>
+            في Vercel تأكدي من وجود المتغيرين للبيئة المطلوبة ومن أنهما يخصّان
+            نفس مشروعك، ثم أعيدي النشر. لا تضعي مفاتيح الإدارة في المتغيرات
+            العامة.
+          </p>
+          <LegacyLocalRecovery />
           <button
             className="btn primary full"
             onClick={() => location.reload()}
@@ -432,7 +397,7 @@ export default function SalesApp() {
           <div>
             <strong>مساحتك الخاصة</strong>
             <span>
-              <i /> {isConfigured ? "متصل وآمن" : "إدارة المبيعات"}
+              <i /> {"مساحة حسابك"}
             </span>
           </div>
           <ChevronDown size={15} />
@@ -615,9 +580,9 @@ export default function SalesApp() {
           {offline && (
             <div className="offline-banner">
               <WifiOff size={16} /> أنت غير متصل بالإنترنت.{" "}
-              {isConfigured
-                ? "البيانات المعروضة آخر نسخة محملة؛ لا يمكن إجراء عمليات مالية الآن."
-                : "التعديلات محفوظة على هذا المتصفح فقط."}
+              {
+                "البيانات المعروضة آخر نسخة محملة في الذاكرة؛ لا يمكن حفظ عمليات دون اتصال."
+              }
             </div>
           )}
           <div className="page-heading">
@@ -713,9 +678,7 @@ export default function SalesApp() {
             </span>
             <span>
               <bdi>{BRAND_NAME}</bdi> <i />{" "}
-              {isConfigured
-                ? "اتصال محمي"
-                : "البيانات محفوظة على هذا المتصفح فقط"}
+              {"السجلات في Supabase · المرفقات في تليجرام"}
             </span>
             <button onClick={() => setModal({ type: "help" })}>
               <CircleHelp size={14} />

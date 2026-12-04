@@ -43,7 +43,9 @@ export async function authenticate(request: Request) {
   if (error || !data.user)
     throw new ApiError("انتهت الجلسة، سجّلي الدخول مجدداً", 401);
   const { data: profile, error: profileError } = await client.rpc("my_profile");
-  if (profileError || !profile?.active)
+  if (profileError)
+    throw databaseError(profileError.code, profileError.message);
+  if (!profile?.active)
     throw new ApiError("الحساب غير مفعّل أو ليس له ملف صلاحيات", 403);
   return { client, user: data.user, profile: profile as Profile };
 }
@@ -106,6 +108,16 @@ export async function readJson(request: Request, max = 30000) {
   }
 }
 export function databaseError(code: string | undefined, message: string) {
+  if (
+    code &&
+    ["42P01", "42883", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(
+      code,
+    )
+  )
+    return new ApiError(
+      "تهيئة قاعدة البيانات غير مكتملة. راجعي نجاح ترحيلات الجداول على نفس مشروع Supabase؛ لم نفتح تخزيناً محلياً بديلاً.",
+      503,
+    );
   if (code === "23503")
     return new ApiError(
       "لا يمكن تنفيذ العملية لوجود بيانات مرتبطة. راجعي العميل أو القسم.",

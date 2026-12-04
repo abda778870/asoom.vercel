@@ -1,4 +1,5 @@
-import { AppData, emptyData, Profile } from "./domain";
+// Historical browser-store behavior retained only for regression tests.
+import { AppData, emptyData, Profile } from "../../src/lib/domain";
 
 export const LOCAL_DATA_KEY = "asoom-sales-v2";
 export const LEGACY_DATA_KEY = "asoom-demo-v1";

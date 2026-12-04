@@ -5,7 +5,6 @@ export const supabaseConfig = resolveSupabaseConfig(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 );
 export const isConfigured = supabaseConfig.mode === "cloud";
-export const isLocalMode = supabaseConfig.mode === "local";
 export const supabase =
   supabaseConfig.mode === "cloud"
     ? createClient(supabaseConfig.url, supabaseConfig.key)

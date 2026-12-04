@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSalesFixture } from "./fixtures/sales";
-import { applyLocalCommand } from "../src/lib/operations";
+import { applyLocalCommand } from "./helpers/legacy-operations";
 import {
   invoiceText,
   paidFor,

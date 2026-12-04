@@ -32,7 +32,7 @@ import {
   tagLabel,
   uid,
 } from "@/lib/domain";
-import { isConfigured, supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
 import { Badge, Brand, Modal, ProductIcon, Toggle } from "./ui";
 import { BRAND_NAME } from "@/lib/brand";
@@ -58,7 +58,9 @@ async function upload(
   caption: string,
   notify: (s: string) => void,
 ) {
-  if (!image || !isConfigured) return image;
+  if (!image) return undefined;
+  if (!supabase)
+    throw new Error("رفع المرفقات يتطلب اتصال Supabase وتسجيل الدخول.");
   const blob = await (await fetch(image)).blob();
   const form = new FormData();
   form.append("file", blob, "image.jpg");
@@ -249,9 +251,8 @@ export default function Forms(
           </p>
           <div className="info-banner small">
             <p>
-              {isConfigured
-                ? "بياناتك متصلة بـ Supabase وتخضع لصلاحيات حسابك."
-                : "تُحفظ البيانات على هذا المتصفح فقط. لمزامنتها بين الأجهزة وتفعيل تسجيل دخول الفريق والنسخ الاحتياطي، اتّبعي خطوات ربط Supabase في دليل المشروع."}
+              السجلات والحسابات في Supabase وتخضع لصلاحيات حسابك. المرفقات في
+              تليجرام، والحفظ يتطلب اتصالاً بالإنترنت؛ لا يوجد حفظ محلي بديل.
             </p>
           </div>
           <button className="btn primary full" onClick={onClose}>
@@ -787,11 +788,7 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
           permissions,
           active: true,
         });
-        notify(
-          isConfigured
-            ? "تم إنشاء حساب الموظفة"
-            : "حُفظت بيانات الموظفة على هذا المتصفح. تسجيل دخولها يتطلب ربط Supabase.",
-        );
+        notify("تم إنشاء حساب الموظفة");
         onClose();
       }}
     >
@@ -1077,32 +1074,6 @@ function Invoice({
       )}
       {canDelete && (
         <div className="invoice-danger">
-          {!isConfigured &&
-            due === 0 &&
-            (order.image ||
-              data.payments.some(
-                (p) => p.orderId === order.id && p.receipt,
-              )) && (
-              <button
-                onClick={async () => {
-                  if (
-                    !confirm(
-                      "حذف صور المنتج والسندات نهائياً لتوفير المساحة مع بقاء بيانات الفاتورة؟",
-                    )
-                  )
-                    return;
-                  try {
-                    await mutate("deleteImage", { id: order.id });
-                    notify("تم حذف الصور فقط والاحتفاظ بالبيانات");
-                  } catch (e) {
-                    notify((e as Error).message);
-                  }
-                }}
-              >
-                <Camera size={15} />
-                حذف الصور لتوفير المساحة
-              </button>
-            )}
           <button
             onClick={async () => {
               if (

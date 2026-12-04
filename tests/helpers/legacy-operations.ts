@@ -1,3 +1,4 @@
+// Historical reducer retained only for regression tests; never imported by the application.
 import {
   AppData,
   Customer,
@@ -8,20 +9,8 @@ import {
   Profile,
   uid,
   validatePayment,
-} from "./domain";
-export type Command =
-  | "order"
-  | "editOrder"
-  | "customer"
-  | "payment"
-  | "expense"
-  | "status"
-  | "batch"
-  | "deleteOrder"
-  | "department"
-  | "deleteDepartment"
-  | "staff"
-  | "deleteImage";
+} from "../../src/lib/domain";
+import type { Command } from "../../src/lib/commands";
 export function applyLocalCommand(
   data: AppData,
   action: Command,

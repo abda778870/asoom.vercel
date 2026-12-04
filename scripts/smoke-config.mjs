@@ -191,6 +191,24 @@ try {
     assert.equal(await page.locator(".app-shell").count(), 0);
     assert.equal(await page.locator("form").count(), 0);
     assert.equal(cloudCalls, 0);
+    const rescue = page.getByRole("button", {
+      name: "تنزيل بيانات المتصفح السابقة",
+      exact: true,
+    });
+    const downloadEvent = page.waitForEvent("download");
+    await rescue.click();
+    const download = await downloadEvent;
+    const stream = await download.createReadStream();
+    let raw = "";
+    for await (const chunk of stream) raw += chunk.toString();
+    const recovered = JSON.parse(raw);
+    assert.equal(recovered.format, "ASOOM-LEGACY-BROWSER-RESCUE");
+    assert.equal(recovered.records["asoom-sales-v2"], saved);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: "راجعي إعدادات الربط" }).waitFor();
+    assert.equal(await page.locator(".app-shell").count(), 0);
+    assert.equal(cloudCalls, 0);
+
     assert.equal(
       await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
       saved,
