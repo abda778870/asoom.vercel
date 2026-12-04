@@ -54,7 +54,7 @@ import {
   Toggle,
   ViewAll,
 } from "./ui";
-import { isConfigured } from "@/lib/supabase";
+import LegacyLocalRecovery from "./legacy-local-recovery";
 import { BRAND_NAME } from "@/lib/brand";
 import TelegramSettings from "./telegram-settings";
 import RecoverySettings from "./recovery-settings";
@@ -1066,29 +1066,23 @@ export function SettingsView(
               <div>
                 <h4>حالة الاتصال</h4>
                 <p>
-                  {isConfigured
-                    ? "متصل بقاعدة بيانات Supabase. صلاحيات محمية على مستوى قاعدة البيانات."
-                    : "البيانات محفوظة على هذا المتصفح فقط، ولا تتزامن بين الأجهزة. فعّلي ربط Supabase للحفظ المشترك وتسجيل دخول الفريق."}
+                  تم تحميل مساحة حسابك من Supabase. السجلات والحسابات فيها فقط،
+                  والمرفقات في تليجرام. لا تُحفظ العمليات دون اتصال، ولا ننتقل
+                  إلى حفظ محلي عند تعطل الخدمة.
                 </p>
               </div>
-              <span
-                className={`badge ${isConfigured ? "completed" : "pending"}`}
-              >
-                {isConfigured ? "متصل" : "على هذا الجهاز"}
-              </span>
+              <span className="badge completed">Supabase</span>
             </div>
-            {isConfigured && (
-              <div className="setting-row">
-                <div>
-                  <h4>تسجيل الخروج</h4>
-                  <p>إنهاء جلستك الحالية على هذا الجهاز دون حذف بياناتك.</p>
-                </div>
-                <button className="btn secondary" onClick={onLogout}>
-                  <LogOut size={16} />
-                  تسجيل الخروج
-                </button>
+            <div className="setting-row">
+              <div>
+                <h4>تسجيل الخروج</h4>
+                <p>إنهاء جلستك الحالية على هذا الجهاز دون حذف بياناتك.</p>
               </div>
-            )}
+              <button className="btn secondary" onClick={onLogout}>
+                <LogOut size={16} />
+                تسجيل الخروج
+              </button>
+            </div>
           </>
         ) : tab === "departments" ? (
           <>
@@ -1161,15 +1155,6 @@ export function SettingsView(
                 </button>
               }
             />
-            {!isConfigured && (
-              <div className="info-banner small">
-                <ShieldCheck size={18} />
-                <p>
-                  تُحفظ بيانات الفريق هنا على هذا المتصفح فقط. تفعيل تسجيل الدخول
-                  للموظفات يتطلب ربط Supabase.
-                </p>
-              </div>
-            )}
             {data.profiles.map((p, i) => (
               <div className="staff-card" key={p.id}>
                 <div className="staff-top">
@@ -1240,6 +1225,7 @@ export function SettingsView(
               sub="المرفقات في تليجرام، والسجلات في نسخة مشفرة قابلة للاسترجاع"
             />
             <TelegramSettings pendingImages={data.integration?.pendingImages} />
+            <LegacyLocalRecovery />
             <RecoverySettings />
             <details className="extra-export">
               <summary>

@@ -101,8 +101,8 @@ export default function RecoverySettings() {
       </p>
       {!isConfigured ? (
         <p className="info-banner">
-          هذه الخاصية تتطلب Supabase وحساب الأدمن. تصدير البيانات المحلية أعلاه
-          ليس نسخة استرجاع سحابية.
+          هذه الخاصية تتطلب Supabase وحساب الأدمن. تصدير بيانات العرض ليس نسخة
+          استرجاع سحابية.
         </p>
       ) : (
         <>

@@ -6,9 +6,9 @@ import {
   loadLocalData,
   LOCAL_DATA_KEY,
   saveLocalData,
-} from "../src/lib/local-data";
+} from "./helpers/legacy-local-data";
 import { totals } from "../src/lib/domain";
-import { applyLocalCommand } from "../src/lib/operations";
+import { applyLocalCommand } from "./helpers/legacy-operations";
 
 function memoryStorage() {
   const values = new Map<string, string>();
