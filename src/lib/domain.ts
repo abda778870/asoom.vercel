@@ -11,6 +11,7 @@ export type Page =
   | "activity"
   | "settings";
 export type Permissions = {
+  workAdmin?: boolean;
   add: boolean;
   payment: boolean;
   delete: boolean;
@@ -23,6 +24,10 @@ export interface Profile {
   role: "admin" | "staff";
   permissions: Permissions;
   active: boolean;
+}
+/** Full business access does not include team, backups or integrations. */
+export function canManageWork(profile: Profile) {
+  return profile.role === "admin" || profile.permissions.workAdmin === true;
 }
 export interface Customer {
   id: string;

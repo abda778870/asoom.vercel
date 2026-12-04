@@ -122,6 +122,11 @@ export async function POST(request: Request) {
           "راجعي الاسم واسم المستخدم وكلمة المرور (10 أحرف على الأقل)",
         );
       if (
+        permissions?.workAdmin !== undefined &&
+        typeof permissions.workAdmin !== "boolean"
+      )
+        throw new ApiError("صلاحيات عمل غير صالحة");
+      if (
         !permissions ||
         ["add", "payment", "delete", "profit"].some(
           (k) => typeof permissions[k] !== "boolean",
@@ -168,6 +173,7 @@ export async function POST(request: Request) {
           payment: permissions.payment,
           delete: permissions.delete,
           profit: permissions.profit,
+          workAdmin: permissions.workAdmin === true,
         },
         active: true,
       });

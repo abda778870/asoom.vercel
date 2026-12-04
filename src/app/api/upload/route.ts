@@ -15,6 +15,7 @@ export async function POST(request: Request) {
     const { user, profile } = await authenticate(request);
     if (
       profile.role !== "admin" &&
+      !profile.permissions.workAdmin &&
       !profile.permissions.add &&
       !profile.permissions.payment
     )

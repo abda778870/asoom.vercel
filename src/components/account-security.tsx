@@ -1,10 +1,25 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { realEmail, authFeedback } from "@/lib/auth-feedback";
 import type { Profile } from "@/lib/domain";
 
-export default function AccountSecurity({ profile }: { profile: Profile }) {
+export default function AccountSecurity({
+  profile,
+  onlyTechnical = false,
+}: {
+  profile: Profile;
+  onlyTechnical?: boolean;
+}) {
+  const lock = useRef(false);
+  const [challenge, setChallenge] = useState("");
+  const [destination, setDestination] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
   const [current, setCurrent] = useState(""),
     [pending, setPending] = useState(""),
     [busy, setBusy] = useState(false),
@@ -35,6 +50,44 @@ export default function AccountSecurity({ profile }: { profile: Profile }) {
     };
   }, [profile.id]);
   const technical = loaded && !realEmail(current);
+  async function onboarding(action: "send" | "verify", code?: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const session = (await supabase?.auth.getSession())?.data.session;
+      if (!session) throw new Error("انتهت الجلسة؛ أعيدي تسجيل الدخول.");
+      const response = await fetch("/api/account/email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ action, email: destination, challenge, code }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "تعذر تأكيد البريد");
+      if (action === "send") {
+        setChallenge(result.challenge);
+        setCooldown(60);
+      } else {
+        setCurrent(result.email);
+        setPending("");
+        setChallenge("");
+        await supabase?.auth.refreshSession();
+      }
+      setMessage(result.message);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "تعذر الاتصال بخدمة البريد",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  if (onlyTechnical && !technical) return null;
   return (
     <section className="account-security">
       <h3>أمان الحساب وبريد الاسترداد</h3>
@@ -57,12 +110,91 @@ export default function AccountSecurity({ profile }: { profile: Profile }) {
         </p>
       )}
       {technical ? (
-        <p className="form-note">
-          العنوان التقني لا يستقبل الرسائل. لتفادي تعطيل الحساب أو تجاوز إثبات
-          ملكية البريد، اطلبي من الأدمن دعوة حساب ببريدك الحقيقي ونقل صلاحياتك
-          إليه. الحساب القديم وسجلاته لا تُحذف. لا ندّعي تفعيل بريد استرداد لهذا
-          الحساب.
-        </p>
+        <div>
+          <p className="form-note">
+            أضيفي بريدك لاسترداد كلمة المرور. نرسل رمزاً لإثبات ملكيته؛ لا يتفعّل
+            قبل التأكيد، ولا يتغيّر اسم المستخدم أو أي سجل سابق.
+          </p>
+          {!challenge ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onboarding("send");
+              }}
+            >
+              <label>
+                بريدك للاسترداد
+                <input
+                  type="email"
+                  autoComplete="email"
+                  dir="ltr"
+                  maxLength={254}
+                  required
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                />
+              </label>
+              <button className="btn primary" disabled={busy || cooldown > 0}>
+                {busy
+                  ? "جارٍ الطلب…"
+                  : cooldown > 0
+                    ? `انتظري ${cooldown} ثانية`
+                    : "إرسال رمز التأكيد"}
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onboarding(
+                  "verify",
+                  String(new FormData(e.currentTarget).get("code") || ""),
+                );
+              }}
+            >
+              <p>
+                أُرسل طلب التأكيد إلى <bdi>{destination}</bdi>. الرمز صالح لعشر
+                دقائق وخمس محاولات.
+              </p>
+              <label>
+                رمز تأكيد البريد
+                <input
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  dir="ltr"
+                  minLength={8}
+                  maxLength={8}
+                  required
+                />
+              </label>
+              <button className="btn primary" disabled={busy}>
+                {busy ? "جارٍ التحقق…" : "تأكيد البريد"}
+              </button>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={busy || cooldown > 0}
+                onClick={() => void onboarding("send")}
+              >
+                {cooldown > 0
+                  ? `إعادة الإرسال بعد ${cooldown} ثانية`
+                  : "إعادة إرسال الرمز"}
+              </button>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setChallenge("");
+                  setMessage("");
+                }}
+              >
+                تعديل البريد
+              </button>
+            </form>
+          )}
+        </div>
       ) : (
         loaded && (
           <form

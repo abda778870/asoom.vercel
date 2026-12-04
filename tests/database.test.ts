@@ -35,6 +35,12 @@ before(async () => {
   await db.exec(
     readFileSync("supabase/migrations/004_team_admin_access.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/005_work_access_and_email_onboarding.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -336,4 +342,160 @@ test("audit failure rolls back delegated role change atomically", async () => {
       "reset role;drop trigger role_audit_failure on activities;drop function reject_role_audit()",
     );
   }
+});
+
+test("full work staff can manage business, but cannot manage staff, roles, backups or integrations", async () => {
+  await db.exec(
+    `reset role;update profiles set role='staff',active=true,permissions='{"workAdmin":true,"add":false,"payment":false,"delete":false,"profit":false}' where id='${staff}'`,
+  );
+  await act(staff);
+  const d = await command("department", {
+    name: "قسم صلاحيات العمل",
+    kind: "other",
+  });
+  assert.ok(d.rows.length);
+  const loaded = await db.query<{
+    result: {
+      data: {
+        departments: { id: string; name: string }[];
+        profiles: { id: string }[];
+      };
+    };
+  }>("select load_app() result");
+  assert.deepEqual(
+    loaded.rows[0].result.data.profiles.map((p) => p.id),
+    [staff],
+  );
+  const dept = loaded.rows[0].result.data.departments.find(
+    (d) => d.name === "قسم صلاحيات العمل",
+  )!.id;
+  const id = "00000000-0000-4000-8000-000000000099";
+  await command("order", {
+    id,
+    customerId: customer,
+    departmentId: dept,
+    product: "عمل",
+    quantity: 1,
+    total: 20,
+    cost: 8,
+    currency: "YER",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 0,
+  });
+  await command("payment", { orderId: id, amount: 20 });
+  await command("expense", {
+    title: "مصروف العمل",
+    amount: 3,
+    currency: "YER",
+  });
+  const work = await db.query<{
+    result: {
+      data: {
+        orders: { id: string; cost: number }[];
+        expenses: { title: string }[];
+      };
+    };
+  }>("select load_app() result");
+  assert.equal(
+    work.rows[0].result.data.orders.find((o) => o.id === id)!.cost,
+    8,
+  );
+  assert.ok(
+    work.rows[0].result.data.expenses.some((e) => e.title === "مصروف العمل"),
+  );
+  await assert.rejects(() =>
+    command("staff", {
+      id: staff,
+      active: true,
+      permissions: { workAdmin: true },
+    }),
+  );
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [admin]),
+  );
+  await assert.rejects(() => db.query("select export_recovery()"));
+  await assert.rejects(() => db.query("select * from integration_settings"));
+  await command("deleteOrder", { id });
+  await command("deleteDepartment", { id: dept });
+  await db.exec(
+    `reset role;update profiles set permissions='{"workAdmin":false,"add":false,"payment":false,"delete":false,"profit":false}' where id='${staff}'`,
+  );
+  await act(staff);
+  await assert.rejects(() =>
+    command("expense", { title: "مرفوض", amount: 1, currency: "SAR" }),
+  );
+  await assert.rejects(() =>
+    command("department", { name: "مرفوض", kind: "other" }),
+  );
+  const revoked = await db.query<{
+    result: {
+      data: { orders: { cost: number | null }[]; expenses: unknown[] };
+    };
+  }>("select load_app() result");
+  assert.ok(revoked.rows[0].result.data.orders.every((o) => o.cost === null));
+  assert.deepEqual(revoked.rows[0].result.data.expenses, []);
+});
+
+test("email onboarding is service-only, identity-bound, expiring, attempt-limited and single-use", async () => {
+  await db.exec(
+    `reset role;alter table auth.users add column email text;update auth.users set email='nour@staff.asoom.internal' where id='${staff}';update auth.users set email='owner@example.test' where id='${admin}';`,
+  );
+  const challenge = "10000000-0000-4000-8000-000000000001",
+    other = "10000000-0000-4000-8000-000000000002";
+  const digest = "a".repeat(64),
+    wrong = "b".repeat(64);
+  async function start(uid = staff, id = challenge) {
+    return db.query(
+      "select start_email_onboarding($1,$2,'verified@example.test',$3)",
+      [uid, id, digest],
+    );
+  }
+  async function consume(uid = staff, id = challenge, hash = digest) {
+    return (
+      await db.query<{ email: string | null }>(
+        "select consume_email_onboarding($1,$2,$3) email",
+        [uid, id, hash],
+      )
+    ).rows[0].email;
+  }
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`reset role;set role ${role}`);
+    await assert.rejects(() =>
+      db.query("select * from email_onboarding_challenges"),
+    );
+    await assert.rejects(() => start());
+    await assert.rejects(() => consume());
+  }
+  await db.exec("reset role;set role service_role");
+  await assert.rejects(() => start(admin));
+  await start();
+  await assert.rejects(() => start(staff, other)); // DB cooldown, regardless of browser or source IP
+  assert.equal(
+    (
+      await db.query<{ email: string | null }>(
+        "select consume_email_onboarding($1,$2,null) email",
+        [staff, challenge],
+      )
+    ).rows[0].email,
+    null,
+  );
+  assert.equal(await consume(admin), null);
+  assert.equal(await consume(staff, other), null);
+  for (let i = 0; i < 5; i++)
+    assert.equal(await consume(staff, challenge, wrong), null);
+  assert.equal(await consume(), null); // even a correct code is denied after 5 attempts
+  await db.exec(
+    "reset role;update email_onboarding_challenges set expires_at=now()-interval '1 second';set role service_role",
+  );
+  assert.equal(await consume(), null);
+  await start(staff, other);
+  assert.equal(await consume(staff, other), "verified@example.test");
+  assert.equal(await consume(staff, other), null);
+  // A consumed challenge cannot be replaced while Auth is being updated (concurrent email overwrite).
+  await assert.rejects(() => start());
+  await db.exec(
+    "reset role;delete from email_onboarding_challenges;update auth.users set email='verified@example.test';set role service_role",
+  );
+  await assert.rejects(() => start()); // never bypass normal secure change for real-email users
 });

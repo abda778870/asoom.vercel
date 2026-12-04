@@ -1,4 +1,5 @@
 "use client";
+import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
 import PasswordRecovery from "./password-recovery";
 import { authFeedback } from "@/lib/auth-feedback";
@@ -29,6 +30,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import {
+  canManageWork,
   AppData,
   Currency,
   emptyData,
@@ -219,6 +221,24 @@ export default function SalesApp() {
     mutate,
     notify,
     search,
+  };
+  const logout = async () => {
+    if (!supabase || busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      setAuthed(false);
+      setData(emptyData);
+      setModal(null);
+      setAuthError("");
+      setMobileMenu(false);
+      setNotifications(false);
+    } catch {
+      notify("تعذر تسجيل الخروج؛ لم تُحذف أي بيانات. حاولي مجدداً.");
+    } finally {
+      setBusy(false);
+    }
   };
   const login = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -441,6 +461,10 @@ export default function SalesApp() {
           </button>
         </nav>
         <div className="sidebar-bottom">
+          <button className="sidebar-logout" onClick={logout} disabled={busy}>
+            <LogOut size={19} />
+            <span>{busy ? "جارٍ الخروج…" : "تسجيل الخروج"}</span>
+          </button>
           <div className="sidebar-tip">
             <div className="tip-icon">
               <Sparkles size={21} />
@@ -470,7 +494,11 @@ export default function SalesApp() {
             <div>
               <strong>{profile.name}</strong>
               <small>
-                {profile.role === "admin" ? "مالكة المساحة" : "موظفة المبيعات"}
+                {profile.role === "admin"
+                  ? "إدارة النظام"
+                  : profile.permissions.workAdmin
+                    ? "إدارة العمل"
+                    : "موظفة المبيعات"}
               </small>
             </div>
             <Settings size={17} />
@@ -495,6 +523,15 @@ export default function SalesApp() {
             <strong>{pageNames[page]}</strong>
           </div>
           <div className="topbar-end">
+            <button
+              className="icon-btn mobile-logout"
+              onClick={logout}
+              disabled={busy}
+              aria-label="تسجيل الخروج"
+              title="تسجيل الخروج"
+            >
+              <LogOut size={18} />
+            </button>
             <div className="live-clock">
               <strong dir="ltr">
                 {clock
@@ -614,7 +651,7 @@ export default function SalesApp() {
                 <Download size={16} />
                 تصدير تقرير
               </button>
-              {(profile.role === "admin" || profile.permissions.add) && (
+              {(canManageWork(profile) || profile.permissions.add) && (
                 <button
                   className="btn primary"
                   onClick={() => setModal({ type: "order" })}
@@ -625,6 +662,9 @@ export default function SalesApp() {
               )}
             </div>
           </div>
+          {page !== "settings" && (
+            <AccountSecurity profile={profile} onlyTechnical />
+          )}
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
               <Dashboard {...props} />
@@ -643,23 +683,6 @@ export default function SalesApp() {
             ) : (
               <SettingsView
                 {...props}
-                onLogout={async () => {
-                  if (!isConfigured || !supabase) return;
-                  try {
-                    const { error } = await supabase.auth.signOut({
-                      scope: "local",
-                    });
-                    if (error) throw error;
-                    setAuthed(false);
-                    setData(emptyData);
-                    setModal(null);
-                    setAuthError("");
-                  } catch {
-                    notify(
-                      "تعذر تسجيل الخروج. حاولي مرة أخرى؛ لم تُحذف أي بيانات.",
-                    );
-                  }
-                }}
                 onInstall={async () => {
                   if (install) await install.prompt();
                   else setModal({ type: "help" });

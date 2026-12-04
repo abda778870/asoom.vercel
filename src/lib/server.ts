@@ -68,7 +68,11 @@ export function requirePermission(
   profile: Profile,
   key: keyof Profile["permissions"],
 ) {
-  if (profile.role !== "admin" && !profile.permissions[key])
+  if (
+    profile.role !== "admin" &&
+    !profile.permissions.workAdmin &&
+    !profile.permissions[key]
+  )
     throw new ApiError("ليس لديك صلاحية لهذه العملية", 403);
 }
 export async function rateLimit(

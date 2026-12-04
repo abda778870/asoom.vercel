@@ -1,4 +1,5 @@
 "use client";
+import { canManageWork } from "@/lib/domain";
 import PasswordInput from "@/components/password-input";
 import { FormEvent, ReactNode, useRef, useState } from "react";
 import {
@@ -314,7 +315,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           quantity: Number(f.get("quantity")),
           total: num,
           cost:
-            profile.role === "admin" && cost !== "" && cost !== null
+            canManageWork(profile) && cost !== "" && cost !== null
               ? Number(cost)
               : null,
           currency,
@@ -494,9 +495,9 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
             </select>
           </div>
         </label>
-        {profile.role === "admin" && (
+        {canManageWork(profile) && (
           <label>
-            إجمالي التكلفة <small>خاص بالأدمن · اختياري</small>
+            إجمالي التكلفة <small>إدارة العمل · اختياري</small>
             <input
               name="cost"
               type="number"
@@ -716,7 +717,7 @@ function PaymentForm({ data, modal, mutate, notify, onClose }: FormProps) {
   );
 }
 function ExpenseForm({ mutate, notify, onClose, profile }: FormProps) {
-  return profile.role === "admin" ? (
+  return canManageWork(profile) ? (
     <FormShell
       onClose={onClose}
       label="حفظ المصروف"
@@ -766,11 +767,10 @@ function ExpenseForm({ mutate, notify, onClose, profile }: FormProps) {
       </div>
     </FormShell>
   ) : (
-    <p className="form-error">هذه الميزة متاحة للأدمن فقط.</p>
+    <p className="form-error">هذه الميزة تتطلب صلاحيات العمل الكاملة.</p>
   );
 }
 function StaffForm({ mutate, notify, onClose }: FormProps) {
-  const [emailAccount, setEmailAccount] = useState(true);
   const [permissions, setPermissions] = useState<Permissions>({
     add: true,
     payment: true,
@@ -785,15 +785,12 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
         await mutate("staff", {
           name: f.get("name"),
           username: f.get("username"),
-          password: emailAccount ? undefined : f.get("password"),
-          email: emailAccount ? f.get("email") : undefined,
+          password: f.get("password"),
           permissions,
           active: true,
         });
         notify(
-          emailAccount
-            ? "تم إنشاء الحساب وقبول طلب الدعوة. افتحي البريد لتعيين كلمة المرور؛ وصول الرسالة يعتمد على إعدادات الإرسال."
-            : "تم إنشاء حساب باسم مستخدم بدون استرداد عبر البريد",
+          "تم إنشاء الموظف باسم المستخدم وكلمة المرور؛ يضيف بريد الاسترداد بنفسه بعد الدخول.",
         );
         onClose();
       }}
@@ -822,50 +819,33 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
         <small>أحرف إنجليزية وأرقام وشرطة سفلية فقط</small>
       </label>
       <label>
-        طريقة الدخول والاسترداد
-        <select
-          value={emailAccount ? "email" : "username"}
-          onChange={(e) => setEmailAccount(e.target.value === "email")}
-        >
-          <option value="email">دعوة ببريد حقيقي — موصى به للاسترداد</option>
-          <option value="username">
-            اسم مستخدم فقط — بدون استرداد ذاتي بالبريد
-          </option>
-        </select>
+        كلمة المرور
+        <PasswordInput
+          name="password"
+          required
+          minLength={10}
+          maxLength={128}
+          autoComplete="new-password"
+          placeholder="10 أحرف على الأقل"
+        />
+        <small>يضيف الموظف بريده ويؤكده بنفسه بعد تسجيل الدخول.</small>
       </label>
-      {emailAccount ? (
-        <label>
-          بريد المستخدم للدعوة والاسترداد
-          <input
-            name="email"
-            type="email"
-            required
-            dir="ltr"
-            autoComplete="off"
-            maxLength={254}
-          />
-          <small>
-            تصله دعوة لاختيار كلمة مروره؛ لا يحتاج الأدمن معرفتها. يمكن الدخول
-            ببريده أو اسم المستخدم بعد قبول الدعوة.
-          </small>
-        </label>
-      ) : (
-        <label>
-          كلمة المرور
-          <PasswordInput
-            name="password"
-            required
-            minLength={10}
-            maxLength={128}
-            autoComplete="new-password"
-            placeholder="10 أحرف على الأقل"
-          />
-          <small>
-            هذا الحساب ليس له بريد حقيقي. عند نسيان الكلمة يحتاج إجراءً إدارياً
-            آمناً؛ لا تُرسل الاستعادة إلى العنوان الداخلي.
-          </small>
-        </label>
-      )}
+      <div className="setting-row">
+        <div>
+          <h4>صلاحيات العمل الكاملة</h4>
+          <p>
+            كل عمليات العمل، دون إدارة الموظفين أو النسخ الاحتياطي أو إعدادات
+            النظام.
+          </p>
+        </div>
+        <Toggle
+          label="صلاحيات العمل الكاملة"
+          checked={permissions.workAdmin === true}
+          onChange={(workAdmin) =>
+            setPermissions({ ...permissions, workAdmin })
+          }
+        />
+      </div>
       <div className="form-section-title">الصلاحيات</div>
       <div className="permission-fields">
         {(
@@ -880,7 +860,8 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
             <span>{label}</span>
             <Toggle
               label={label}
-              checked={permissions[key]}
+              checked={permissions.workAdmin === true || permissions[key]}
+              disabled={permissions.workAdmin === true}
               onChange={(v) => setPermissions({ ...permissions, [key]: v })}
             />
           </div>
@@ -941,9 +922,9 @@ function Invoice({
   const customer = data.customers.find((c) => c.id === order.customerId)!;
   const paid = paidFor(order.id, data.payments),
     due = remaining(order, data.payments);
-  const canEdit = profile.role === "admin" || profile.permissions.add,
-    canPay = profile.role === "admin" || profile.permissions.payment,
-    canDelete = profile.role === "admin" || profile.permissions.delete;
+  const canEdit = canManageWork(profile) || profile.permissions.add,
+    canPay = canManageWork(profile) || profile.permissions.payment,
+    canDelete = canManageWork(profile) || profile.permissions.delete;
   return (
     <>
       <div className="invoice-sheet" ref={ref}>
@@ -1026,7 +1007,7 @@ function Invoice({
         <span>
           أُضيف بواسطة: <b>{order.createdBy}</b>
         </span>
-        {(profile.role === "admin" || profile.permissions.profit) && (
+        {(canManageWork(profile) || profile.permissions.profit) && (
           <span>
             التكلفة:{" "}
             {order.cost === null
@@ -1155,7 +1136,7 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
           total: Number(f.get("total")),
           currency: f.get("currency"),
           cost:
-            profile.role === "admin" && f.get("cost") !== ""
+            canManageWork(profile) && f.get("cost") !== ""
               ? Number(f.get("cost"))
               : o.cost,
         });
@@ -1223,7 +1204,7 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
           </select>
         </label>
       </div>
-      {profile.role === "admin" && (
+      {canManageWork(profile) && (
         <label>
           إجمالي سعر التكلفة (اختياري)
           <input
