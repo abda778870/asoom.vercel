@@ -1,4 +1,5 @@
 "use client";
+import { itemSearchText } from "@/lib/order-items";
 import { canManageWork } from "@/lib/domain";
 import { useRef, useState } from "react";
 import {
@@ -35,6 +36,7 @@ import {
   money,
   Order,
   paidFor,
+  orderProductsText,
   remaining,
   Status,
   statusLabel,
@@ -231,7 +233,7 @@ export function OrdersView(props: ViewProps) {
       (status === "all" || o.status === status) &&
       (dept === "all" || o.departmentId === dept) &&
       (!onlyDue || remaining(o, data.payments) > 0) &&
-      `${o.number} ${o.product} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
+      `${o.number} ${itemSearchText(o)} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
         .toLowerCase()
         .includes(q.toLowerCase()),
   );
@@ -822,7 +824,7 @@ export function ReportsView(props: ViewProps) {
         .map((o) => [
           o.number,
           data.customers.find((c) => c.id === o.customerId)?.name,
-          o.product,
+          orderProductsText(o),
           o.currency,
           o.total,
           paidFor(o.id, data.payments),

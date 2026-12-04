@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { chromium } from "playwright";
 import Chromium, { inflate } from "@sparticuz/chromium";
 import path from "node:path";
@@ -45,6 +46,19 @@ const profile = {
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
 let invoiceCase = false;
+const savedOrders = [];
+let uploadFails = false;
+await page.route("**/api/upload", async (route) => {
+  await route.fulfill({
+    status: uploadFails ? 400 : 200,
+    json: uploadFails
+      ? { error: "تعذر أرشفة السند" }
+      : {
+          archived: true,
+          path: `${profile.id}/88888888-8888-4888-8888-888888888888.jpg`,
+        },
+  });
+});
 let removedColleague = false,
   removalFails = true,
   removalCalls = 0;
@@ -169,6 +183,11 @@ await page.route("**/api/auth/staff", async (route) => {
 });
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (["order", "editOrder"].includes(body.action)) {
+    savedOrders.push(body);
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
   if (body.action === "deleteStaff") {
     assert.equal(route.request().headers().authorization, `Bearer ${token}`);
     assert.equal(body.payload.id, colleague.id);
@@ -230,7 +249,22 @@ await page.route("**/api/data", async (route) => {
                     product: "منتج الفاتورة",
                     details: "",
                     batch: "",
-                    quantity: 1,
+                    items: [
+                      {
+                        name: "ألماس 23",
+                        details: "تفاصيل حرة",
+                        quantity: 2,
+                        unitPrice: 25,
+                      },
+                      {
+                        name: "منتج ثان",
+                        details: "",
+                        quantity: 1,
+                        unitPrice: 50,
+                      },
+                    ],
+                    pricingMode: "per_item",
+                    quantity: 3,
                     total: 100,
                     cost: 60,
                     currency: "SAR",
@@ -1099,6 +1133,11 @@ try {
     await page
       .getByRole("button", { name: "عرض الطلب 1001", exact: true })
       .click();
+    await page
+      .locator(".invoice-line")
+      .filter({ hasText: "ألماس 23" })
+      .waitFor();
+    assert.equal(await page.locator(".invoice-line").count(), 2);
     const greeting = page.getByRole("link", {
       name: "١. فتح رسالة الترحيب للعميل",
       exact: true,
@@ -1154,6 +1193,116 @@ try {
     await page.getByRole("button", { name: "إغلاق", exact: true }).click();
     console.log(
       "✓ No Business API: personalized greeting opens customer chat; next click downloads real PNG and opens the same number (mock WhatsApp page)",
+    );
+    // Create/edit workflows use the real form; only network/cloud persistence is mocked.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page
+      .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+      .click();
+    let form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form.getByLabel("اسم المنتج", { exact: true }).fill("ألماس 23");
+    await form.getByRole("button", { name: "إضافة منتج", exact: true }).click();
+    await form
+      .getByLabel("اسم المنتج", { exact: true })
+      .nth(1)
+      .fill("منتج ثان");
+    await form
+      .getByLabel("التفاصيل / المقاس (اختياري)")
+      .nth(1)
+      .fill("وصف حر بلا مقاس إلزامي");
+    await form.getByLabel("طريقة التسعير").selectOption("per_item");
+    await form.getByLabel("سعر الوحدة", { exact: false }).nth(0).fill("12.35");
+    await form.getByLabel("الكمية", { exact: true }).nth(0).fill("2");
+    await form.getByLabel("سعر الوحدة", { exact: false }).nth(1).fill("100");
+    assert.equal(await form.locator('[name="total"]').inputValue(), "124.7");
+    await form.locator(".field-label-row button").click();
+    const receipt = form.locator('input[type="file"]').first();
+    await receipt.setInputFiles({
+      name: "receipt.png",
+      mimeType: "image/png",
+      buffer: await sharp({
+        create: { width: 64, height: 64, channels: 3, background: "white" },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await form.locator(".image-preview").waitFor();
+    await form.getByLabel("طريقة التسعير").scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: ".arena/auth-review/multi-product-mobile.png",
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    uploadFails = true;
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form
+      .getByRole("alert")
+      .filter({ hasText: "تعذر أرشفة السند" })
+      .waitFor();
+    assert.equal(savedOrders.length, 0);
+    uploadFails = false;
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[0].payload.total, 124.7);
+    assert.equal(savedOrders[0].payload.initialPaid, 62.35);
+    assert.equal(savedOrders[0].payload.items.length, 2);
+    assert.equal(savedOrders[0].payload.items[0].details, "");
+    assert.ok(savedOrders[0].payload.initialReceipt.endsWith(".jpg"));
+    await page
+      .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+      .click();
+    form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form
+      .getByLabel("اسم المنتج", { exact: true })
+      .fill("طلب بإجمالي واحد");
+    await form.locator('[name="total"]').fill("250");
+    await form
+      .getByRole("button", { name: "عند الاستلام", exact: true })
+      .click();
+    assert.equal(
+      await form.getByLabel("سعر الوحدة", { exact: false }).count(),
+      0,
+    );
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[1].payload.pricingMode, "manual");
+    assert.equal(savedOrders[1].payload.total, 250);
+    assert.equal(savedOrders[1].payload.items[0].unitPrice, null);
+    assert.equal(savedOrders[1].payload.initialReceipt, undefined);
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "تعديل بيانات الطلب", exact: true })
+      .click();
+    form = page.getByRole("dialog", { name: "تعديل بيانات الطلب" });
+    assert.equal(
+      await form.getByLabel("اسم المنتج", { exact: true }).count(),
+      2,
+    );
+    assert.equal(await form.locator('[name="total"]').inputValue(), "100");
+    await form.getByLabel("طريقة التسعير").selectOption("manual");
+    await form.locator('[name="total"]').fill("175");
+    await form
+      .getByRole("button", { name: "حذف المنتج 2", exact: true })
+      .click();
+    await form
+      .getByRole("button", { name: "حفظ التعديلات", exact: true })
+      .click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[2].action, "editOrder");
+    assert.equal(savedOrders[2].payload.total, 175);
+    assert.equal(savedOrders[2].payload.items.length, 1);
+    assert.equal(savedOrders[2].payload.items[0].name, "ألماس 23");
+    assert.equal(savedOrders[2].payload.items[0].details, "تفاصيل حرة");
+    assert.equal(savedOrders[2].payload.quantity, 2);
+    console.log(
+      "✓ Mobile multi-item editor, free-text optional details, exact computed pricing, manual total, initial receipt and failed-upload no-save pass (mocks)",
     );
     await page.setViewportSize({ width: 360, height: 740 });
     assert.equal(await page.locator(".mobile-logout").isVisible(), true);

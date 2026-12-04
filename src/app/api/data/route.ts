@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const { client, profile } = await authenticate(request);
-    const { action, payload = {} } = await readJson(request);
+    const { action, payload = {} } = await readJson(request, 200000);
     if (action === "load") {
       const { data, error } = await client.rpc("load_app");
       if (error) throw databaseError(error.code, error.message);
