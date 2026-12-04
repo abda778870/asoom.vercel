@@ -1468,3 +1468,99 @@ td,
     place-items: center;
   }
 }
+
+.recovery-first-dialog {
+  border: 0;
+  padding: 0;
+  border-radius: 22px;
+  background: transparent;
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.recovery-first-dialog::backdrop {
+  background: #35273f80;
+  backdrop-filter: blur(5px);
+}
+.recovery-onboarding {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background: #fffcf9;
+  border: 1px solid #e2d3e1;
+  border-radius: 22px;
+  padding: 28px;
+  box-shadow: 0 20px 80px #35273f30;
+}
+.recovery-onboarding h3 {
+  font-size: 22px;
+  color: #62476d;
+}
+.recovery-onboarding input {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+}
+.recovery-onboarding .btn {
+  min-height: 48px;
+  width: 100%;
+  margin-top: 12px;
+}
+.recovery-onboarding p {
+  line-height: 1.8;
+}
+.recovery-onboarding .text-btn {
+  margin-top: 16px;
+}
+.invoice-send-steps {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: #fbf7fb;
+  border: 1px solid #e6dce7;
+  border-radius: 16px;
+  margin-block: 14px;
+}
+.invoice-greeting-preview {
+  white-space: pre-line;
+  line-height: 1.8;
+  padding: 14px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #ede4ee;
+}
+.invoice-send-steps .disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.email-settings form {
+  display: grid;
+  gap: 16px;
+}
+.email-settings input,
+.email-settings select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.email-settings ol {
+  padding-inline-start: 22px;
+  line-height: 1.9;
+}
+.email-settings details {
+  background: #faf6fb;
+  padding: 12px;
+  border-radius: 12px;
+}
+.email-settings,
+.email-settings form,
+.email-settings label,
+.email-settings input,
+.email-settings select {
+  min-width: 0;
+}
+.email-settings select {
+  max-width: 100%;
+}
+.email-settings .button-row {
+  flex-wrap: wrap;
+}

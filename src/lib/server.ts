@@ -80,12 +80,16 @@ export async function rateLimit(
   scope: string,
   limit = 10,
   seconds = 900,
+  identity?: string,
 ) {
   const ip =
     request.headers.get("x-real-ip") ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "unknown";
-  const key = createHash("sha256").update(`${scope}:${ip}`).digest("hex");
+  // An explicit subject enforces a cross-network account/order limit in addition to IP limits.
+  const key = createHash("sha256")
+    .update(`${scope}:${identity ?? ip}`)
+    .digest("hex");
   const { data, error } = await adminClient().rpc("check_rate_limit", {
     rate_key: key,
     max_hits: limit,

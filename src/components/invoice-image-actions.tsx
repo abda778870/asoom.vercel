@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { toBlob } from "html-to-image";
 import { Download, LoaderCircle, MessageCircle, Share2 } from "lucide-react";
 import { isConfigured, supabase } from "@/lib/supabase";
+import { invoiceGreeting } from "@/lib/invoice-message";
 import { whatsappLink } from "@/lib/domain";
 
 export default function InvoiceImageActions({
@@ -10,6 +11,7 @@ export default function InvoiceImageActions({
   orderId,
   number,
   phone,
+  customerName,
   revision,
   notify,
 }: {
@@ -17,6 +19,7 @@ export default function InvoiceImageActions({
   orderId: string;
   number: number;
   phone: string;
+  customerName: string;
   revision: string;
   notify: (message: string) => void;
 }) {
@@ -136,6 +139,48 @@ export default function InvoiceImageActions({
           {archiving ? "جارٍ الأرشفة…" : "أرشفة صورة الفاتورة في تليجرام"}
         </button>
       )}
+      <div className="invoice-send-steps">
+        <h4>إرسال الفاتورة للعميل — بدون ربط واتساب</h4>
+        <p className="form-note">
+          الخطوة الأولى: افتحي رسالة الترحيب الجاهزة واضغطي «إرسال» داخل واتساب.
+          بعدها ارجعي هنا لتنزيل صورة الفاتورة وفتح نفس المحادثة.
+        </p>
+        <a
+          className="btn whatsapp"
+          href={whatsappLink(phone, invoiceGreeting(customerName, number))}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <MessageCircle size={17} />
+          ١. فتح رسالة الترحيب للعميل
+        </a>
+        <p className="invoice-greeting-preview">
+          {invoiceGreeting(customerName, number)}
+        </p>
+        <a
+          className={`btn secondary ${!preview ? "disabled" : ""}`}
+          aria-disabled={!preview}
+          href={whatsappLink(phone, "")}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            if (!preview) {
+              event.preventDefault();
+              return;
+            }
+            download();
+          }}
+        >
+          {" "}
+          <Download size={17} />
+          ٢. تنزيل الصورة وفتح نفس المحادثة
+        </a>
+        <p className="form-note">
+          اختاري الصورة المنزّلة من 📎 داخل المحادثة ثم أرسليها. إن لم يُكمل جهازك
+          التنزيل أثناء فتح واتساب، استخدمي زر «حفظ الفاتورة كصورة» أدناه أولاً.
+          لا نرسل الرسالة أو الصورة تلقائياً.
+        </p>
+      </div>
       <div className="invoice-action-grid">
         <button
           className="btn whatsapp"

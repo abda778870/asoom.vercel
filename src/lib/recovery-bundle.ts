@@ -1,3 +1,4 @@
+import { normalizeOrderItems } from "./order-items";
 import {
   createCipheriv,
   createDecipheriv,
@@ -44,6 +45,20 @@ export function validateSnapshot(value: unknown): RecoverySnapshot {
       )
     )
       throw new Error("نسخة ناقصة أو أكبر من حدود الاسترجاع من الواجهة.");
+  }
+  for (const order of data.orders) {
+    const mode = order.pricing_mode ?? "manual";
+    if (mode !== "manual" && mode !== "per_item")
+      throw new Error("طريقة تسعير غير صالحة في النسخة");
+    if (order.items != null) {
+      const parsed = normalizeOrderItems(order.items, mode);
+      if (
+        parsed.quantity !== order.quantity ||
+        (mode === "per_item" && parsed.total !== Number(order.total))
+      )
+        throw new Error("منتجات النسخة لا تطابق إجمالي الطلب أو كميته");
+    } else if (mode !== "manual")
+      throw new Error("أسعار المنتجات مفقودة من النسخة");
   }
   const paths = new Set<string>();
   for (const media of data.media) {

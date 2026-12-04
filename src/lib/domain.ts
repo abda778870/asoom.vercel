@@ -1,3 +1,4 @@
+import type { OrderItem, PricingMode } from "./order-items";
 import { BRAND_NAME } from "./brand";
 export type Currency = "SAR" | "YER" | "USD";
 export type Status = "pending" | "shipping" | "completed" | "cancelled";
@@ -42,6 +43,8 @@ export interface Department {
   kind: "fashion" | "phone" | "other";
 }
 export interface Order {
+  items?: OrderItem[] | null;
+  pricingMode?: PricingMode;
   id: string;
   number: number;
   customerId: string;
@@ -179,12 +182,23 @@ export function validatePayment(
   if (amount > remaining(order, payments) + 0.001)
     throw new Error("المبلغ أكبر من المتبقي على الطلب");
 }
+export function orderProductsText(order: Order) {
+  return order.items?.length
+    ? order.items
+        .map(
+          (item, i) =>
+            `${i + 1}. ${item.name}${item.details ? ` · ${item.details}` : ""} · الكمية: ${item.quantity}${order.pricingMode === "per_item" && item.unitPrice !== null ? ` · سعر الوحدة: ${money(item.unitPrice)} ${currencyLabel[order.currency]} · المجموع: ${money((Math.round(item.unitPrice * 100) * item.quantity) / 100)} ${currencyLabel[order.currency]}` : ""}`,
+        )
+        .join("\n")
+    : `${order.product}\n${order.details}`;
+}
 export function invoiceText(
   order: Order,
   customer: Customer,
   payments: Payment[],
 ) {
-  return `*${BRAND_NAME}* ✨\nفاتورة #AS-${order.number}\nمرحباً ${customer.name} 🌷\n\n${order.product}\n${order.details}\nالكمية: ${order.quantity}\nالإجمالي: ${money(order.total)} ${currencyLabel[order.currency]}\nالمدفوع: ${money(paidFor(order.id, payments))} ${currencyLabel[order.currency]}\nالمتبقي: ${money(remaining(order, payments))} ${currencyLabel[order.currency]}\nحالة الطلب: ${statusLabel[order.status]}\n\nشكراً لثقتك بـ ${BRAND_NAME}، نسعد دائماً بخدمتك 💜`;
+  const products = orderProductsText(order);
+  return `*${BRAND_NAME}* ✨\nفاتورة #AS-${order.number}\nمرحباً ${customer.name} 🌷\n\n${products}\nالكمية: ${order.quantity}\nالإجمالي: ${money(order.total)} ${currencyLabel[order.currency]}\nالمدفوع: ${money(paidFor(order.id, payments))} ${currencyLabel[order.currency]}\nالمتبقي: ${money(remaining(order, payments))} ${currencyLabel[order.currency]}\nحالة الطلب: ${statusLabel[order.status]}\n\nشكراً لثقتك بـ ${BRAND_NAME}، نسعد دائماً بخدمتك 💜`;
 }
 export function whatsappLink(phone: string, text: string) {
   let number = phone.replace(/\D/g, "");

@@ -1,5 +1,7 @@
 "use client";
 import { canManageWork } from "@/lib/domain";
+import OrderItemsEditor, { draftTotal } from "./order-items-editor";
+import { ItemDraft, PricingMode, prepareItemDrafts } from "@/lib/order-items";
 import PasswordInput from "@/components/password-input";
 import { FormEvent, ReactNode, useRef, useState } from "react";
 import {
@@ -269,6 +271,11 @@ type FormProps = ViewProps & {
   onClose: () => void;
 };
 function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
+  const [rows, setRows] = useState<ItemDraft[]>([
+    { key: uid(), name: "", details: "", quantity: "1", unitPrice: "" },
+  ]);
+  const [pricingMode, setPricingMode] = useState<PricingMode>("manual");
+  const [receipt, setReceipt] = useState<string>();
   const [dept, setDept] = useState(data.departments[0]?.id || ""),
     [customerId, setCustomerId] = useState(data.customers[0]?.id || ""),
     [currency, setCurrency] = useState<Currency>("SAR"),
@@ -276,9 +283,8 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
     [total, setTotal] = useState(""),
     [paid, setPaid] = useState(""),
     [image, setImage] = useState<string>();
-  const department = data.departments.find((d) => d.id === dept),
-    customer = data.customers.find((c) => c.id === customerId);
-  const num = Number(total),
+  const customer = data.customers.find((c) => c.id === customerId);
+  const num = pricingMode === "per_item" ? draftTotal(rows) : Number(total),
     initialPaid =
       method === "full" ? num : method === "delivery" ? 0 : Number(paid);
   return (
@@ -289,8 +295,13 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
         if (!customerId || !dept) throw new Error("أضيفي عميلاً وقسماً أولاً");
         if (!Number.isFinite(num) || num <= 0)
           throw new Error("أدخلي إجمالي طلب صحيح");
-        if (initialPaid < 0 || initialPaid > num)
+        if (
+          !Number.isFinite(initialPaid) ||
+          initialPaid < 0 ||
+          initialPaid > num
+        )
           throw new Error("المبلغ المدفوع أكبر من قيمة الطلب");
+        const prepared = prepareItemDrafts(rows, pricingMode);
         const cost = f.get("cost");
         const id = uid();
         let archiveWarning = "";
@@ -301,18 +312,26 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
             archiveWarning = warning;
           },
         );
-        const details =
-          department?.kind === "phone"
-            ? `الموديل: ${f.get("model") || "—"} · السعة: ${f.get("storage") || "—"} · اللون: ${f.get("color") || "—"} · الضمان: ${f.get("warranty") || "—"}`
-            : `المقاس: ${f.get("size") || "—"} · ${f.get("notes") || ""}`;
+        const receiptPath =
+          initialPaid > 0
+            ? await upload(
+                receipt,
+                `سند الدفعة الأولى | ${customer?.name} | مرجع الطلب ${id} | ${initialPaid} ${currency}`,
+                (warning) => {
+                  archiveWarning = warning;
+                },
+              )
+            : undefined;
         await mutate("order", {
           id,
           customerId,
           departmentId: dept,
-          product: f.get("product"),
-          details,
+          product: prepared.product,
+          details: "",
+          items: prepared.items,
+          pricingMode,
           batch: String(f.get("batch") || "").trim(),
-          quantity: Number(f.get("quantity")),
+          quantity: prepared.quantity,
           total: num,
           cost:
             canManageWork(profile) && cost !== "" && cost !== null
@@ -322,6 +341,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           status: f.get("status"),
           paymentMethod: method,
           initialPaid,
+          initialReceipt: receiptPath,
           image: imagePath,
         });
         notify(
@@ -391,61 +411,17 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           </span>
         </div>
       )}
-      <label>
-        {department?.kind === "phone" ? "اسم الجوال" : "اسم المنتج"}
-        <input
-          name="product"
-          required
-          maxLength={160}
-          placeholder={
-            department?.kind === "phone"
-              ? "مثال: iPhone 15 Pro Max"
-              : "مثال: فستان صيفي أنيق"
-          }
-        />
-      </label>
+      <OrderItemsEditor
+        rows={rows}
+        onChange={setRows}
+        mode={pricingMode}
+        onModeChange={setPricingMode}
+        currency={currency}
+      />
       <div className="form-grid">
-        {department?.kind === "phone" ? (
-          <>
-            <label>
-              الموديل
-              <input name="model" placeholder="رقم / سنة الموديل" />
-            </label>
-            <label>
-              السعة
-              <input name="storage" placeholder="256 GB" />
-            </label>
-            <label>
-              اللون
-              <input name="color" placeholder="تيتانيوم طبيعي" />
-            </label>
-            <label>
-              الضمان
-              <input name="warranty" placeholder="سنة واحدة" />
-            </label>
-          </>
-        ) : (
-          <>
-            <label>
-              رقم السلة / الدفعة
-              <input name="batch" placeholder="مثال: SH-025" maxLength={60} />
-            </label>
-            <label>
-              المقاس
-              <input name="size" placeholder="M / L / XL" />
-            </label>
-          </>
-        )}
         <label>
-          الكمية / عدد القطع
-          <input
-            type="number"
-            name="quantity"
-            min="1"
-            max="10000"
-            defaultValue="1"
-            required
-          />
+          رقم السلة / الدفعة
+          <input name="batch" maxLength={60} />
         </label>
         <label>
           حالة الطلب
@@ -456,22 +432,16 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           </select>
         </label>
       </div>
-      {department?.kind !== "phone" && (
-        <label>
-          ملاحظات إضافية
-          <textarea
-            name="notes"
-            placeholder="أي تفاصيل مهمة عن الطلب…"
-            rows={2}
-          />
-        </label>
-      )}
       <div className="form-section-title">
         <span>02</span>المبالغ والدفع{" "}
-        <small>المبالغ لإجمالي الطلب، وليست لسعر القطعة</small>
+        <small>
+          {pricingMode === "per_item"
+            ? "الإجمالي محسوب من المنتجات"
+            : "أدخلي إجمالي الطلب كاملاً"}
+        </small>
       </div>
       <div className="form-grid">
-        <label>
+        <label className="order-total-field">
           إجمالي الطلب
           <div className="money-input">
             <input
@@ -479,7 +449,8 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
               min="0.01"
               step="0.01"
               name="total"
-              value={total}
+              value={pricingMode === "per_item" ? num || "" : total}
+              readOnly={pricingMode === "per_item"}
               onChange={(e) => setTotal(e.target.value)}
               placeholder="0.00"
               required
@@ -565,6 +536,13 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           </b>
         </span>
       </div>
+      {initialPaid > 0 && (
+        <ImagePicker
+          label="صورة سند الدفعة الأولى"
+          value={receipt}
+          onChange={setReceipt}
+        />
+      )}
       <ImagePicker value={image} onChange={setImage} />
     </FormShell>
   );
@@ -978,6 +956,39 @@ function Invoice({
             {money(order.total)} <small>{currencyLabel[order.currency]}</small>
           </strong>
         </div>
+        {order.items?.length ? (
+          <div className="invoice-items">
+            {order.items.map((item, index) => (
+              <div className="invoice-line" key={index}>
+                <div>
+                  <b>
+                    {index + 1}. {item.name}
+                  </b>
+                  {item.details && <p>{item.details}</p>}
+                  <small>الكمية: {item.quantity}</small>
+                </div>
+                {order.pricingMode === "per_item" &&
+                  item.unitPrice !== null && (
+                    <div>
+                      <small>
+                        سعر الوحدة: {money(item.unitPrice)}{" "}
+                        {currencyLabel[order.currency]}
+                      </small>
+                      <p>
+                        <b>
+                          {money(
+                            (Math.round(item.unitPrice * 100) * item.quantity) /
+                              100,
+                          )}{" "}
+                          {currencyLabel[order.currency]}
+                        </b>
+                      </p>
+                    </div>
+                  )}
+              </div>
+            ))}
+          </div>
+        ) : null}
         <div className="invoice-totals">
           <div>
             <span>إجمالي الطلب</span>
@@ -1021,6 +1032,7 @@ function Invoice({
         orderId={order.id}
         number={order.number}
         phone={customer.phone}
+        customerName={customer.name}
         revision={JSON.stringify([order, customer, paid])}
         notify={notify}
       />
@@ -1122,19 +1134,45 @@ function Invoice({
 
 function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
   const o = modal.order!;
+  const [rows, setRows] = useState<ItemDraft[]>(
+    (
+      o.items || [
+        {
+          name: o.product,
+          details: o.details,
+          quantity: o.quantity,
+          unitPrice: null,
+        },
+      ]
+    ).map((item) => ({
+      key: uid(),
+      name: item.name,
+      details: item.details,
+      quantity: String(item.quantity),
+      unitPrice: item.unitPrice === null ? "" : String(item.unitPrice),
+    })),
+  );
+  const [pricingMode, setPricingMode] = useState<PricingMode>(
+    o.pricingMode || "manual",
+  );
+  const [total, setTotal] = useState(String(o.total));
+  const [currency, setCurrency] = useState<Currency>(o.currency);
   return (
     <FormShell
       onClose={onClose}
       label="حفظ التعديلات"
       submit={async (f) => {
+        const prepared = prepareItemDrafts(rows, pricingMode);
         await mutate("editOrder", {
           id: o.id,
-          product: String(f.get("product")).trim(),
-          details: f.get("details"),
+          product: prepared.product,
+          details: o.items ? o.details : "",
+          items: prepared.items,
+          pricingMode,
           batch: String(f.get("batch") || "").trim(),
-          quantity: Number(f.get("quantity")),
-          total: Number(f.get("total")),
-          currency: f.get("currency"),
+          quantity: prepared.quantity,
+          total: pricingMode === "per_item" ? prepared.total : Number(total),
+          currency,
           cost:
             canManageWork(profile) && f.get("cost") !== ""
               ? Number(f.get("cost"))
@@ -1150,54 +1188,38 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
           ولا تخفيض الإجمالي عن المدفوع.
         </p>
       </div>
-      <label>
-        اسم المنتج
-        <input
-          name="product"
-          defaultValue={o.product}
-          required
-          maxLength={160}
-        />
-      </label>
-      <label>
-        تفاصيل المنتج
-        <textarea
-          name="details"
-          defaultValue={o.details}
-          rows={3}
-          maxLength={3000}
-        />
-      </label>
+      <OrderItemsEditor
+        rows={rows}
+        onChange={setRows}
+        mode={pricingMode}
+        onModeChange={setPricingMode}
+        currency={currency}
+      />
       <div className="form-grid">
-        <label>
-          الكمية
-          <input
-            name="quantity"
-            type="number"
-            min="1"
-            max="10000"
-            defaultValue={o.quantity}
-            required
-          />
-        </label>
         <label>
           رقم الدفعة
           <input name="batch" defaultValue={o.batch} maxLength={60} />
         </label>
-        <label>
+        <label className="order-total-field">
           إجمالي الطلب
           <input
             name="total"
             type="number"
             step="0.01"
             min="0.01"
-            defaultValue={o.total}
+            value={pricingMode === "per_item" ? draftTotal(rows) || "" : total}
+            readOnly={pricingMode === "per_item"}
+            onChange={(e) => setTotal(e.target.value)}
             required
           />
         </label>
         <label>
           العملة
-          <select name="currency" defaultValue={o.currency}>
+          <select
+            name="currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
             <option>SAR</option>
             <option>YER</option>
             <option>USD</option>

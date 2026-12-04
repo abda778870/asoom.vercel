@@ -12,6 +12,9 @@ export default function AccountSecurity({
   onlyTechnical?: boolean;
 }) {
   const lock = useRef(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [identityRevision, setIdentityRevision] = useState(0);
+  const [deferred, setDeferred] = useState(false);
   const [challenge, setChallenge] = useState("");
   const [destination, setDestination] = useState("");
   const [cooldown, setCooldown] = useState(0);
@@ -27,6 +30,8 @@ export default function AccountSecurity({
     [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let alive = true;
+    const changed = () => setIdentityRevision((value) => value + 1);
+    window.addEventListener("asoom-account-email-updated", changed);
     supabase?.auth
       .getUser()
       .then(({ data, error }) => {
@@ -47,9 +52,14 @@ export default function AccountSecurity({
       });
     return () => {
       alive = false;
+      window.removeEventListener("asoom-account-email-updated", changed);
     };
-  }, [profile.id]);
+  }, [profile.id, identityRevision]);
   const technical = loaded && !realEmail(current);
+  useEffect(() => {
+    if (onlyTechnical && technical && !deferred && !dialogRef.current?.open)
+      dialogRef.current?.showModal();
+  }, [onlyTechnical, technical, deferred]);
   async function onboarding(action: "send" | "verify", code?: string) {
     if (lock.current) return;
     lock.current = true;
@@ -76,6 +86,7 @@ export default function AccountSecurity({
         setPending("");
         setChallenge("");
         await supabase?.auth.refreshSession();
+        window.dispatchEvent(new Event("asoom-account-email-updated"));
       }
       setMessage(result.message);
     } catch (error) {
@@ -87,33 +98,37 @@ export default function AccountSecurity({
       setBusy(false);
     }
   }
-  if (onlyTechnical && !technical) return null;
-  return (
-    <section className="account-security">
-      <h3>أمان الحساب وبريد الاسترداد</h3>
-      <p>
-        نستخدم بريد حسابك المؤكّد للاسترداد. تغييره يغيّر بريد الدخول أيضاً، وليس
-        إضافة بريد ثانٍ مستقل. لا يصبح البريد الجديد فعّالاً بمجرد كتابته.
-      </p>
-      {loaded && (
-        <p>
-          البريد الحالي:{" "}
-          <bdi>
-            {technical ? "حساب باسم مستخدم، بلا بريد استرداد حقيقي" : current}
-          </bdi>
-        </p>
-      )}
-      {pending && (
-        <p>
-          يوجد تغيير بريد ينتظر التأكيد: <bdi>{pending}</bdi>. اتبعي رسائل
-          التأكيد المطلوبة من Supabase.
-        </p>
+  if (onlyTechnical && (!technical || deferred)) return null;
+  const setup = onlyTechnical && technical;
+  const content = (
+    <section
+      className={
+        setup ? "account-security recovery-onboarding" : "account-security"
+      }
+    >
+      <h3>
+        {setup
+          ? "أهلاً بك — احفظي بريد الاسترداد"
+          : "أمان الحساب وبريد الاسترداد"}
+      </h3>
+      {!technical && (
+        <>
+          <p>
+            بريدك المؤكّد للاسترداد: <bdi>{current}</bdi>. تغيير البريد يحتاج
+            تأكيد الملكية ولا يغيّر سجلات عملك.
+          </p>
+          {pending && (
+            <p>
+              تغيير ينتظر التأكيد: <bdi>{pending}</bdi>
+            </p>
+          )}
+        </>
       )}
       {technical ? (
         <div>
           <p className="form-note">
-            أضيفي بريدك لاسترداد كلمة المرور. نرسل رمزاً لإثبات ملكيته؛ لا يتفعّل
-            قبل التأكيد، ولا يتغيّر اسم المستخدم أو أي سجل سابق.
+            أدخلي بريدك ثم أكّدي الكود الذي يصلك. نحفظه لحسابك وتختفي هذه الخطوة
+            تلقائياً؛ لا تحتاجين تعديل أي شيء في قاعدة البيانات.
           </p>
           {!challenge ? (
             <form
@@ -139,7 +154,7 @@ export default function AccountSecurity({
                   ? "جارٍ الطلب…"
                   : cooldown > 0
                     ? `انتظري ${cooldown} ثانية`
-                    : "إرسال رمز التأكيد"}
+                    : "حفظ وإرسال رمز التأكيد"}
               </button>
             </form>
           ) : (
@@ -252,7 +267,29 @@ export default function AccountSecurity({
           </form>
         )
       )}
+      {setup && (
+        <button
+          type="button"
+          className="text-btn"
+          disabled={busy}
+          onClick={() => setDeferred(true)}
+        >
+          إعداد البريد لاحقاً
+        </button>
+      )}
       {message && <p role="status">{message}</p>}
     </section>
+  );
+  return setup ? (
+    <dialog
+      className="recovery-first-dialog"
+      ref={dialogRef}
+      aria-label="تجهيز بريد الاسترداد لأول دخول"
+      onCancel={() => setDeferred(true)}
+    >
+      {content}
+    </dialog>
+  ) : (
+    content
   );
 }

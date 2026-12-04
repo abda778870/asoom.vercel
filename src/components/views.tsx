@@ -1,6 +1,7 @@
 "use client";
+import { itemSearchText } from "@/lib/order-items";
 import { canManageWork } from "@/lib/domain";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpLeft,
@@ -35,6 +36,7 @@ import {
   money,
   Order,
   paidFor,
+  orderProductsText,
   remaining,
   Status,
   statusLabel,
@@ -54,6 +56,7 @@ import {
   Toggle,
   ViewAll,
 } from "./ui";
+import EmailSettings from "./email-settings";
 import AccountSecurity from "./account-security";
 import LegacyLocalRecovery from "./legacy-local-recovery";
 import { BRAND_NAME } from "@/lib/brand";
@@ -230,7 +233,7 @@ export function OrdersView(props: ViewProps) {
       (status === "all" || o.status === status) &&
       (dept === "all" || o.departmentId === dept) &&
       (!onlyDue || remaining(o, data.payments) > 0) &&
-      `${o.number} ${o.product} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
+      `${o.number} ${itemSearchText(o)} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
         .toLowerCase()
         .includes(q.toLowerCase()),
   );
@@ -821,7 +824,7 @@ export function ReportsView(props: ViewProps) {
         .map((o) => [
           o.number,
           data.customers.find((c) => c.id === o.customerId)?.name,
-          o.product,
+          orderProductsText(o),
           o.currency,
           o.total,
           paidFor(o.id, data.payments),
@@ -1006,10 +1009,13 @@ export function ActivityView({ data }: ViewProps) {
 export function SettingsView(props: ViewProps & { onInstall: () => void }) {
   const { data, profile, open, mutate, notify, onInstall } = props;
   const [tab, setTab] = useState("general");
+  const removalLock = useRef(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const tabs =
     profile.role === "admin"
       ? [
           ["general", "عام"],
+          ["email", "بريد النظام"],
           ["departments", "الأقسام"],
           ["team", "فريق العمل"],
           ["backup", "النسخ الاحتياطي"],
@@ -1034,7 +1040,9 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
         ))}
       </div>
       <div className="settings-content">
-        {tab === "general" ? (
+        {tab === "email" && profile.role === "admin" ? (
+          <EmailSettings />
+        ) : tab === "general" ? (
           <>
             <div className="settings-profile">
               <Avatar name={profile.name} />
@@ -1273,6 +1281,43 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
                     </div>
                   ))}
                 </div>
+                {profile.role === "admin" &&
+                  p.role === "staff" &&
+                  p.id !== profile.id && (
+                    <button
+                      type="button"
+                      className="btn secondary danger-text"
+                      disabled={removing !== null}
+                      aria-label={`حذف ${p.name} من الفريق`}
+                      onClick={async () => {
+                        if (removalLock.current) return;
+                        if (
+                          !confirm(
+                            `حذف ${p.name} (@${p.username}) من الفريق؟ سيُمنع من الوصول للعمل ويختفي من القائمة، مع بقاء طلباته ودفعاته واسمه في السجل. يبقى ملف أرشيفي للحساب واسم المستخدم محجوزاً، ولا يمكن إعادة تفعيله من زر التفعيل. للتوقف المؤقت استخدمي التعطيل بدلاً من الحذف.`,
+                          )
+                        )
+                          return;
+                        removalLock.current = true;
+                        setRemoving(p.id);
+                        try {
+                          await mutate("deleteStaff", { id: p.id });
+                          notify(
+                            "تم حذف الموظف من الفريق مع حفظ سجلاته السابقة",
+                          );
+                        } catch (error) {
+                          notify((error as Error).message);
+                        } finally {
+                          removalLock.current = false;
+                          setRemoving(null);
+                        }
+                      }}
+                    >
+                      <Trash2 size={16} />
+                      {removing === p.id
+                        ? "جارٍ الحذف…"
+                        : "حذف الموظف من الفريق"}
+                    </button>
+                  )}
               </div>
             ))}
           </>

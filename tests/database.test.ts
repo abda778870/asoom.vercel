@@ -41,6 +41,18 @@ before(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/006_remove_staff_safely.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/007_email_settings.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/008_order_items_and_initial_receipt.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -251,18 +263,23 @@ test("bot settings are service-only even for authenticated admins and never incl
   await db.exec(
     "reset role; insert into public.integration_settings(id,encrypted_value) values('telegram','encrypted-test-not-a-real-secret')",
   );
+  await db.exec(
+    "insert into integration_settings(id,encrypted_value) values('smtp','private-smtp-ciphertext')",
+  );
   await db.exec("update public.profiles set active=true");
   for (const user of [admin, staff]) {
     await act(user);
     await assert.rejects(() =>
       db.query("select * from public.integration_settings"),
     );
+    await assert.rejects(() => db.query("select email_settings_ready()"));
     await assert.rejects(() =>
       db.query(
         "update public.integration_settings set encrypted_value='changed'",
       ),
     );
     const result = await db.query("select public.load_app() as app");
+    assert.ok(!JSON.stringify(result.rows).includes("private-smtp-ciphertext"));
     assert.ok(
       !JSON.stringify(result.rows).includes("encrypted-test-not-a-real-secret"),
     );
@@ -498,4 +515,268 @@ test("email onboarding is service-only, identity-bound, expiring, attempt-limite
     "reset role;delete from email_onboarding_challenges;update auth.users set email='verified@example.test';set role service_role",
   );
   await assert.rejects(() => start()); // never bypass normal secure change for real-email users
+});
+
+test("staff removal is admin-only, atomic, preserves attribution and denies archived accounts even with old sessions", async () => {
+  const victim = "00000000-0000-4000-8000-000000000088",
+    sale = "00000000-0000-4000-8000-000000000089";
+  await db.exec(
+    `reset role;insert into auth.users(id,email) values('${victim}','removed@staff.asoom.internal');insert into profiles(id,name,username,permissions) values('${victim}','موظفة محفوظة','removed','{"workAdmin":true}');`,
+  );
+  await act(victim);
+  await command("order", {
+    id: sale,
+    customerId: customer,
+    departmentId: department,
+    product: "طلب محفوظ",
+    quantity: 1,
+    total: 10,
+    cost: 4,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 5,
+  });
+  await command("expense", {
+    title: "مصروف محفوظ",
+    amount: 2,
+    currency: "SAR",
+  });
+  await assert.rejects(() => db.query("select delete_staff($1)", [staff])); // full work is not system admin
+  await db.exec("reset role;set role anon");
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec(
+    `reset role;update profiles set active=false where id='${admin}'`,
+  );
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec(
+    `reset role;update profiles set active=true where id='${admin}'`,
+  );
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [admin]));
+  await assert.rejects(() =>
+    db.query("select delete_staff($1)", [
+      "00000000-0000-4000-8000-000000000087",
+    ]),
+  );
+  await db.query("select set_team_role($1,'admin')", [victim]);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.query("select set_team_role($1,'staff')", [victim]);
+  await db.exec(`reset role;select start_email_onboarding('${victim}','00000000-0000-4000-8000-000000000086','proof@example.test','${"a".repeat(64)}');
+    create function reject_removal_audit() returns trigger language plpgsql as $$begin if new.text like 'حذفت من فريق العمل:%' then raise exception 'audit failure';end if;return new;end$$;
+    create trigger reject_removal_audit before insert on activities for each row execute function reject_removal_audit();`);
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec("reset role");
+  const rolledBack = await db.query<{ active: boolean; deleted_at: null }>(
+    "select active,deleted_at from profiles where id=$1",
+    [victim],
+  );
+  assert.equal(rolledBack.rows[0].active, true);
+  assert.equal(rolledBack.rows[0].deleted_at, null);
+  assert.equal(
+    (
+      await db.query(
+        "select * from email_onboarding_challenges where user_id=$1",
+        [victim],
+      )
+    ).rows.length,
+    1,
+  );
+  await db.exec(
+    "drop trigger reject_removal_audit on activities;drop function reject_removal_audit()",
+  );
+  await act(admin);
+  await db.query("select delete_staff($1)", [victim]);
+  await db.query("select delete_staff($1)", [victim]);
+  const loaded = await db.query<{
+    result: {
+      data: {
+        profiles: { id: string }[];
+        orders: { id: string; createdBy: string }[];
+        payments: { orderId: string; createdBy: string }[];
+        expenses: { title: string; createdBy: string }[];
+        activities: { user: string }[];
+      };
+    };
+  }>("select load_app() result");
+  const data = loaded.rows[0].result.data;
+  assert.ok(!data.profiles.some((p) => p.id === victim));
+  assert.equal(
+    data.orders.find((o) => o.id === sale)!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.equal(
+    data.payments.find((p) => p.orderId === sale)!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.equal(
+    data.expenses.find((e) => e.title === "مصروف محفوظ")!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.ok(data.activities.some((a) => a.user === "موظفة محفوظة"));
+  await assert.rejects(() =>
+    command("staff", { id: victim, active: true, permissions: { add: true } }),
+  );
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [victim]),
+  );
+  await act(victim);
+  await assert.rejects(() => db.query("select load_app()"));
+  await assert.rejects(() =>
+    command("customer", { name: "ممنوع", phone: "967777777777" }),
+  );
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select * from auth.users where id=$1", [victim])).rows
+      .length,
+    1,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select * from email_onboarding_challenges where user_id=$1",
+        [victim],
+      )
+    ).rows.length,
+    0,
+  );
+  const audit = await db.query(
+    "select * from activities where text like 'حذفت من فريق العمل:%'",
+  );
+  assert.equal(audit.rows.length, 1);
+});
+
+test("multi-product pricing and initial receipt are atomic, owned, confirmed, and editable without losing payment locks", async () => {
+  await db.exec("reset role");
+  const path = `${admin}/88888888-8888-4888-8888-888888888888.jpg`;
+  await db.query(
+    "insert into media_archive(path,caption,status,file_id,file_unique_id,bot_id,mime_type,storage_purged) values($1,'receipt','sent','FILE_RECEIPT','unique','123456789','image/jpeg',true)",
+    [path],
+  );
+  await act(admin);
+  const id = "88888888-8888-4888-8888-888888888881";
+  const items = [
+    { name: "ألماس 23", details: "", quantity: 2, unitPrice: 12.35 },
+    { name: "جوال", details: "256 GB — ذهبي", quantity: 1, unitPrice: 100 },
+  ];
+  const payload = {
+    id,
+    customerId: customer,
+    departmentId: department,
+    items,
+    pricingMode: "per_item",
+    total: 124.7,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 20,
+    initialReceipt: path,
+  };
+  await command("order", payload);
+  const loaded = (
+    await db.query<{
+      data: {
+        orders: {
+          id: string;
+          items: unknown;
+          quantity: number;
+          pricingMode: string;
+          total: number;
+        }[];
+        payments: { orderId: string; receipt: string }[];
+      };
+    }>("select (load_app()->'data') data")
+  ).rows[0].data;
+  const sale = loaded.orders.find((o) => o.id === id)!;
+  assert.deepEqual(sale.items, items);
+  assert.equal(sale.quantity, 3);
+  assert.equal(sale.pricingMode, "per_item");
+  assert.equal(sale.total, 124.7);
+  assert.equal(loaded.payments.find((p) => p.orderId === id)?.receipt, path);
+  const edit = { ...payload, details: "", batch: "", cost: 40 };
+  await assert.rejects(() => command("editOrder", { ...edit, total: 125 }));
+  await assert.rejects(() =>
+    command("editOrder", { ...edit, currency: "USD" }),
+  );
+  await assert.rejects(() =>
+    command("editOrder", {
+      ...edit,
+      items: [{ name: "أقل من المدفوع", quantity: 1, unitPrice: 10 }],
+      total: 10,
+    }),
+  );
+  const { items: ignored, ...oldEdit } = edit;
+  void ignored;
+  await assert.rejects(() => command("editOrder", oldEdit));
+  await assert.rejects(() => command("editOrder", { ...edit, items: null }));
+  await command("editOrder", { ...edit, pricingMode: "manual", total: 150 });
+  await db.exec("reset role");
+  const manual = (
+    await db.query<{
+      items: { unitPrice: null }[];
+      total: string;
+      pricing_mode: string;
+    }>("select items,total,pricing_mode from orders where id=$1", [id])
+  ).rows[0];
+  assert.equal(manual.pricing_mode, "manual");
+  assert.equal(Number(manual.total), 150);
+  assert.ok(manual.items.every((i) => i.unitPrice === null));
+  await act(admin);
+  for (const overrides of [
+    { initialReceipt: `${staff}/88888888-8888-4888-8888-888888888888.jpg` },
+    { initialReceipt: `${admin}/99999999-8888-4888-8888-888888888888.jpg` },
+    { initialPaid: 0 },
+    { paymentMethod: "delivery", initialPaid: 0 },
+    { total: 999 },
+    { items: [] },
+    { items: [{ name: "", quantity: 1, unitPrice: 1 }] },
+    { items: [{ name: "bad", quantity: 1.5, unitPrice: 1 }] },
+    { items: [{ name: "bad", quantity: 1, unitPrice: 1.001 }] },
+    { items: [{ name: "bad", quantity: 1, unitPrice: null }] },
+  ]) {
+    const badId = crypto.randomUUID();
+    await assert.rejects(() =>
+      command("order", { ...payload, id: badId, ...overrides }),
+    );
+    await db.exec("reset role");
+    assert.equal(
+      (await db.query("select id from orders where id=$1", [badId])).rows
+        .length,
+      0,
+    );
+    await act(admin);
+  }
+  // A receipt can only be used when archive confirmation is complete.
+  await db.exec("reset role");
+  await db.query("update media_archive set status='pending' where path=$1", [
+    path,
+  ]);
+  await act(admin);
+  await assert.rejects(() =>
+    command("order", { ...payload, id: crypto.randomUUID() }),
+  );
+  await db.exec("reset role");
+  await db.query("update media_archive set status='sent' where path=$1", [
+    path,
+  ]);
+  const limited = "88888888-8888-4888-8888-888888888882";
+  await db.query("insert into auth.users values($1)", [limited]);
+  await db.query(
+    "insert into profiles(id,name,username,role,permissions) values($1,'إضافة فقط','itemsonly','staff','{\"add\":true,\"payment\":false}')",
+    [limited],
+  );
+  await act(limited);
+  await assert.rejects(() =>
+    command("order", { ...payload, id: crypto.randomUUID() }),
+  );
+  await command("order", {
+    ...payload,
+    id: crypto.randomUUID(),
+    pricingMode: "manual",
+    total: 90,
+    initialPaid: 0,
+    initialReceipt: undefined,
+  });
 });

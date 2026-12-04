@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { chromium } from "playwright";
 import Chromium, { inflate } from "@sparticuz/chromium";
 import path from "node:path";
@@ -22,7 +23,10 @@ const browser = await chromium.launch({
     LD_LIBRARY_PATH: `${libs}/lib:${process.env.LD_LIBRARY_PATH || ""}`,
   },
 });
-const context = await browser.newContext({ serviceWorkers: "block" });
+const context = await browser.newContext({
+  serviceWorkers: "block",
+  reducedMotion: "reduce",
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -41,6 +45,23 @@ const profile = {
 };
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
+let invoiceCase = false;
+const savedOrders = [];
+let uploadFails = false;
+await page.route("**/api/upload", async (route) => {
+  await route.fulfill({
+    status: uploadFails ? 400 : 200,
+    json: uploadFails
+      ? { error: "تعذر أرشفة السند" }
+      : {
+          archived: true,
+          path: `${profile.id}/88888888-8888-4888-8888-888888888888.jpg`,
+        },
+  });
+});
+let removedColleague = false,
+  removalFails = true,
+  removalCalls = 0;
 const colleague = {
   ...profile,
   id: "22222222-2222-4222-8222-222222222222",
@@ -65,21 +86,22 @@ const authUser = {
   user_metadata: {},
   created_at: new Date().toISOString(),
 };
+await page.route("**/api/auth/recovery", async (route) => {
+  assert.equal(route.request().postDataJSON().email, "owner@example.test");
+  await route.fulfill({
+    status: recoveryFails ? 429 : 200,
+    json: recoveryFails
+      ? { error: "محاولات كثيرة أو تجاوز حد إرسال البريد؛ انتظري قليلاً" }
+      : { message: "إذا كان البريد مؤكداً فسيصلك كود من النظام" },
+  });
+});
 await page.route("https://*.supabase.co/**", async (route) => {
   cloudCalls++;
   const url = new URL(route.request().url());
   if (url.pathname.endsWith("/recover")) {
-    assert.equal(route.request().postDataJSON().email, "owner@example.test");
-    assert.equal(url.searchParams.get("redirect_to"), `${base}/reset-password`);
-    await route.fulfill({
-      status: recoveryFails ? 429 : 200,
-      json: recoveryFails
-        ? {
-            error_code: "over_email_send_rate_limit",
-            message: "test rate limit",
-          }
-        : {},
-    });
+    throw new Error(
+      "Default Supabase link email must not be requested by the system-code flow",
+    );
   } else if (url.pathname.endsWith("/verify")) {
     const body = route.request().postDataJSON();
     assert.equal(body.email, "owner@example.test");
@@ -161,6 +183,24 @@ await page.route("**/api/auth/staff", async (route) => {
 });
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (["order", "editOrder"].includes(body.action)) {
+    savedOrders.push(body);
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
+  if (body.action === "deleteStaff") {
+    assert.equal(route.request().headers().authorization, `Bearer ${token}`);
+    assert.equal(body.payload.id, colleague.id);
+    removalCalls++;
+    if (!removalFails) removedColleague = true;
+    await route.fulfill({
+      status: removalFails ? 400 : 200,
+      json: removalFails
+        ? { error: "تعذر حذف الموظف؛ لم يتغير الحساب" }
+        : { ok: true },
+    });
+    return;
+  }
   if (body.action === "staff") {
     if (body.payload.id) {
       assert.equal(body.payload.id, colleague.id);
@@ -188,18 +228,112 @@ await page.route("**/api/data", async (route) => {
       ? {
           profile,
           data: {
-            customers: [],
-            orders: [],
+            customers: invoiceCase
+              ? [
+                  {
+                    id: "c1",
+                    name: "عميلة الفاتورة",
+                    phone: "777123456",
+                    city: "عدن",
+                    tag: "trusted",
+                  },
+                ]
+              : [],
+            orders: invoiceCase
+              ? [
+                  {
+                    id: "40000000-0000-4000-8000-000000000002",
+                    number: 1001,
+                    customerId: "c1",
+                    departmentId: "d1",
+                    product: "منتج الفاتورة",
+                    details: "",
+                    batch: "",
+                    items: [
+                      {
+                        name: "ألماس 23",
+                        details: "تفاصيل حرة",
+                        quantity: 2,
+                        unitPrice: 25,
+                      },
+                      {
+                        name: "منتج ثان",
+                        details: "",
+                        quantity: 1,
+                        unitPrice: 50,
+                      },
+                    ],
+                    pricingMode: "per_item",
+                    quantity: 3,
+                    total: 100,
+                    cost: 60,
+                    currency: "SAR",
+                    status: "pending",
+                    paymentMethod: "delivery",
+                    createdAt: "2026-11-28T10:00:00Z",
+                    createdBy: profile.name,
+                  },
+                ]
+              : [],
             payments: [],
             expenses: [],
             activities: [],
-            departments: [],
-            profiles: [profile, { ...colleague, role: delegatedRole }],
+            departments: invoiceCase
+              ? [{ id: "d1", name: "قسم الفاتورة", kind: "other" }]
+              : [],
+            profiles: [
+              profile,
+              ...(removedColleague
+                ? []
+                : [{ ...colleague, role: delegatedRole }]),
+            ],
           },
         }
       : { error: "الحساب غير مفعّل" },
   });
 });
+let smtpSaved = false,
+  smtpFails = true;
+await page.route("**/api/integrations/email", async (route) => {
+  assert.equal(profile.role, "admin");
+  if (route.request().method() === "GET") {
+    await route.fulfill({
+      status: 200,
+      json: {
+        configured: smtpSaved,
+        provider: "gmail",
+        user: smtpSaved ? "mail@example.test" : "",
+        from: smtpSaved ? "mail@example.test" : "",
+        verifiedAt: smtpSaved ? "2026-11-28" : null,
+        migrationRequired: false,
+        environmentConfigured: false,
+      },
+    });
+    return;
+  }
+  const body = route.request().postDataJSON();
+  assert.equal(body.testEmail, "owner@example.test");
+  if (body.action === "save") {
+    assert.equal(body.user, "mail@example.test");
+    assert.equal(body.password, "abcd efgh ijkl mnop");
+    if (!smtpFails) smtpSaved = true;
+  }
+  await route.fulfill({
+    status: smtpFails ? 502 : 200,
+    json: {
+      [smtpFails ? "error" : "message"]: smtpFails
+        ? "فشل اختبار البريد؛ لم نحفظ إعداداً جديداً"
+        : "تم حفظ ربط البريد مشفّراً وقبلت خدمة البريد رسالة الاختبار",
+    },
+  });
+});
+await context.route("https://wa.me/**", (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<html><title>Mock WhatsApp</title></html>",
+  }),
+);
 let emailSendFails = true,
   emailProofFails = true;
 await page.route("**/api/account/email", async (route) => {
@@ -678,6 +812,15 @@ try {
       .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
       .waitFor();
     assert.equal(delegatedRole, "admin");
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "حذف زميلة الاختبار من الفريق",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
     page.once("dialog", (dialog) => dialog.accept());
     await page
       .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
@@ -714,6 +857,106 @@ try {
     await page
       .getByText("تم إنشاء الموظف باسم المستخدم وكلمة المرور", { exact: false })
       .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "حذف مالكة الاختبار من الفريق",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    const removeStaff = page.getByRole("button", {
+      name: "حذف زميلة الاختبار من الفريق",
+      exact: true,
+    });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await removeStaff.click();
+    assert.equal(removalCalls, 0);
+    page.once("dialog", (dialog) => {
+      assert.ok(dialog.message().includes("بقاء طلباته ودفعاته"));
+      return dialog.accept();
+    });
+    await removeStaff.click();
+    await page
+      .getByText("تعذر حذف الموظف؛ لم يتغير الحساب", { exact: false })
+      .waitFor();
+    assert.equal(await removeStaff.count(), 1);
+    removalFails = false;
+    page.once("dialog", (dialog) => dialog.accept());
+    await removeStaff.click();
+    await removeStaff.waitFor({ state: "detached" });
+    assert.equal(removalCalls, 2);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الإعدادات", exact: true })
+      .click();
+    await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
+    assert.equal(
+      await page
+        .locator(".staff-card")
+        .filter({ hasText: "زميلة الاختبار" })
+        .count(),
+      0,
+    );
+    console.log(
+      "✓ Staff removal confirms/cancels, preserves card on failure, hides it after success/reload, and excludes admins (mock API)",
+    );
+    await page.getByRole("button", { name: "عام", exact: true }).click();
+    await page
+      .getByRole("button", { name: "بريد النظام", exact: true })
+      .click();
+    const smtpPanel = page.locator('[aria-label="ربط بريد النظام"]');
+    await smtpPanel.locator('[name="smtpUser"]').fill("mail@example.test");
+    await smtpPanel
+      .locator('[name="smtpPassword"]')
+      .fill("abcd efgh ijkl mnop");
+    await smtpPanel
+      .locator('[name="smtpTestEmail"]')
+      .fill("owner@example.test");
+    await smtpPanel
+      .getByRole("button", { name: "حفظ الربط وإرسال اختبار", exact: true })
+      .click();
+    await smtpPanel
+      .getByText("فشل اختبار البريد؛ لم نحفظ إعداداً جديداً", { exact: true })
+      .waitFor();
+    assert.equal(smtpSaved, false);
+    smtpFails = false;
+    await smtpPanel
+      .getByRole("button", { name: "حفظ الربط وإرسال اختبار", exact: true })
+      .click();
+    await smtpPanel
+      .getByText("تم حفظ ربط البريد مشفّراً", { exact: false })
+      .waitFor();
+    assert.equal(
+      await smtpPanel.locator('[name="smtpPassword"]').inputValue(),
+      "",
+    );
+    assert.ok(
+      !(
+        await page.evaluate(() => JSON.stringify({ ...localStorage }))
+      ).includes("abcd efgh ijkl mnop"),
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "SMTP setup must fit mobile",
+    );
+    await smtpPanel.screenshot({
+      path: ".arena/auth-review/email-settings-mobile.png",
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await smtpPanel
+      .getByRole("button", { name: "اختبار الربط المحفوظ", exact: true })
+      .click();
+    console.log(
+      "✓ In-app admin SMTP setup: failed save, encrypted save acceptance, password cleared/not persisted, saved test (mock API)",
+    );
     await page.getByRole("button", { name: "عام", exact: true }).click();
     await page.locator("[name=accountEmail]").fill("new-owner@example.test");
     await page
@@ -805,12 +1048,27 @@ try {
     await submit.click();
     await page.locator(".app-shell").waitFor();
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .waitFor();
-    const recoveryEmail = page.getByLabel("بريدك للاسترداد");
+    await page.setViewportSize({ width: 360, height: 740 });
+    const firstDialog = page.getByRole("dialog", {
+      name: "تجهيز بريد الاسترداد لأول دخول",
+    });
+    await firstDialog.screenshot({
+      path: ".arena/auth-review/first-email-mobile.png",
+    });
+    assert.equal(
+      await firstDialog.evaluate((el) => el.scrollWidth > el.clientWidth),
+      false,
+    );
+    const recoveryEmail = page
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByLabel("بريدك للاسترداد");
     await recoveryEmail.fill("staff-recovery@example.test");
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .click();
     await page
       .getByText("إرسال رمز تأكيد البريد غير مُعدّ على الخادم", { exact: true })
@@ -818,7 +1076,8 @@ try {
     assert.equal(authUser.email, "staff@staff.asoom.internal");
     emailSendFails = false;
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .click();
     await page.getByLabel("رمز تأكيد البريد").fill("00123456");
     assert.equal(authUser.email, "staff@staff.asoom.internal");
@@ -831,19 +1090,220 @@ try {
       .getByRole("button", { name: "تأكيد البريد", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
-      .waitFor({ state: "hidden" });
+      .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+      .waitFor({ state: "detached" });
     assert.equal(authUser.email, "staff-recovery@example.test");
+    assert.equal(
+      await page
+        .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+        .count(),
+      0,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    assert.equal(
+      await page
+        .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
+        .count(),
+      0,
+    );
     await page
       .locator(".sidebar nav")
       .getByRole("button", { name: "الإعدادات", exact: true })
       .click();
-    for (const name of ["فريق العمل", "النسخ الاحتياطي"])
+    assert.equal(
+      await page.locator('[aria-label="ربط بريد النظام"]').count(),
+      0,
+    );
+    for (const name of ["فريق العمل", "النسخ الاحتياطي", "بريد النظام"])
       assert.equal(
         await page.getByRole("button", { name, exact: true }).count(),
         0,
       );
     await page.getByRole("button", { name: "الأقسام", exact: true }).waitFor();
+    invoiceCase = true;
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الطلبات", exact: false })
+      .click();
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    await page
+      .locator(".invoice-line")
+      .filter({ hasText: "ألماس 23" })
+      .waitFor();
+    assert.equal(await page.locator(".invoice-line").count(), 2);
+    const greeting = page.getByRole("link", {
+      name: "١. فتح رسالة الترحيب للعميل",
+      exact: true,
+    });
+    const greetingUrl = new URL(await greeting.getAttribute("href"));
+    assert.equal(greetingUrl.pathname, "/967777123456");
+    assert.ok(
+      greetingUrl.searchParams.get("text").includes("مرحباً عميلة الفاتورة"),
+    );
+    assert.ok(greetingUrl.searchParams.get("text").includes("AS-1001"));
+    const greetingPopup = page.waitForEvent("popup");
+    await greeting.click();
+    const greetingWindow = await greetingPopup;
+    await greetingWindow.waitForLoadState("domcontentloaded");
+    await greetingWindow.close();
+    const imageStep = page.getByRole("link", {
+      name: "٢. تنزيل الصورة وفتح نفس المحادثة",
+      exact: true,
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelector(
+          '.invoice-send-steps a[aria-disabled="false"]',
+        ) !== null,
+    );
+    assert.ok(
+      (await imageStep.getAttribute("href")).includes("wa.me/967777123456"),
+    );
+    const downloadEvent = page.waitForEvent("download"),
+      popupEvent = page.waitForEvent("popup");
+    await imageStep.click();
+    const imageDownload = await downloadEvent;
+    assert.equal(imageDownload.suggestedFilename(), "AS-1001.png");
+    const imagePopup = await popupEvent;
+    await imagePopup.waitForLoadState("domcontentloaded");
+    await imagePopup.close();
+    const stream = await imageDownload.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    assert.deepEqual(
+      [...Buffer.concat(chunks).subarray(0, 8)],
+      [137, 80, 78, 71, 13, 10, 26, 10],
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "إرسال الصورة لرقم العميل مباشرة",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await page.getByRole("button", { name: "إغلاق", exact: true }).click();
+    console.log(
+      "✓ No Business API: personalized greeting opens customer chat; next click downloads real PNG and opens the same number (mock WhatsApp page)",
+    );
+    // Create/edit workflows use the real form; only network/cloud persistence is mocked.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page
+      .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+      .click();
+    let form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form.getByLabel("اسم المنتج", { exact: true }).fill("ألماس 23");
+    await form.getByRole("button", { name: "إضافة منتج", exact: true }).click();
+    await form
+      .getByLabel("اسم المنتج", { exact: true })
+      .nth(1)
+      .fill("منتج ثان");
+    await form
+      .getByLabel("التفاصيل / المقاس (اختياري)")
+      .nth(1)
+      .fill("وصف حر بلا مقاس إلزامي");
+    await form.getByLabel("طريقة التسعير").selectOption("per_item");
+    await form.getByLabel("سعر الوحدة", { exact: false }).nth(0).fill("12.35");
+    await form.getByLabel("الكمية", { exact: true }).nth(0).fill("2");
+    await form.getByLabel("سعر الوحدة", { exact: false }).nth(1).fill("100");
+    assert.equal(await form.locator('[name="total"]').inputValue(), "124.7");
+    await form.locator(".field-label-row button").click();
+    const receipt = form.locator('input[type="file"]').first();
+    await receipt.setInputFiles({
+      name: "receipt.png",
+      mimeType: "image/png",
+      buffer: await sharp({
+        create: { width: 64, height: 64, channels: 3, background: "white" },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await form.locator(".image-preview").waitFor();
+    await form.getByLabel("طريقة التسعير").scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: ".arena/auth-review/multi-product-mobile.png",
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    uploadFails = true;
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form
+      .getByRole("alert")
+      .filter({ hasText: "تعذر أرشفة السند" })
+      .waitFor();
+    assert.equal(savedOrders.length, 0);
+    uploadFails = false;
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[0].payload.total, 124.7);
+    assert.equal(savedOrders[0].payload.initialPaid, 62.35);
+    assert.equal(savedOrders[0].payload.items.length, 2);
+    assert.equal(savedOrders[0].payload.items[0].details, "");
+    assert.ok(savedOrders[0].payload.initialReceipt.endsWith(".jpg"));
+    await page
+      .getByRole("button", { name: "إضافة طلب جديد", exact: true })
+      .click();
+    form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form
+      .getByLabel("اسم المنتج", { exact: true })
+      .fill("طلب بإجمالي واحد");
+    await form.locator('[name="total"]').fill("250");
+    await form
+      .getByRole("button", { name: "عند الاستلام", exact: true })
+      .click();
+    assert.equal(
+      await form.getByLabel("سعر الوحدة", { exact: false }).count(),
+      0,
+    );
+    await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[1].payload.pricingMode, "manual");
+    assert.equal(savedOrders[1].payload.total, 250);
+    assert.equal(savedOrders[1].payload.items[0].unitPrice, null);
+    assert.equal(savedOrders[1].payload.initialReceipt, undefined);
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "تعديل بيانات الطلب", exact: true })
+      .click();
+    form = page.getByRole("dialog", { name: "تعديل بيانات الطلب" });
+    assert.equal(
+      await form.getByLabel("اسم المنتج", { exact: true }).count(),
+      2,
+    );
+    assert.equal(await form.locator('[name="total"]').inputValue(), "100");
+    await form.getByLabel("طريقة التسعير").selectOption("manual");
+    await form.locator('[name="total"]').fill("175");
+    await form
+      .getByRole("button", { name: "حذف المنتج 2", exact: true })
+      .click();
+    await form
+      .getByRole("button", { name: "حفظ التعديلات", exact: true })
+      .click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[2].action, "editOrder");
+    assert.equal(savedOrders[2].payload.total, 175);
+    assert.equal(savedOrders[2].payload.items.length, 1);
+    assert.equal(savedOrders[2].payload.items[0].name, "ألماس 23");
+    assert.equal(savedOrders[2].payload.items[0].details, "تفاصيل حرة");
+    assert.equal(savedOrders[2].payload.quantity, 2);
+    console.log(
+      "✓ Mobile multi-item editor, free-text optional details, exact computed pricing, manual total, initial receipt and failed-upload no-save pass (mocks)",
+    );
     await page.setViewportSize({ width: 360, height: 740 });
     assert.equal(await page.locator(".mobile-logout").isVisible(), true);
     assert.equal(
@@ -863,6 +1323,14 @@ try {
     );
   }
   assert.deepEqual(errors, []);
+} catch (error) {
+  console.error(
+    "Browser failures",
+    errors,
+    await page.locator("body").innerText(),
+  );
+  await page.screenshot({ path: ".arena/easy-failure.png", fullPage: true });
+  throw error;
 } finally {
   await context.close();
   await browser.close();

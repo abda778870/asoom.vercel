@@ -65,6 +65,11 @@ async function setup(db: PGlite, id: string) {
     "001_asoom.sql",
     "002_telegram_settings.sql",
     "003_telegram_media_recovery.sql",
+    "004_team_admin_access.sql",
+    "005_work_access_and_email_onboarding.sql",
+    "006_remove_staff_safely.sql",
+    "007_email_settings.sql",
+    "008_order_items_and_initial_receipt.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await db.query("insert into auth.users values($1)", [id]);
@@ -132,6 +137,15 @@ test("encrypted text-only snapshot restores into a different empty database atom
         customerId: customer,
         departmentId: dept,
         product: `منتج ${currency}`,
+        items: [
+          {
+            name: `منتج ${currency}`,
+            details: "ألماس 23",
+            quantity: 1,
+            unitPrice: total,
+          },
+        ],
+        pricingMode: "per_item",
         quantity: 1,
         total,
         cost: total / 2,
@@ -220,6 +234,28 @@ test("encrypted text-only snapshot restores into a different empty database atom
         staff,
       ]),
     );
+    // Old v2 bundles have neither new column; actual restore must retain their totals.
+    const legacy = structuredClone(decoded);
+    for (const row of legacy.orders) {
+      delete row.items;
+      delete row.pricing_mode;
+    }
+    await target.exec("begin");
+    await target.query("select restore_business_snapshot($1::jsonb,$2::uuid)", [
+      JSON.stringify(legacy),
+      targetOwner,
+    ]);
+    const legacyRows = await target.query<{
+      items: null;
+      pricing_mode: string;
+    }>("select items,pricing_mode from orders");
+    assert.equal(legacyRows.rows.length, 3);
+    assert.ok(
+      legacyRows.rows.every(
+        (row) => row.items === null && row.pricing_mode === "manual",
+      ),
+    );
+    await target.exec("rollback");
     await target.query("select restore_business_snapshot($1::jsonb,$2::uuid)", [
       JSON.stringify(decoded),
       targetOwner,
@@ -250,6 +286,19 @@ test("encrypted text-only snapshot restores into a different empty database atom
     ).rows[0].result.data;
     for (const currency of ["SAR", "YER", "USD"] as const)
       assert.deepEqual(totals(b, currency), totals(a, currency));
+    assert.deepEqual(
+      b.orders.map((o) => [o.id, o.items, o.pricingMode]),
+      a.orders.map((o) => [o.id, o.items, o.pricingMode]),
+    );
+    const invalidItems = structuredClone(snapshot);
+    invalidItems.orders[0].total = 999;
+    assert.throws(() => validateSnapshot(invalidItems));
+    const oldSnapshot = structuredClone(snapshot);
+    for (const order of oldSnapshot.orders) {
+      delete order.items;
+      delete order.pricing_mode;
+    }
+    assert.doesNotThrow(() => validateSnapshot(oldSnapshot));
     assert.ok(b.orders.every((row) => row.createdBy === "موظفة تاريخية"));
     assert.ok(b.orders.every((row) => row.image === path));
     assert.ok(b.payments.every((row) => row.receipt === path));

@@ -5558,3 +5558,49 @@ label textarea,
     display: none;
   }
 }
+
+.order-items-editor {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+  min-width: 0;
+}
+.order-item-editor {
+  border: 1px solid var(--border, #e5dff0);
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.order-item-editor legend {
+  padding: 0 8px;
+  font-weight: 700;
+}
+.invoice-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eee;
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+.invoice-line p {
+  white-space: pre-wrap;
+}
+@media (max-width: 540px) {
+  .invoice-line {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 540px) {
+  .order-total-field {
+    grid-column: 1/-1;
+  }
+  .order-item-editor .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
