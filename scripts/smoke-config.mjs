@@ -28,6 +28,102 @@ const context = await browser.newContext({
   reducedMotion: "reduce",
 });
 const page = await context.newPage();
+async function checkDialogLayout(dialog, label, { centered = false } = {}) {
+  const sizes = [
+    [320, 640],
+    [360, 740],
+    [390, 844],
+    [768, 1024],
+    [1024, 768],
+    [1366, 900],
+    [844, 390],
+    [360, 400],
+  ];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const box = await dialog.boundingBox();
+    assert.ok(box, `${label} visible at ${width}×${height}`);
+    assert.ok(
+      box.x >= 10 && box.x + box.width <= width - 10,
+      `${label} horizontal gutters at ${width}: ${JSON.stringify(box)}`,
+    );
+    assert.ok(
+      box.y >= 9 && box.y + box.height <= height - 9,
+      `${label} vertical bounds at ${width}×${height}: ${JSON.stringify(box)}`,
+    );
+    if (width === 1366) {
+      await dialog.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await page.screenshot({ path: `.arena/auth-review/${label}-laptop.png` });
+    }
+    if (centered) {
+      assert.ok(
+        Math.abs(box.x + box.width / 2 - width / 2) < 2,
+        `${label} centered horizontally`,
+      );
+      assert.ok(
+        Math.abs(box.y + box.height / 2 - height / 2) < 2,
+        `${label} centered vertically`,
+      );
+    }
+    assert.equal(
+      await dialog.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+      false,
+      `${label} no horizontal scrolling at ${width}`,
+    );
+    const lastAction = dialog.locator("button:not([disabled])").last();
+    await lastAction.scrollIntoViewIfNeeded();
+    const actionBox = await lastAction.boundingBox();
+    assert.ok(
+      actionBox && actionBox.y >= 0 && actionBox.y + actionBox.height <= height,
+      `${label} last action reachable at ${width}×${height}`,
+    );
+    const fields = dialog.locator(
+      'input:not([type="file"]):not([type="checkbox"]),select,textarea',
+    );
+    for (const field of await fields.all()) {
+      if (await field.isVisible())
+        assert.ok(
+          await field.evaluate(
+            (el) => parseFloat(getComputedStyle(el).fontSize) >= 16,
+          ),
+          `${label} readable input, no iOS focus zoom`,
+        );
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const dismiss = page.getByRole("button", {
+    name: "إغلاق التنبيه",
+    exact: true,
+  });
+  if (await dismiss.isVisible()) await dismiss.click();
+  await page.screenshot({
+    path: `.arena/auth-review/${label}-responsive.png`,
+    fullPage: false,
+  });
+}
+async function checkPageLayout(label) {
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [768, 1024],
+    [1024, 768],
+    [1366, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1,
+      ),
+      false,
+      `${label} no page overflow at ${width}`,
+    );
+  }
+}
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 const saved = "owner-local-records-must-not-be-read-or-overwritten";
@@ -909,6 +1005,9 @@ try {
       .getByRole("button", { name: "بريد النظام", exact: true })
       .click();
     const smtpPanel = page.locator('[aria-label="ربط بريد النظام"]');
+    await smtpPanel
+      .getByText("لم يُحفظ ربط بريد بعد", { exact: true })
+      .waitFor();
     await smtpPanel.locator('[name="smtpUser"]').fill("mail@example.test");
     await smtpPanel
       .locator('[name="smtpPassword"]')
@@ -1055,6 +1154,12 @@ try {
     const firstDialog = page.getByRole("dialog", {
       name: "تجهيز بريد الاسترداد لأول دخول",
     });
+    await checkDialogLayout(firstDialog, "first-email", { centered: true });
+    assert.equal(
+      await page.evaluate(() => document.body.style.overflow),
+      "hidden",
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
     await firstDialog.screenshot({
       path: ".arena/auth-review/first-email-mobile.png",
     });
@@ -1079,6 +1184,9 @@ try {
       .getByRole("dialog", { name: "تجهيز بريد الاسترداد لأول دخول" })
       .getByRole("button", { name: "حفظ وإرسال رمز التأكيد", exact: true })
       .click();
+    await checkDialogLayout(firstDialog, "first-email-code", {
+      centered: true,
+    });
     await page.getByLabel("رمز تأكيد البريد").fill("00123456");
     assert.equal(authUser.email, "staff@staff.asoom.internal");
     await page
@@ -1130,6 +1238,49 @@ try {
       .locator(".sidebar nav")
       .getByRole("button", { name: "الطلبات", exact: false })
       .click();
+    // Every primary workspace keeps its layout at phone/tablet/laptop widths.
+    for (const section of [
+      "لوحة التحكم",
+      "العملاء",
+      "المدفوعات",
+      "الدفعات والشحنات",
+      "التقارير",
+      "سجل النشاط",
+      "الإعدادات",
+      "الطلبات",
+    ]) {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      const nav = page
+        .locator(".sidebar nav")
+        .getByRole("button", { name: section, exact: false });
+      assert.equal(await nav.count(), 1, `Navigation found: ${section}`);
+      await nav.click();
+      await checkPageLayout(section);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .locator(".orders-table td:nth-child(3)")
+      .first()
+      .waitFor({ state: "visible" });
+    for (const control of await page
+      .locator(
+        ".orders-table .table-actions button,.orders-table .table-actions a",
+      )
+      .all()) {
+      const bounds = await control.boundingBox();
+      assert.ok(
+        bounds.width >= 44 && bounds.height >= 44,
+        "Order actions are touch-sized",
+      );
+    }
+    await page.screenshot({
+      path: ".arena/auth-review/orders-cards-responsive.png",
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الطلبات", exact: false })
+      .click();
     await page
       .getByRole("button", { name: "عرض الطلب 1001", exact: true })
       .click();
@@ -1138,6 +1289,8 @@ try {
       .filter({ hasText: "ألماس 23" })
       .waitFor();
     assert.equal(await page.locator(".invoice-line").count(), 2);
+    await checkDialogLayout(page.getByRole("dialog"), "invoice");
+    await page.setViewportSize({ width: 1440, height: 1000 });
     const greeting = page.getByRole("link", {
       name: "١. فتح رسالة الترحيب للعميل",
       exact: true,
@@ -1200,6 +1353,8 @@ try {
       .getByRole("button", { name: "إضافة طلب جديد", exact: true })
       .click();
     let form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await checkDialogLayout(form, "new-order");
+    await page.setViewportSize({ width: 360, height: 740 });
     await form.getByLabel("اسم المنتج", { exact: true }).fill("ألماس 23");
     await form.getByRole("button", { name: "إضافة منتج", exact: true }).click();
     await form
@@ -1281,6 +1436,7 @@ try {
       .getByRole("button", { name: "تعديل بيانات الطلب", exact: true })
       .click();
     form = page.getByRole("dialog", { name: "تعديل بيانات الطلب" });
+    await checkDialogLayout(form, "edit-order");
     assert.equal(
       await form.getByLabel("اسم المنتج", { exact: true }).count(),
       2,
@@ -1301,6 +1457,9 @@ try {
     assert.equal(savedOrders[2].payload.items[0].name, "ألماس 23");
     assert.equal(savedOrders[2].payload.items[0].details, "تفاصيل حرة");
     assert.equal(savedOrders[2].payload.quantity, 2);
+    console.log(
+      "✓ Responsive dialogs (email, OTP, order, edit, invoice) and main views: 320–1366px, landscape and keyboard-height bounds pass",
+    );
     console.log(
       "✓ Mobile multi-item editor, free-text optional details, exact computed pricing, manual total, initial receipt and failed-upload no-save pass (mocks)",
     );

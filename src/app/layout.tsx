@@ -8,6 +8,7 @@ import { BRAND_NAME, BRAND_THEME_COLOR } from "@/lib/brand";
 import "./globals.css";
 import "./brand-theme.css";
 import "./auth-theme.css";
+import "./responsive.css";
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description:

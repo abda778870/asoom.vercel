@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { MailCheck, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { realEmail, authFeedback } from "@/lib/auth-feedback";
 import type { Profile } from "@/lib/domain";
@@ -57,8 +58,13 @@ export default function AccountSecurity({
   }, [profile.id, identityRevision]);
   const technical = loaded && !realEmail(current);
   useEffect(() => {
-    if (onlyTechnical && technical && !deferred && !dialogRef.current?.open)
-      dialogRef.current?.showModal();
+    if (!onlyTechnical || !technical || deferred) return;
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, [onlyTechnical, technical, deferred]);
   async function onboarding(action: "send" | "verify", code?: string) {
     if (lock.current) return;
@@ -106,11 +112,44 @@ export default function AccountSecurity({
         setup ? "account-security recovery-onboarding" : "account-security"
       }
     >
-      <h3>
-        {setup
-          ? "أهلاً بك — احفظي بريد الاسترداد"
-          : "أمان الحساب وبريد الاسترداد"}
-      </h3>
+      {setup ? (
+        <>
+          <div className="onboarding-heading">
+            <span className="onboarding-icon" aria-hidden="true">
+              <MailCheck size={24} />
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="إغلاق نافذة إعداد البريد"
+              disabled={busy}
+              onClick={() => setDeferred(true)}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          <h3 id="onboarding-title">احفظي بريد الاسترداد</h3>
+          <p className="onboarding-intro">
+            خطوة بسيطة لحماية حسابك والعودة إليه بسهولة.
+          </p>
+          <ol className="onboarding-steps" aria-label="خطوات إعداد البريد">
+            <li
+              aria-current={!challenge ? "step" : undefined}
+              className={!challenge ? "active" : "complete"}
+            >
+              <span>1</span>إضافة البريد
+            </li>
+            <li
+              aria-current={challenge ? "step" : undefined}
+              className={challenge ? "active" : ""}
+            >
+              <span>2</span>تأكيد الرمز
+            </li>
+          </ol>
+        </>
+      ) : (
+        <h3>أمان الحساب وبريد الاسترداد</h3>
+      )}
       {!technical && (
         <>
           <p>
@@ -126,7 +165,10 @@ export default function AccountSecurity({
       )}
       {technical ? (
         <div>
-          <p className="form-note">
+          <p
+            className="form-note"
+            id={setup ? "onboarding-description" : undefined}
+          >
             أدخلي بريدك ثم أكّدي الكود الذي يصلك. نحفظه لحسابك وتختفي هذه الخطوة
             تلقائياً؛ لا تحتاجين تعديل أي شيء في قاعدة البيانات.
           </p>
@@ -141,6 +183,7 @@ export default function AccountSecurity({
                 بريدك للاسترداد
                 <input
                   type="email"
+                  placeholder="name@example.com"
                   autoComplete="email"
                   dir="ltr"
                   maxLength={254}
@@ -277,7 +320,11 @@ export default function AccountSecurity({
           إعداد البريد لاحقاً
         </button>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className="account-feedback" role="status">
+          {message}
+        </p>
+      )}
     </section>
   );
   return setup ? (
@@ -285,6 +332,7 @@ export default function AccountSecurity({
       className="recovery-first-dialog"
       ref={dialogRef}
       aria-label="تجهيز بريد الاسترداد لأول دخول"
+      aria-describedby="onboarding-description"
       onCancel={() => setDeferred(true)}
     >
       {content}
