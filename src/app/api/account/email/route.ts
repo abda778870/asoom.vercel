@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import nodemailer from "nodemailer";
+import { codeMailer } from "@/lib/code-mailer";
 import {
   adminClient,
   ApiError,
@@ -36,74 +36,51 @@ export async function POST(request: Request) {
       const email =
         typeof body.email === "string" ? realEmail(body.email) : null;
       if (!email) throw new ApiError("أدخلي بريداً حقيقياً تملكين الوصول إليه");
-      const host = process.env.SMTP_HOST,
-        port = Number(process.env.SMTP_PORT || 465),
-        username = process.env.SMTP_USER,
-        password = process.env.SMTP_PASSWORD,
-        from = process.env.SMTP_FROM;
-      if (
-        !host ||
-        !username ||
-        !password ||
-        !from ||
-        ![465, 587].includes(port)
-      )
-        throw new ApiError(
-          "إرسال رمز تأكيد البريد غير مُعدّ على الخادم. على مسؤول النظام إعداد SMTP أولاً؛ لم يتم تفعيل البريد.",
-          503,
-        );
-      await rateLimit(request, `email-send-minute:${user.id}`, 1, 60);
-      await rateLimit(request, `email-send-hour:${user.id}`, 5, 3600);
-      const challenge = randomUUID(),
-        code = newEmailCode();
-      const { error } = await admin.rpc("start_email_onboarding", {
-        uid: user.id,
-        challenge,
-        address: email,
-        digest: emailCodeDigest(secret, user.id, challenge, email, code),
-      });
-      if (error) throw databaseError(error.code, error.message);
-      const transport = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        requireTLS: true,
-        auth: { user: username, pass: password },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-      });
+      const { transport, from } = await codeMailer();
       try {
-        const result = await transport.sendMail({
-          from,
-          to: { address: email, name: "" },
-          subject: "ASOOM WORLDS — تأكيد بريد الاسترداد",
-          text: `رمز تأكيد بريد حسابك في ASOOM WORLDS: ${code}\nصالح لعشر دقائق ولمرة واحدة. لا تشاركيه مع أحد. إذا لم تطلبي التأكيد فتجاهلي الرسالة.`,
+        await rateLimit(request, `email-send-minute:${user.id}`, 1, 60);
+        await rateLimit(request, `email-send-hour:${user.id}`, 5, 3600);
+        const challenge = randomUUID(),
+          code = newEmailCode();
+        const { error } = await admin.rpc("start_email_onboarding", {
+          uid: user.id,
+          challenge,
+          address: email,
+          digest: emailCodeDigest(secret, user.id, challenge, email, code),
         });
-        if (!result.accepted?.length)
-          throw new Error("SMTP did not accept recipient");
-      } catch {
-        await admin
-          .from("email_onboarding_challenges")
-          .delete()
-          .eq("user_id", user.id)
-          .eq("challenge_id", challenge)
-          .eq("consumed", false);
-        throw new ApiError(
-          "تعذر تسليم طلب الإرسال لخدمة البريد. لم يُفعَّل البريد؛ تحققي من إعدادات SMTP ثم أعيدي المحاولة لاحقاً.",
-          503,
+        if (error) throw databaseError(error.code, error.message);
+        try {
+          const result = await transport.sendMail({
+            from,
+            to: { address: email, name: "" },
+            subject: "ASOOM WORLDS — تأكيد بريد الاسترداد",
+            text: `رمز تأكيد بريد حسابك في ASOOM WORLDS: ${code}\nصالح لعشر دقائق ولمرة واحدة. لا تشاركيه مع أحد. إذا لم تطلبي التأكيد فتجاهلي الرسالة.`,
+          });
+          if (!result.accepted?.length)
+            throw new Error("SMTP did not accept recipient");
+        } catch {
+          await admin
+            .from("email_onboarding_challenges")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("challenge_id", challenge)
+            .eq("consumed", false);
+          throw new ApiError(
+            "تعذر تسليم طلب الإرسال لخدمة البريد. لم يُفعَّل البريد؛ تحققي من إعدادات SMTP ثم أعيدي المحاولة لاحقاً.",
+            503,
+          );
+        }
+        return NextResponse.json(
+          {
+            challenge,
+            message:
+              "قبلت خدمة البريد رسالة التأكيد. أدخلي الرمز الذي يصلك؛ البريد لم يُفعَّل بعد.",
+          },
+          { headers: { "Cache-Control": "no-store" } },
         );
       } finally {
         transport.close();
       }
-      return NextResponse.json(
-        {
-          challenge,
-          message:
-            "قبلت خدمة البريد رسالة التأكيد. أدخلي الرمز الذي يصلك؛ البريد لم يُفعَّل بعد.",
-        },
-        { headers: { "Cache-Control": "no-store" } },
-      );
     }
     if (body.action !== "verify") throw new ApiError("عملية غير صالحة");
     await rateLimit(request, `email-verify:${user.id}`, 10, 600);

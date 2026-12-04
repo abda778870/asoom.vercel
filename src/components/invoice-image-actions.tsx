@@ -1,8 +1,9 @@
 "use client";
-import { type RefObject, useEffect, useState, useRef } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { toBlob } from "html-to-image";
 import { Download, LoaderCircle, MessageCircle, Share2 } from "lucide-react";
 import { isConfigured, supabase } from "@/lib/supabase";
+import { invoiceGreeting } from "@/lib/invoice-message";
 import { whatsappLink } from "@/lib/domain";
 
 export default function InvoiceImageActions({
@@ -10,6 +11,7 @@ export default function InvoiceImageActions({
   orderId,
   number,
   phone,
+  customerName,
   revision,
   notify,
 }: {
@@ -17,72 +19,10 @@ export default function InvoiceImageActions({
   orderId: string;
   number: number;
   phone: string;
+  customerName: string;
   revision: string;
   notify: (message: string) => void;
 }) {
-  const directLock = useRef(false);
-  const [accepted, setAccepted] = useState(false);
-  const [direct, setDirect] = useState(false),
-    [sending, setSending] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const session = (await supabase?.auth.getSession())?.data.session;
-        if (!session) return;
-        const response = await fetch("/api/invoices/whatsapp", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        const result = await response.json();
-        if (alive && response.ok) setDirect(result.configured === true);
-      } catch {
-        /* Manual image sharing remains available. */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const sendDirect = async () => {
-    if (!file || directLock.current) return;
-    if (
-      !confirm(
-        `إرسال صورة الفاتورة إلى رقم العميل ${phone} عبر رقم واتساب العمل؟ أكّدي موافقته على المراسلة وأنه راسل رقم العمل خلال آخر 24 ساعة. قد تنطبق رسوم وشروط Meta.`,
-      )
-    )
-      return;
-    directLock.current = true;
-    setSending(true);
-    try {
-      const session = (await supabase?.auth.getSession())?.data.session;
-      if (!session) throw new Error("تسجيل الدخول مطلوب");
-      const body = new FormData();
-      body.set("file", file);
-      body.set("orderId", orderId);
-      body.set("consent", "true");
-      const response = await fetch("/api/invoices/whatsapp", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body,
-      });
-      const result = await response.json();
-      if (!response.ok || result.accepted !== true)
-        throw new Error(result.error || "لم يتأكد إرسال الفاتورة");
-      setAccepted(true);
-      notify(
-        "قبل واتساب صورة الفاتورة لرقم العميل؛ هذا ليس تأكيد وصولها أو قراءتها.",
-      );
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "لم يتأكد الإرسال؛ راجعي المحادثة قبل المحاولة مجدداً.",
-      );
-    } finally {
-      directLock.current = false;
-      setSending(false);
-    }
-  };
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState(false);
   const [fallback, setFallback] = useState(false);
@@ -123,7 +63,6 @@ export default function InvoiceImageActions({
   useEffect(() => {
     let alive = true;
     setFile(null);
-    setAccepted(false);
     setError(false);
     setFallback(false);
     const render = async () => {
@@ -200,32 +139,48 @@ export default function InvoiceImageActions({
           {archiving ? "جارٍ الأرشفة…" : "أرشفة صورة الفاتورة في تليجرام"}
         </button>
       )}
-      <div className="invoice-action-grid">
-        <button
-          className="btn whatsapp"
-          disabled={!direct || !file || sending || accepted}
-          onClick={() => void sendDirect()}
-        >
-          <MessageCircle size={17} />
-          {sending ? "جارٍ طلب الإرسال…" : "إرسال الصورة لرقم العميل مباشرة"}
-        </button>
+      <div className="invoice-send-steps">
+        <h4>إرسال الفاتورة للعميل — بدون ربط واتساب</h4>
+        <p className="form-note">
+          الخطوة الأولى: افتحي رسالة الترحيب الجاهزة واضغطي «إرسال» داخل واتساب.
+          بعدها ارجعي هنا لتنزيل صورة الفاتورة وفتح نفس المحادثة.
+        </p>
         <a
-          className="btn secondary"
-          href={whatsappLink(phone, "")}
+          className="btn whatsapp"
+          href={whatsappLink(phone, invoiceGreeting(customerName, number))}
           target="_blank"
           rel="noreferrer"
         >
           <MessageCircle size={17} />
-          فتح واتساب العميل مباشرة
+          ١. فتح رسالة الترحيب للعميل
         </a>
-      </div>
-      {!direct && (
-        <p className="form-note">
-          لتفعيل إرسال الصورة للرقم دون اختيار جهة اتصال: يحتاج المسؤول ربط
-          WhatsApp Business API. رابط المحادثة يفتح رقم العميل، لكنه لا يرفق
-          الصورة تلقائياً.
+        <p className="invoice-greeting-preview">
+          {invoiceGreeting(customerName, number)}
         </p>
-      )}
+        <a
+          className={`btn secondary ${!preview ? "disabled" : ""}`}
+          aria-disabled={!preview}
+          href={whatsappLink(phone, "")}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            if (!preview) {
+              event.preventDefault();
+              return;
+            }
+            download();
+          }}
+        >
+          {" "}
+          <Download size={17} />
+          ٢. تنزيل الصورة وفتح نفس المحادثة
+        </a>
+        <p className="form-note">
+          اختاري الصورة المنزّلة من 📎 داخل المحادثة ثم أرسليها. إن لم يُكمل جهازك
+          التنزيل أثناء فتح واتساب، استخدمي زر «حفظ الفاتورة كصورة» أدناه أولاً.
+          لا نرسل الرسالة أو الصورة تلقائياً.
+        </p>
+      </div>
       <div className="invoice-action-grid">
         <button
           className="btn whatsapp"

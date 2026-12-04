@@ -59,7 +59,10 @@ test("onboarding server never trusts a client destination to confirm, or returns
   );
   assert.match(route, /email: email|\{\s*email,\s*email_confirm: true/);
   assert.match(route, /endsWith\("@staff.asoom.internal"\)/);
-  assert.match(route, /requireTLS: true/);
+  assert.match(
+    readFileSync("src/lib/code-mailer.ts", "utf8"),
+    /requireTLS: true/,
+  );
   assert.doesNotMatch(
     route,
     /console\.|json\(\{\s*code|email:\s*body.email[\s\S]*email_confirm/,

@@ -1,17 +1,25 @@
 import "server-only";
 import nodemailer from "nodemailer";
 import { ApiError } from "./server";
-export function codeMailer() {
-  const host = process.env.SMTP_HOST,
-    port = Number(process.env.SMTP_PORT || 465),
-    user = process.env.SMTP_USER,
-    pass = process.env.SMTP_PASSWORD,
-    from = process.env.SMTP_FROM;
-  if (!host || !user || !pass || !from || ![465, 587].includes(port))
-    throw new ApiError(
-      "خدمة بريد النظام غير مُعدّة. على المسؤول إعداد SMTP في الاستضافة مرة واحدة؛ لا حاجة لتعديل بريد الموظف من قاعدة البيانات.",
-      503,
-    );
+import { readEmailSettings } from "./email-settings";
+import { emailProviders, type EmailConnection } from "./email-crypto";
+export function mailerForConnection(connection: EmailConnection) {
+  const preset = emailProviders[connection.provider];
+  return makeMailer(
+    preset.host,
+    preset.port,
+    connection.user,
+    connection.password,
+    connection.from,
+  );
+}
+function makeMailer(
+  host: string,
+  port: number,
+  user: string,
+  pass: string,
+  from: string,
+) {
   return {
     from,
     transport: nodemailer.createTransport({
@@ -26,10 +34,25 @@ export function codeMailer() {
     }),
   };
 }
+export async function codeMailer() {
+  const saved = await readEmailSettings();
+  if (saved.connection) return mailerForConnection(saved.connection);
+  const host = process.env.SMTP_HOST,
+    port = Number(process.env.SMTP_PORT || 465),
+    user = process.env.SMTP_USER,
+    pass = process.env.SMTP_PASSWORD,
+    from = process.env.SMTP_FROM;
+  if (!host || !user || !pass || !from || ![465, 587].includes(port))
+    throw new ApiError(
+      "بريد النظام غير مربوط بعد. افتحي الإعدادات ← بريد النظام، واحفظي خدمة البريد واختبريها مرة واحدة.",
+      503,
+    );
+  return makeMailer(host, port, user, pass, from);
+}
 export async function sendRecoveryMail(
   email: string,
   code: string,
-  mailer: ReturnType<typeof codeMailer>,
+  mailer: Awaited<ReturnType<typeof codeMailer>>,
 ) {
   if (!/^\d{6,10}$/.test(code))
     throw new ApiError("تعذر تجهيز رمز الاسترداد", 503);

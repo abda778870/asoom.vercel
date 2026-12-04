@@ -1021,6 +1021,7 @@ function Invoice({
         orderId={order.id}
         number={order.number}
         phone={customer.phone}
+        customerName={customer.name}
         revision={JSON.stringify([order, customer, paid])}
         notify={notify}
       />

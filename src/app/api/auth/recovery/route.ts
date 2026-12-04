@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     if (!email) throw new ApiError("أدخلي بريد الاسترداد الحقيقي المسجّل");
     await rateLimit(request, "system-recovery", 5, 900);
     await rateLimit(request, "system-recovery-email", 1, 60, email);
-    const mailer = codeMailer();
+    const mailer = await codeMailer();
     try {
       const admin = adminClient();
       // Generates a native Supabase recovery proof WITHOUT sending its default link email.

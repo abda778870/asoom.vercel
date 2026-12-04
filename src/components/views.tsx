@@ -54,6 +54,7 @@ import {
   Toggle,
   ViewAll,
 } from "./ui";
+import EmailSettings from "./email-settings";
 import AccountSecurity from "./account-security";
 import LegacyLocalRecovery from "./legacy-local-recovery";
 import { BRAND_NAME } from "@/lib/brand";
@@ -1012,6 +1013,7 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
     profile.role === "admin"
       ? [
           ["general", "عام"],
+          ["email", "بريد النظام"],
           ["departments", "الأقسام"],
           ["team", "فريق العمل"],
           ["backup", "النسخ الاحتياطي"],
@@ -1036,7 +1038,9 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
         ))}
       </div>
       <div className="settings-content">
-        {tab === "general" ? (
+        {tab === "email" && profile.role === "admin" ? (
+          <EmailSettings />
+        ) : tab === "general" ? (
           <>
             <div className="settings-profile">
               <Avatar name={profile.name} />

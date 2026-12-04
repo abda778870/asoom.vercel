@@ -36,6 +36,14 @@ async function run() {
   });
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith("/rpc/email_settings_ready"))
+      return new Response("true", {
+        headers: { "Content-Type": "application/json" },
+      });
+    if (url.pathname === "/rest/v1/integration_settings")
+      return new Response("[]", {
+        headers: { "Content-Type": "application/json" },
+      });
     assert.equal(url.origin, "https://recovery-test.supabase.co");
     const body = JSON.parse(String(init?.body || "{}"));
     const json = (value: unknown, status = 200) =>

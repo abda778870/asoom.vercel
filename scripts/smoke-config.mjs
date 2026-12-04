@@ -22,7 +22,10 @@ const browser = await chromium.launch({
     LD_LIBRARY_PATH: `${libs}/lib:${process.env.LD_LIBRARY_PATH || ""}`,
   },
 });
-const context = await browser.newContext({ serviceWorkers: "block" });
+const context = await browser.newContext({
+  serviceWorkers: "block",
+  reducedMotion: "reduce",
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -41,10 +44,7 @@ const profile = {
 };
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
-let invoiceCase = false,
-  whatsappConfigured = false,
-  directSendFails = true,
-  directSendCalls = 0;
+let invoiceCase = false;
 let removedColleague = false,
   removalFails = true,
   removalCalls = 0;
@@ -258,29 +258,48 @@ await page.route("**/api/data", async (route) => {
       : { error: "الحساب غير مفعّل" },
   });
 });
-await page.route("**/api/invoices/whatsapp", async (route) => {
+let smtpSaved = false,
+  smtpFails = true;
+await page.route("**/api/integrations/email", async (route) => {
+  assert.equal(profile.role, "admin");
   if (route.request().method() === "GET") {
     await route.fulfill({
       status: 200,
-      json: { configured: whatsappConfigured },
+      json: {
+        configured: smtpSaved,
+        provider: "gmail",
+        user: smtpSaved ? "mail@example.test" : "",
+        from: smtpSaved ? "mail@example.test" : "",
+        verifiedAt: smtpSaved ? "2026-11-28" : null,
+        migrationRequired: false,
+        environmentConfigured: false,
+      },
     });
     return;
   }
-  directSendCalls++;
-  assert.ok(
-    route.request().headers()["content-type"].startsWith("multipart/form-data"),
-  );
-  const raw = route.request().postDataBuffer().toString("latin1");
-  assert.ok(raw.includes("40000000-0000-4000-8000-000000000002"));
-  assert.ok(raw.includes("image/png"));
-  assert.ok(!raw.includes('name="phone"'));
+  const body = route.request().postDataJSON();
+  assert.equal(body.testEmail, "owner@example.test");
+  if (body.action === "save") {
+    assert.equal(body.user, "mail@example.test");
+    assert.equal(body.password, "abcd efgh ijkl mnop");
+    if (!smtpFails) smtpSaved = true;
+  }
   await route.fulfill({
-    status: directSendFails ? 502 : 200,
-    json: directSendFails
-      ? { error: "لم يتأكد إرسال الفاتورة؛ راجعي المحادثة" }
-      : { accepted: true, recipient: "967777123456" },
+    status: smtpFails ? 502 : 200,
+    json: {
+      [smtpFails ? "error" : "message"]: smtpFails
+        ? "فشل اختبار البريد؛ لم نحفظ إعداداً جديداً"
+        : "تم حفظ ربط البريد مشفّراً وقبلت خدمة البريد رسالة الاختبار",
+    },
   });
 });
+await context.route("https://wa.me/**", (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<html><title>Mock WhatsApp</title></html>",
+  }),
+);
 let emailSendFails = true,
   emailProofFails = true;
 await page.route("**/api/account/email", async (route) => {
@@ -852,6 +871,59 @@ try {
       "✓ Staff removal confirms/cancels, preserves card on failure, hides it after success/reload, and excludes admins (mock API)",
     );
     await page.getByRole("button", { name: "عام", exact: true }).click();
+    await page
+      .getByRole("button", { name: "بريد النظام", exact: true })
+      .click();
+    const smtpPanel = page.locator('[aria-label="ربط بريد النظام"]');
+    await smtpPanel.locator('[name="smtpUser"]').fill("mail@example.test");
+    await smtpPanel
+      .locator('[name="smtpPassword"]')
+      .fill("abcd efgh ijkl mnop");
+    await smtpPanel
+      .locator('[name="smtpTestEmail"]')
+      .fill("owner@example.test");
+    await smtpPanel
+      .getByRole("button", { name: "حفظ الربط وإرسال اختبار", exact: true })
+      .click();
+    await smtpPanel
+      .getByText("فشل اختبار البريد؛ لم نحفظ إعداداً جديداً", { exact: true })
+      .waitFor();
+    assert.equal(smtpSaved, false);
+    smtpFails = false;
+    await smtpPanel
+      .getByRole("button", { name: "حفظ الربط وإرسال اختبار", exact: true })
+      .click();
+    await smtpPanel
+      .getByText("تم حفظ ربط البريد مشفّراً", { exact: false })
+      .waitFor();
+    assert.equal(
+      await smtpPanel.locator('[name="smtpPassword"]').inputValue(),
+      "",
+    );
+    assert.ok(
+      !(
+        await page.evaluate(() => JSON.stringify({ ...localStorage }))
+      ).includes("abcd efgh ijkl mnop"),
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "SMTP setup must fit mobile",
+    );
+    await smtpPanel.screenshot({
+      path: ".arena/auth-review/email-settings-mobile.png",
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await smtpPanel
+      .getByRole("button", { name: "اختبار الربط المحفوظ", exact: true })
+      .click();
+    console.log(
+      "✓ In-app admin SMTP setup: failed save, encrypted save acceptance, password cleared/not persisted, saved test (mock API)",
+    );
+    await page.getByRole("button", { name: "عام", exact: true }).click();
     await page.locator("[name=accountEmail]").fill("new-owner@example.test");
     await page
       .getByRole("button", { name: "طلب تغيير البريد مع التأكيد", exact: true })
@@ -1006,7 +1078,11 @@ try {
       .locator(".sidebar nav")
       .getByRole("button", { name: "الإعدادات", exact: true })
       .click();
-    for (const name of ["فريق العمل", "النسخ الاحتياطي"])
+    assert.equal(
+      await page.locator('[aria-label="ربط بريد النظام"]').count(),
+      0,
+    );
+    for (const name of ["فريق العمل", "النسخ الاحتياطي", "بريد النظام"])
       assert.equal(
         await page.getByRole("button", { name, exact: true }).count(),
         0,
@@ -1023,48 +1099,61 @@ try {
     await page
       .getByRole("button", { name: "عرض الطلب 1001", exact: true })
       .click();
-    const directButton = page.getByRole("button", {
-      name: "إرسال الصورة لرقم العميل مباشرة",
+    const greeting = page.getByRole("link", {
+      name: "١. فتح رسالة الترحيب للعميل",
       exact: true,
     });
-    assert.equal(await directButton.isDisabled(), true);
+    const greetingUrl = new URL(await greeting.getAttribute("href"));
+    assert.equal(greetingUrl.pathname, "/967777123456");
     assert.ok(
-      (
-        await page
-          .getByRole("link", { name: "فتح واتساب العميل مباشرة", exact: true })
-          .getAttribute("href")
-      ).includes("wa.me/967777123456"),
+      greetingUrl.searchParams.get("text").includes("مرحباً عميلة الفاتورة"),
     );
-    await page.getByRole("button", { name: "إغلاق", exact: true }).click();
-    whatsappConfigured = true;
-    await page
-      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
-      .click();
-    await page.waitForFunction(() =>
-      Array.from(document.querySelectorAll("button")).some(
-        (b) =>
-          b.textContent.includes("إرسال الصورة لرقم العميل مباشرة") &&
-          !b.disabled,
-      ),
+    assert.ok(greetingUrl.searchParams.get("text").includes("AS-1001"));
+    const greetingPopup = page.waitForEvent("popup");
+    await greeting.click();
+    const greetingWindow = await greetingPopup;
+    await greetingWindow.waitForLoadState("domcontentloaded");
+    await greetingWindow.close();
+    const imageStep = page.getByRole("link", {
+      name: "٢. تنزيل الصورة وفتح نفس المحادثة",
+      exact: true,
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelector(
+          '.invoice-send-steps a[aria-disabled="false"]',
+        ) !== null,
     );
-    page.once("dialog", (dialog) => dialog.dismiss());
-    await directButton.click();
-    assert.equal(directSendCalls, 0);
-    page.once("dialog", (dialog) => dialog.accept());
-    await directButton.click();
-    await page
-      .getByText("لم يتأكد إرسال الفاتورة؛ راجعي المحادثة", { exact: false })
-      .waitFor();
-    directSendFails = false;
-    page.once("dialog", (dialog) => dialog.accept());
-    await directButton.click();
-    await page
-      .getByText("قبل واتساب صورة الفاتورة لرقم العميل", { exact: false })
-      .waitFor();
-    assert.equal(directSendCalls, 2);
+    assert.ok(
+      (await imageStep.getAttribute("href")).includes("wa.me/967777123456"),
+    );
+    const downloadEvent = page.waitForEvent("download"),
+      popupEvent = page.waitForEvent("popup");
+    await imageStep.click();
+    const imageDownload = await downloadEvent;
+    assert.equal(imageDownload.suggestedFilename(), "AS-1001.png");
+    const imagePopup = await popupEvent;
+    await imagePopup.waitForLoadState("domcontentloaded");
+    await imagePopup.close();
+    const stream = await imageDownload.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    assert.deepEqual(
+      [...Buffer.concat(chunks).subarray(0, 8)],
+      [137, 80, 78, 71, 13, 10, 26, 10],
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "إرسال الصورة لرقم العميل مباشرة",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
     await page.getByRole("button", { name: "إغلاق", exact: true }).click();
     console.log(
-      "✓ Direct invoice image: gated by configuration, opens exact customer number, confirmation/cancellation, API error and acceptance (mocks)",
+      "✓ No Business API: personalized greeting opens customer chat; next click downloads real PNG and opens the same number (mock WhatsApp page)",
     );
     await page.setViewportSize({ width: 360, height: 740 });
     assert.equal(await page.locator(".mobile-logout").isVisible(), true);
@@ -1085,6 +1174,14 @@ try {
     );
   }
   assert.deepEqual(errors, []);
+} catch (error) {
+  console.error(
+    "Browser failures",
+    errors,
+    await page.locator("body").innerText(),
+  );
+  await page.screenshot({ path: ".arena/easy-failure.png", fullPage: true });
+  throw error;
 } finally {
   await context.close();
   await browser.close();
