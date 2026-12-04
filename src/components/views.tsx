@@ -88,7 +88,7 @@ export function OrderTable(
               due = remaining(o, data.payments);
             return (
               <tr key={o.id}>
-                <td>
+                <td data-label="الطلب">
                   <button
                     className="order-link"
                     onClick={() => open({ type: "invoice", order: o })}
@@ -108,7 +108,7 @@ export function OrderTable(
                     </span>
                   </button>
                 </td>
-                <td>
+                <td data-label="العميل">
                   <div className="table-customer">
                     <Avatar name={customer?.name || "عميل"} index={i} />
                     <div>
@@ -117,7 +117,7 @@ export function OrderTable(
                     </div>
                   </div>
                 </td>
-                <td>
+                <td data-label="القسم">
                   <span
                     className={`department-tag ${dept?.kind === "phone" ? "blue" : "pink"}`}
                   >
@@ -129,10 +129,10 @@ export function OrderTable(
                     {dept?.name || "قسم"}
                   </span>
                 </td>
-                <td>
+                <td data-label="الإجمالي">
                   <Amount value={money(o.total)} currency={o.currency} />
                 </td>
-                <td>
+                <td data-label="المدفوع / المتبقي">
                   <div className="payment-split">
                     <span>
                       {money(paid)} <small>مدفوع</small>
@@ -149,10 +149,10 @@ export function OrderTable(
                     </span>
                   </div>
                 </td>
-                <td>
+                <td data-label="حالة الطلب">
                   <Badge status={o.status} />
                 </td>
-                <td>
+                <td data-label="الإجراءات">
                   <div className="table-actions">
                     <button
                       className="whatsapp-btn"

@@ -1,0 +1,764 @@
+/* Shared responsive rules, loaded after the visual themes.
+   Keep one sizing system for forms/dialogs instead of shrinking text on phones. */
+:root {
+  --control-height: 46px;
+  --dialog-gutter: clamp(12px, 3vw, 28px);
+}
+.main-shell,
+.main-content,
+.workspace-view,
+.panel,
+.settings-content,
+.form-grid,
+.form-grid > *,
+.order-item-editor > *,
+.page-heading > *,
+.view-toolbar > *,
+.section-head > * {
+  min-width: 0;
+}
+.main-content {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+}
+.form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+form label,
+.order-item-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--brand-ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+form select,
+form textarea,
+.invoice-action-grid select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-height);
+  font-size: 16px;
+  line-height: 1.5;
+  border-radius: 10px;
+  color: var(--brand-ink);
+  background-color: #fffefd;
+}
+form input::placeholder,
+form textarea::placeholder {
+  color: #918292;
+  font-size: 14px;
+}
+form textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+form label small,
+.form-note,
+.field-caption small {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #7e6d80;
+}
+.form-section-title {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.form-section-title > small {
+  max-width: none;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.btn {
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.icon-btn {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+.button-row,
+.heading-actions,
+.view-toolbar,
+.list-toolbar,
+.section-head,
+.invoice-actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.form-actions {
+  gap: 12px;
+  padding-top: 18px;
+}
+.form-actions .btn {
+  font-size: 14px;
+}
+.field-label-row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.field-label-row .text-btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+.money-input input {
+  flex: 1 1 0;
+  width: 0;
+  border-radius: 0 !important;
+}
+.money-input select {
+  flex: 0 0 80px;
+  width: 80px;
+  border-radius: 0;
+}
+.money-input:focus-within {
+  outline: 2px solid #b49abd;
+  outline-offset: 2px;
+}
+.payment-methods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.payment-methods > button {
+  min-height: 48px;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 10px;
+}
+.payment-methods > button > span {
+  flex-shrink: 0;
+}
+.payment-calculation {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.payment-calculation > span {
+  font-size: 13px;
+}
+.payment-calculation b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+/* One scrolling surface per dialog, with safe-area space on all four edges. */
+.modal-backdrop {
+  padding: max(var(--dialog-gutter), env(safe-area-inset-top))
+    max(var(--dialog-gutter), env(safe-area-inset-right))
+    max(var(--dialog-gutter), env(safe-area-inset-bottom))
+    max(var(--dialog-gutter), env(safe-area-inset-left));
+}
+.modal {
+  width: 520px;
+  max-width: 100%;
+  max-height: calc(
+    100dvh - 2 * var(--dialog-gutter) - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 20px;
+}
+.modal.wide {
+  width: 760px;
+}
+.modal-head {
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  align-items: flex-start;
+}
+.modal-head > div {
+  min-width: 0;
+}
+.modal-head h2 {
+  font-size: clamp(19px, 2vw, 23px);
+  line-height: 1.5;
+  color: var(--brand-ink);
+}
+.modal-head p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.recovery-first-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100% - 2 * var(--dialog-gutter)));
+  max-width: calc(100% - 2 * var(--dialog-gutter));
+  max-height: calc(
+    100dvh - 2 * var(--dialog-gutter) - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  padding: 0;
+  border: 1px solid var(--brand-line);
+  border-radius: 22px;
+  background: var(--brand-surface);
+  box-shadow: 0 24px 80px #35273f2b;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 20px;
+}
+.recovery-first-dialog::backdrop {
+  background: #35273f66;
+  backdrop-filter: blur(4px);
+}
+.recovery-onboarding.account-security {
+  margin: 0;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(20px, 4vw, 28px);
+  box-shadow: none;
+}
+.onboarding-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.onboarding-icon {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e8dce9;
+  border-radius: 15px;
+  color: #80598b;
+  background: #f3ebf5;
+  display: grid;
+  place-items: center;
+}
+.recovery-onboarding h3 {
+  font-size: clamp(20px, 2.5vw, 24px);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.recovery-onboarding .onboarding-intro {
+  color: #7c6a80;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 14px 0;
+  margin: 18px 0;
+  border-block: 1px solid #eee5ee;
+}
+.onboarding-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #867789;
+}
+.onboarding-steps li > span {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f0ebf1;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-steps li.active {
+  color: #72527f;
+  font-weight: 700;
+}
+.onboarding-steps li.active > span {
+  background: #896795;
+  color: #fff;
+}
+.onboarding-steps li.complete > span {
+  background: #e7f1e9;
+  color: #416d51;
+}
+.recovery-onboarding .form-note {
+  font-size: 13px;
+  line-height: 1.85;
+  color: #7e6d80;
+}
+.recovery-onboarding form {
+  gap: 12px;
+  margin-top: 18px;
+}
+.recovery-onboarding form > label {
+  margin: 0;
+}
+.recovery-onboarding .btn {
+  margin: 0;
+  min-height: 48px;
+  font-size: 14px;
+}
+.recovery-onboarding > .text-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+  font-size: 13px;
+  text-align: center;
+}
+.account-feedback {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e7d9e7;
+  border-radius: 10px;
+  background: #f7f1f7;
+  color: #65456b;
+}
+.account-security h3,
+.setting-row h4,
+.staff-top h4 {
+  line-height: 1.6;
+}
+.table-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+.setting-row > div,
+.staff-top > div,
+.customer-card,
+.invoice-line > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-profile h2,
+.customer-card h3,
+.order-link small {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .page-heading {
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .heading-actions {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 800px) {
+  .main-content {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .bottom-nav button {
+    min-height: 48px;
+  }
+  .list-toolbar .search-field {
+    flex: 1 1 240px;
+    max-width: none;
+  }
+  .list-toolbar > select {
+    flex: 1 1 150px;
+    max-width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .main-content {
+    padding-inline: 14px;
+  }
+  .page-heading {
+    gap: 18px;
+  }
+  .page-heading h1 {
+    font-size: 23px;
+    line-height: 1.6;
+  }
+  .page-heading p {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .heading-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 10px;
+  }
+  .heading-actions .btn {
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .modal,
+  .modal.wide {
+    border-radius: 18px;
+    padding: 18px;
+  }
+  .modal-head {
+    margin-bottom: 18px;
+  }
+  .modal-head p {
+    font-size: 12px;
+  }
+  .form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .form-actions .btn {
+    min-height: 48px;
+    padding: 10px 16px;
+  }
+  .payment-methods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .payment-methods > button {
+    justify-content: flex-start;
+    padding: 10px 14px;
+  }
+  .list-toolbar,
+  .view-toolbar {
+    gap: 10px;
+  }
+  .list-toolbar {
+    padding: 16px;
+  }
+  .search-field {
+    min-height: 46px;
+  }
+  .search-field input,
+  .list-toolbar > select,
+  .view-toolbar select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .search-field input::placeholder {
+    font-size: 13px;
+  }
+  .list-tabs {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+  .list-tabs > button {
+    min-height: 44px;
+    flex-shrink: 0;
+    font-size: 13px;
+  }
+  .settings-content {
+    padding: 18px;
+  }
+  .setting-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .setting-row > div:first-child {
+    flex: 1 1 180px;
+  }
+  .setting-row > .btn {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .setting-row h4 {
+    font-size: 15px;
+  }
+  .setting-row p,
+  .settings-profile p,
+  .customer-card > p,
+  .staff-permissions > div {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .settings-profile {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 12px;
+  }
+  .account-security,
+  .telegram-settings,
+  .invoice-send-steps {
+    padding: 16px;
+  }
+  /* Cards replace the dense seven-column table on phones. No data is hidden. */
+  .orders-table tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+    padding: 18px 16px;
+  }
+  .orders-table td {
+    min-width: 0;
+    margin: 0 !important;
+    text-align: start;
+  }
+  .orders-table td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .orders-table td:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .orders-table td:nth-child(3) {
+    grid-area: 2 / 2;
+    display: block;
+    font-size: 13px;
+  }
+  .orders-table td:nth-child(4) {
+    grid-area: 3 / 1;
+    text-align: start;
+  }
+  .orders-table td:nth-child(5) {
+    grid-area: 3 / 2;
+    text-align: start;
+  }
+  .orders-table td:nth-child(6) {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .orders-table td:nth-child(7) {
+    grid-area: 4 / 1 / 5 / -1;
+    border-top: 1px solid var(--brand-line);
+    padding-top: 10px !important;
+  }
+  .orders-table td:nth-child(4)::before,
+  .orders-table td:nth-child(5)::before {
+    content: attr(data-label);
+    display: block;
+    color: #817085;
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+  .orders-table .order-link,
+  .orders-table .order-link > span {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .orders-table .order-link b {
+    font-size: 14px;
+  }
+  .orders-table .order-link small {
+    font-size: 13px;
+    white-space: normal;
+    line-height: 1.7;
+  }
+  .orders-table .table-customer b {
+    font-size: 13px;
+    white-space: normal;
+  }
+  .orders-table .amount {
+    font-size: 16px;
+    flex-wrap: wrap;
+  }
+  .orders-table .amount small {
+    font-size: 12px;
+  }
+  .orders-table .payment-split,
+  .orders-table .payment-split small,
+  .orders-table .payment-split .due,
+  .orders-table .payment-split .settled {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .orders-table .badge {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .orders-table .table-actions {
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .orders-table .table-actions > .icon-btn,
+  .orders-table .whatsapp-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .orders-table .table-actions svg {
+    width: 19px;
+    height: 19px;
+  }
+  .invoice-brand,
+  .invoice-customer,
+  .invoice-product {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .invoice-product > div {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .invoice-product h3,
+  .invoice-product p {
+    overflow-wrap: anywhere;
+  }
+  .invoice-action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagination {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .pagination > span {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+}
+@media (max-height: 540px) {
+  .modal-backdrop {
+    align-items: flex-start;
+  }
+  .recovery-onboarding.account-security {
+    padding: 18px 22px;
+  }
+  .onboarding-heading {
+    margin-bottom: 8px;
+  }
+  .onboarding-steps {
+    margin-block: 10px;
+    padding-block: 10px;
+  }
+}
+
+/* Secondary ledgers retain readable columns and scroll inside their own panel. */
+.table-scroll > table:not(.orders-table) {
+  min-width: 640px;
+  font-size: 14px;
+}
+.table-scroll > table:not(.orders-table) th {
+  font-size: 13px;
+}
+.toast {
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: calc(100vw - 28px);
+}
+.toast > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .stat-top > span:first-child {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .stat-bottom > span {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .section-head p,
+  .overview-toolbar p,
+  .chart-legend {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .stat-card {
+    padding: 16px 14px;
+  }
+  .stat-top {
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .stat-value {
+    font-size: clamp(23px, 6vw, 29px);
+    flex-wrap: wrap;
+  }
+  .orders-table .table-customer small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .orders-table .table-customer > div {
+    min-width: 0;
+  }
+  .orders-table .table-customer {
+    white-space: normal;
+  }
+  .invoice-payments > div {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+/* Invoice content must stay legible in both the dialog and the generated PNG. */
+.invoice-sheet {
+  color: var(--brand-ink);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.invoice-line > div > b,
+.invoice-line small {
+  display: block;
+}
+.invoice-line small {
+  margin-top: 5px;
+  font-size: 13px;
+  color: #756479;
+}
+.invoice-line b {
+  font-size: 15px;
+}
+.invoice-heading small,
+.invoice-heading p,
+.invoice-product small,
+.invoice-brand > div:last-child > span,
+.invoice-thanks > small {
+  color: #7e6c83;
+  font-size: 12px;
+}
+.invoice-product h3 {
+  font-size: 15px;
+}
+.invoice-product p {
+  font-size: 13px;
+  color: #7e6c83;
+}
+.invoice-totals > div {
+  color: #75617b;
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invoice-totals strong {
+  font-size: 16px;
+}
+.invoice-meta {
+  font-size: 12px;
+  line-height: 1.8;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .invoice-sheet {
+    padding: 16px;
+  }
+  .invoice-product > div:not(.product-icon) {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .invoice-product > .product-icon {
+    flex: 0 0 45px;
+  }
+  .invoice-product > strong {
+    font-size: 16px;
+  }
+  .invoice-product > strong small {
+    font-size: 12px;
+  }
+  .invoice-action-grid .btn,
+  .invoice-payments > div,
+  .invoice-payments > div .text-btn {
+    font-size: 14px;
+  }
+  .invoice-action-grid .btn,
+  .invoice-payments .text-btn {
+    min-height: 44px;
+  }
+}
