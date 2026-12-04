@@ -312,6 +312,7 @@ export default function SalesApp() {
             البريد الإلكتروني أو اسم المستخدم
             <input
               name="login"
+              defaultValue="abda778870@gmail.com"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}

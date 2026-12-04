@@ -52,6 +52,7 @@ let allowLogin = false;
 let allowLoad = true;
 let cloudCalls = 0;
 let recoveryFails = true;
+let otpFails = true;
 let emailChangePending = "";
 let passwordUpdateFails = true;
 const authUser = {
@@ -78,6 +79,23 @@ await page.route("https://*.supabase.co/**", async (route) => {
             message: "test rate limit",
           }
         : {},
+    });
+  } else if (url.pathname.endsWith("/verify")) {
+    const body = route.request().postDataJSON();
+    assert.equal(body.email, "owner@example.test");
+    assert.equal(body.token, "001234");
+    assert.equal(body.type, "recovery");
+    await route.fulfill({
+      status: otpFails ? 403 : 200,
+      json: otpFails
+        ? { error_code: "otp_expired", message: "test invalid otp" }
+        : {
+            access_token: token,
+            refresh_token: "mock-refresh-token",
+            expires_in: 3600,
+            token_type: "bearer",
+            user: authUser,
+          },
     });
   } else if (url.pathname.endsWith("/user")) {
     if (route.request().method() === "PUT") {
@@ -339,36 +357,84 @@ try {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page
-      .getByRole("button", { name: "نسيتِ كلمة المرور؟", exact: true })
+      .getByRole("link", { name: "نسيتِ كلمة المرور؟", exact: true })
       .click();
+    await page.waitForURL("**/forgot-password");
+    assert.equal(
+      await page.locator("[name=password]").count(),
+      0,
+      "password form must not precede OTP verification",
+    );
     await page.locator("[name=recoveryEmail]").fill("owner@example.test");
     await page
-      .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
+      .getByRole("button", { name: "إرسال كود الاسترداد", exact: true })
       .click();
     await page.getByText("تجاوز حد إرسال البريد", { exact: false }).waitFor();
+    recoveryFails = false;
+    await page
+      .getByRole("button", { name: "إرسال كود الاسترداد", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "أدخلي كود التحقق", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: /إعادة الإرسال بعد/ })
+        .isDisabled(),
+      true,
+    );
+    await page.locator("[name=recoveryCode]").fill("001234");
+    await page
+      .getByRole("button", { name: "تأكيد الكود", exact: true })
+      .click();
+    await page
+      .getByText("الكود غير صحيح أو انتهت صلاحيته", { exact: false })
+      .waitFor();
+    assert.equal(await page.locator("[name=password]").count(), 0);
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
       ),
       false,
-      "expanded recovery must fit mobile",
     );
     await page.screenshot({
-      path: ".arena/auth-review/recovery-mobile.png",
+      path: ".arena/auth-review/recovery-code-mobile.png",
       fullPage: true,
     });
-    recoveryFails = false;
+    otpFails = false;
     await page
-      .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
+      .getByRole("button", { name: "تأكيد الكود", exact: true })
       .click();
     await page
-      .getByText("قبول الطلب لا يضمن وصول البريد", { exact: false })
+      .getByRole("heading", { name: "كلمة مرور جديدة", exact: true })
+      .waitFor();
+    await page.locator("[name=password]").fill("new-test-password-123");
+    await page.locator("[name=confirm]").fill("different-test-password");
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور الجديدة", exact: true })
+      .click();
+    await page
+      .getByText("كلمتا المرور غير متطابقتين", { exact: true })
+      .waitFor();
+    await page.locator("[name=confirm]").fill("new-test-password-123");
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور الجديدة", exact: true })
+      .click();
+    await page.getByText("تعذر تحديث الحساب", { exact: false }).waitFor();
+    passwordUpdateFails = false;
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور الجديدة", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "تم تغيير كلمة المرور", exact: true })
       .waitFor();
     await page
-      .getByRole("button", { name: "نسيتِ كلمة المرور؟", exact: true })
+      .getByRole("link", { name: "العودة إلى تسجيل الدخول", exact: true })
       .click();
+    await submit.waitFor();
+    passwordUpdateFails = true;
     console.log(
-      "✓ Recovery form handles rate limits and honestly reports accepted requests without claiming delivery",
+      "✓ Separate recovery page: email rate limit, OTP failure, cooldown, verified password step, retry and success pass with mocked Auth",
     );
     assert.equal(await page.locator(".app-shell").count(), 0);
     await page.locator("[name=login]").fill("owner@example.test");
