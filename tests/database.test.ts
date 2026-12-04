@@ -41,6 +41,9 @@ before(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/006_remove_staff_safely.sql", "utf8"),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -498,4 +501,135 @@ test("email onboarding is service-only, identity-bound, expiring, attempt-limite
     "reset role;delete from email_onboarding_challenges;update auth.users set email='verified@example.test';set role service_role",
   );
   await assert.rejects(() => start()); // never bypass normal secure change for real-email users
+});
+
+test("staff removal is admin-only, atomic, preserves attribution and denies archived accounts even with old sessions", async () => {
+  const victim = "00000000-0000-4000-8000-000000000088",
+    sale = "00000000-0000-4000-8000-000000000089";
+  await db.exec(
+    `reset role;insert into auth.users(id,email) values('${victim}','removed@staff.asoom.internal');insert into profiles(id,name,username,permissions) values('${victim}','موظفة محفوظة','removed','{"workAdmin":true}');`,
+  );
+  await act(victim);
+  await command("order", {
+    id: sale,
+    customerId: customer,
+    departmentId: department,
+    product: "طلب محفوظ",
+    quantity: 1,
+    total: 10,
+    cost: 4,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid: 5,
+  });
+  await command("expense", {
+    title: "مصروف محفوظ",
+    amount: 2,
+    currency: "SAR",
+  });
+  await assert.rejects(() => db.query("select delete_staff($1)", [staff])); // full work is not system admin
+  await db.exec("reset role;set role anon");
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec(
+    `reset role;update profiles set active=false where id='${admin}'`,
+  );
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec(
+    `reset role;update profiles set active=true where id='${admin}'`,
+  );
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [admin]));
+  await assert.rejects(() =>
+    db.query("select delete_staff($1)", [
+      "00000000-0000-4000-8000-000000000087",
+    ]),
+  );
+  await db.query("select set_team_role($1,'admin')", [victim]);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.query("select set_team_role($1,'staff')", [victim]);
+  await db.exec(`reset role;select start_email_onboarding('${victim}','00000000-0000-4000-8000-000000000086','proof@example.test','${"a".repeat(64)}');
+    create function reject_removal_audit() returns trigger language plpgsql as $$begin if new.text like 'حذفت من فريق العمل:%' then raise exception 'audit failure';end if;return new;end$$;
+    create trigger reject_removal_audit before insert on activities for each row execute function reject_removal_audit();`);
+  await act(admin);
+  await assert.rejects(() => db.query("select delete_staff($1)", [victim]));
+  await db.exec("reset role");
+  const rolledBack = await db.query<{ active: boolean; deleted_at: null }>(
+    "select active,deleted_at from profiles where id=$1",
+    [victim],
+  );
+  assert.equal(rolledBack.rows[0].active, true);
+  assert.equal(rolledBack.rows[0].deleted_at, null);
+  assert.equal(
+    (
+      await db.query(
+        "select * from email_onboarding_challenges where user_id=$1",
+        [victim],
+      )
+    ).rows.length,
+    1,
+  );
+  await db.exec(
+    "drop trigger reject_removal_audit on activities;drop function reject_removal_audit()",
+  );
+  await act(admin);
+  await db.query("select delete_staff($1)", [victim]);
+  await db.query("select delete_staff($1)", [victim]);
+  const loaded = await db.query<{
+    result: {
+      data: {
+        profiles: { id: string }[];
+        orders: { id: string; createdBy: string }[];
+        payments: { orderId: string; createdBy: string }[];
+        expenses: { title: string; createdBy: string }[];
+        activities: { user: string }[];
+      };
+    };
+  }>("select load_app() result");
+  const data = loaded.rows[0].result.data;
+  assert.ok(!data.profiles.some((p) => p.id === victim));
+  assert.equal(
+    data.orders.find((o) => o.id === sale)!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.equal(
+    data.payments.find((p) => p.orderId === sale)!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.equal(
+    data.expenses.find((e) => e.title === "مصروف محفوظ")!.createdBy,
+    "موظفة محفوظة",
+  );
+  assert.ok(data.activities.some((a) => a.user === "موظفة محفوظة"));
+  await assert.rejects(() =>
+    command("staff", { id: victim, active: true, permissions: { add: true } }),
+  );
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [victim]),
+  );
+  await act(victim);
+  await assert.rejects(() => db.query("select load_app()"));
+  await assert.rejects(() =>
+    command("customer", { name: "ممنوع", phone: "967777777777" }),
+  );
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select * from auth.users where id=$1", [victim])).rows
+      .length,
+    1,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select * from email_onboarding_challenges where user_id=$1",
+        [victim],
+      )
+    ).rows.length,
+    0,
+  );
+  const audit = await db.query(
+    "select * from activities where text like 'حذفت من فريق العمل:%'",
+  );
+  assert.equal(audit.rows.length, 1);
 });

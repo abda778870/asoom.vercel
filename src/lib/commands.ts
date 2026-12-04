@@ -9,6 +9,7 @@ export type Command =
   | "deleteOrder"
   | "department"
   | "deleteDepartment"
+  | "deleteStaff"
   | "staff"
   | "teamRole"
   | "deleteImage";

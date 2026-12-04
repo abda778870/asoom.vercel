@@ -41,6 +41,9 @@ const profile = {
 };
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
+let removedColleague = false,
+  removalFails = true,
+  removalCalls = 0;
 const colleague = {
   ...profile,
   id: "22222222-2222-4222-8222-222222222222",
@@ -161,6 +164,19 @@ await page.route("**/api/auth/staff", async (route) => {
 });
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (body.action === "deleteStaff") {
+    assert.equal(route.request().headers().authorization, `Bearer ${token}`);
+    assert.equal(body.payload.id, colleague.id);
+    removalCalls++;
+    if (!removalFails) removedColleague = true;
+    await route.fulfill({
+      status: removalFails ? 400 : 200,
+      json: removalFails
+        ? { error: "تعذر حذف الموظف؛ لم يتغير الحساب" }
+        : { ok: true },
+    });
+    return;
+  }
   if (body.action === "staff") {
     if (body.payload.id) {
       assert.equal(body.payload.id, colleague.id);
@@ -194,7 +210,12 @@ await page.route("**/api/data", async (route) => {
             expenses: [],
             activities: [],
             departments: [],
-            profiles: [profile, { ...colleague, role: delegatedRole }],
+            profiles: [
+              profile,
+              ...(removedColleague
+                ? []
+                : [{ ...colleague, role: delegatedRole }]),
+            ],
           },
         }
       : { error: "الحساب غير مفعّل" },
@@ -678,6 +699,15 @@ try {
       .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
       .waitFor();
     assert.equal(delegatedRole, "admin");
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "حذف زميلة الاختبار من الفريق",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
     page.once("dialog", (dialog) => dialog.accept());
     await page
       .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
@@ -714,6 +744,53 @@ try {
     await page
       .getByText("تم إنشاء الموظف باسم المستخدم وكلمة المرور", { exact: false })
       .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "حذف مالكة الاختبار من الفريق",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    const removeStaff = page.getByRole("button", {
+      name: "حذف زميلة الاختبار من الفريق",
+      exact: true,
+    });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await removeStaff.click();
+    assert.equal(removalCalls, 0);
+    page.once("dialog", (dialog) => {
+      assert.ok(dialog.message().includes("بقاء طلباته ودفعاته"));
+      return dialog.accept();
+    });
+    await removeStaff.click();
+    await page
+      .getByText("تعذر حذف الموظف؛ لم يتغير الحساب", { exact: false })
+      .waitFor();
+    assert.equal(await removeStaff.count(), 1);
+    removalFails = false;
+    page.once("dialog", (dialog) => dialog.accept());
+    await removeStaff.click();
+    await removeStaff.waitFor({ state: "detached" });
+    assert.equal(removalCalls, 2);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الإعدادات", exact: true })
+      .click();
+    await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
+    assert.equal(
+      await page
+        .locator(".staff-card")
+        .filter({ hasText: "زميلة الاختبار" })
+        .count(),
+      0,
+    );
+    console.log(
+      "✓ Staff removal confirms/cancels, preserves card on failure, hides it after success/reload, and excludes admins (mock API)",
+    );
     await page.getByRole("button", { name: "عام", exact: true }).click();
     await page.locator("[name=accountEmail]").fill("new-owner@example.test");
     await page

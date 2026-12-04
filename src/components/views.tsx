@@ -1,6 +1,6 @@
 "use client";
 import { canManageWork } from "@/lib/domain";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpLeft,
@@ -1006,6 +1006,8 @@ export function ActivityView({ data }: ViewProps) {
 export function SettingsView(props: ViewProps & { onInstall: () => void }) {
   const { data, profile, open, mutate, notify, onInstall } = props;
   const [tab, setTab] = useState("general");
+  const removalLock = useRef(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const tabs =
     profile.role === "admin"
       ? [
@@ -1273,6 +1275,43 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
                     </div>
                   ))}
                 </div>
+                {profile.role === "admin" &&
+                  p.role === "staff" &&
+                  p.id !== profile.id && (
+                    <button
+                      type="button"
+                      className="btn secondary danger-text"
+                      disabled={removing !== null}
+                      aria-label={`حذف ${p.name} من الفريق`}
+                      onClick={async () => {
+                        if (removalLock.current) return;
+                        if (
+                          !confirm(
+                            `حذف ${p.name} (@${p.username}) من الفريق؟ سيُمنع من الوصول للعمل ويختفي من القائمة، مع بقاء طلباته ودفعاته واسمه في السجل. يبقى ملف أرشيفي للحساب واسم المستخدم محجوزاً، ولا يمكن إعادة تفعيله من زر التفعيل. للتوقف المؤقت استخدمي التعطيل بدلاً من الحذف.`,
+                          )
+                        )
+                          return;
+                        removalLock.current = true;
+                        setRemoving(p.id);
+                        try {
+                          await mutate("deleteStaff", { id: p.id });
+                          notify(
+                            "تم حذف الموظف من الفريق مع حفظ سجلاته السابقة",
+                          );
+                        } catch (error) {
+                          notify((error as Error).message);
+                        } finally {
+                          removalLock.current = false;
+                          setRemoving(null);
+                        }
+                      }}
+                    >
+                      <Trash2 size={16} />
+                      {removing === p.id
+                        ? "جارٍ الحذف…"
+                        : "حذف الموظف من الفريق"}
+                    </button>
+                  )}
               </div>
             ))}
           </>

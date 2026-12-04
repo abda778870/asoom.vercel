@@ -70,6 +70,7 @@ export async function POST(request: Request) {
       "deleteOrder",
       "department",
       "deleteDepartment",
+      "deleteStaff",
       "staff",
       "teamRole",
       "deleteImage",
@@ -81,6 +82,26 @@ export async function POST(request: Request) {
       Array.isArray(payload)
     )
       throw new ApiError("عملية غير صالحة");
+    if (action === "deleteStaff") {
+      if (profile.role !== "admin")
+        throw new ApiError("حذف الموظفين لإدارة النظام فقط", 403);
+      if (
+        typeof payload.id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          payload.id,
+        )
+      )
+        throw new ApiError("معرّف الموظف غير صالح");
+      if (payload.id.toLowerCase() === profile.id.toLowerCase())
+        throw new ApiError("لا يمكنك حذف حسابك الحالي", 403);
+      const { data, error } = await client.rpc("delete_staff", {
+        target_id: payload.id,
+      });
+      if (error) throw databaseError(error.code, error.message);
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (action === "teamRole") {
       if (profile.role !== "admin")
         throw new ApiError("هذه العملية للأدمن فقط", 403);
