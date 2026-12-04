@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import Chromium, { inflate } from "@sparticuz/chromium";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
 
 // Run against a build with test-only environment values. All cloud calls are intercepted.
 const base = process.env.APP_TEST_URL || "http://localhost:3000";
@@ -282,6 +283,61 @@ try {
       exact: true,
     });
     await submit.waitFor();
+    mkdirSync(".arena/auth-review", { recursive: true });
+    for (const [width, height] of [
+      [320, 640],
+      [360, 740],
+      [390, 844],
+      [768, 1024],
+      [1440, 1000],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+        `login overflows at ${width}`,
+      );
+      const field = page.locator("[name=login]");
+      assert.ok(
+        parseFloat(
+          await field.evaluate((el) => getComputedStyle(el).fontSize),
+        ) >= 16,
+        "login field must avoid mobile focus zoom",
+      );
+      const box = await submit.boundingBox();
+      assert.ok(
+        box &&
+          box.width >= 200 &&
+          box.height >= 44 &&
+          box.x >= 0 &&
+          box.x + box.width <= width,
+        `login target is clipped at ${width}`,
+      );
+      const eye = await page
+        .getByRole("button", { name: "إظهار كلمة المرور", exact: true })
+        .boundingBox();
+      assert.ok(
+        eye && eye.width >= 44 && eye.height >= 44,
+        "password toggle must have a touch-sized target",
+      );
+      await page.screenshot({
+        path: `.arena/auth-review/login-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({ width: 360, height: 420 });
+    await page.locator("[name=password]").focus();
+    await page.locator("[name=password]").scrollIntoViewIfNeeded();
+    const keyboardField = await page.locator("[name=password]").boundingBox();
+    assert.ok(
+      keyboardField &&
+        keyboardField.y >= 0 &&
+        keyboardField.y + keyboardField.height <= 421,
+      "focused field must remain reachable in a short viewport",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
     await page
       .getByRole("button", { name: "نسيتِ كلمة المرور؟", exact: true })
       .click();
@@ -290,6 +346,17 @@ try {
       .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
       .click();
     await page.getByText("تجاوز حد إرسال البريد", { exact: false }).waitFor();
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "expanded recovery must fit mobile",
+    );
+    await page.screenshot({
+      path: ".arena/auth-review/recovery-mobile.png",
+      fullPage: true,
+    });
     recoveryFails = false;
     await page
       .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
@@ -350,6 +417,7 @@ try {
     await page.getByText("تعذر تسجيل الدخول", { exact: false }).waitFor();
     assert.equal(await page.locator(".app-shell").count(), 0);
     allowLoad = true;
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await submit.click();
     await page.locator(".app-shell").waitFor();
     await page
@@ -498,6 +566,7 @@ try {
     assert.equal(emailChangePending, "new-owner@example.test");
     // Exercise reset UI using this signed-in test account, on the same mocked page.
     await page.goto(`${base}/reset-password`, { waitUntil: "networkidle" });
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.locator("[name=password]").fill("new-test-password-123");
     await page.locator("[name=confirm]").fill("different-password-123");
     await page
@@ -512,6 +581,17 @@ try {
       .click();
     await page.getByText("تعذر تحديث الحساب", { exact: false }).waitFor();
     assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "password reset must fit mobile",
+    );
+    await page.screenshot({
+      path: ".arena/auth-review/reset-mobile.png",
+      fullPage: true,
+    });
+    assert.equal(
       await page
         .getByRole("button", { name: "حفظ كلمة المرور", exact: true })
         .isEnabled(),
@@ -524,6 +604,7 @@ try {
     await page
       .getByText("تم حفظ كلمة المرور بنجاح", { exact: false })
       .waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(base, { waitUntil: "networkidle" });
     await submit.waitFor();
     // Sign in again to keep explicit logout coverage.

@@ -7,6 +7,7 @@ import "@fontsource/cormorant-garamond/600.css";
 import { BRAND_NAME, BRAND_THEME_COLOR } from "@/lib/brand";
 import "./globals.css";
 import "./brand-theme.css";
+import "./auth-theme.css";
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description:

@@ -1,4 +1,5 @@
 "use client";
+import AuthShell from "./auth-shell";
 import PasswordRecovery from "./password-recovery";
 import { authFeedback } from "@/lib/auth-feedback";
 import PasswordInput from "@/components/password-input";
@@ -25,6 +26,7 @@ import {
   History,
   Hand,
   WifiOff,
+  LoaderCircle,
 } from "lucide-react";
 import {
   AppData,
@@ -220,6 +222,7 @@ export default function SalesApp() {
   };
   const login = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setAuthError("");
     const f = new FormData(e.currentTarget);
@@ -258,104 +261,107 @@ export default function SalesApp() {
   };
   if (supabaseConfig.error)
     return (
-      <div
-        className="auth-screen"
-        style={{ display: "grid", gridTemplateColumns: "1fr" }}
-      >
-        <div className="auth-card">
-          <Brand />
+      <AuthShell variant="setup">
+        <div className="auth-intro">
+          <span className="auth-kicker">لنجهّز مساحتك أولاً</span>
           <h1>راجعي إعدادات الربط</h1>
-          <p role="alert">{supabaseConfig.error}</p>
-          <p>
-            لم نفتح مساحة محلية بديلة، ولم نغيّر أو نحذف أي بيانات. إعداد الاتصال
-            لا يعني أن الجداول وحساب المالك جُهّزا.
-          </p>
+        </div>
+        <p role="alert" className="auth-feedback">
+          {supabaseConfig.error}
+        </p>
+        <p>
+          لم نفتح مساحة محلية بديلة، ولم نغيّر أو نحذف أي بيانات. إعداد الاتصال
+          لا يعني أن الجداول وحساب المالك جُهّزا.
+        </p>
+        <details className="auth-setup-help">
+          <summary>إرشادات إعداد الاتصال</summary>
           <p>
             في Vercel تأكدي من وجود المتغيرين للبيئة المطلوبة ومن أنهما يخصّان
             نفس مشروعك، ثم أعيدي النشر. لا تضعي مفاتيح الإدارة في المتغيرات
             العامة.
           </p>
-          <LegacyLocalRecovery />
-          <button
-            className="btn primary full"
-            onClick={() => location.reload()}
-          >
-            إعادة المحاولة
-          </button>
-        </div>
-      </div>
+        </details>
+        <LegacyLocalRecovery />
+        <button className="btn primary full" onClick={() => location.reload()}>
+          إعادة المحاولة
+        </button>
+      </AuthShell>
     );
   if (!ready)
     return (
-      <div
-        className="auth-screen"
-        style={{ display: "grid", gridTemplateColumns: "1fr" }}
-      >
-        <div className="auth-card">
-          <Brand />
-          <p role="status">جارٍ فتح مساحة العمل بأمان…</p>
+      <AuthShell variant="loading">
+        <div className="auth-loading" role="status">
+          <LoaderCircle size={28} className="auth-spinner" aria-hidden="true" />
+          <h1>لحظات ونفتح مساحتك</h1>
+          <p>جارٍ فتح مساحة العمل بأمان…</p>
         </div>
-      </div>
+      </AuthShell>
     );
   if (!authed)
     return (
-      <div className="auth-screen">
-        <div className="auth-card">
-          <Brand />
-          <span className="eyebrow">أهلاً بعودتك إلى مساحة عملك</span>
+      <AuthShell variant="login" artwork>
+        <div className="auth-intro">
+          <span className="auth-kicker">كل تفاصيل تجارتك، في مكان واحد</span>
           <h1>
-            كل تفاصيل تجارتك،
-            <br />
-            <em>في مكان واحد.</em>
+            أهلاً بعودتكِ<span className="auth-title-dot">.</span>
           </h1>
-          <p>سجّلي الدخول وابدئي يوماً مليئاً بالإنجاز ✨</p>
-          <form onSubmit={login}>
-            <label>
-              البريد الإلكتروني أو اسم المستخدم
-              <input
-                name="login"
-                autoComplete="username"
-                placeholder="أدخلي بريدك أو اسم المستخدم"
-                required
-              />
-            </label>
-            <label>
-              كلمة المرور
-              <PasswordInput
-                name="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                required
-                minLength={6}
-                maxLength={128}
-              />
-            </label>
-            {authError && <p className="form-error">{authError}</p>}
-            <button className="btn primary full" disabled={busy}>
-              {busy ? "جارٍ تسجيل الدخول…" : "تسجيل الدخول"}
-              <ArrowUpLeft size={18} />
-            </button>
-          </form>
-          <PasswordRecovery />
-          <small>ASOOM WORLDS · INFINITE WORLDS</small>
+          <p>سجّلي الدخول، وابدئي يوماً مليئاً بالإنجاز.</p>
         </div>
-        <div className="auth-art">
-          <div className="art-orbit" />
-          <img
-            className="auth-brand-art"
-            src={BRAND_MARK}
-            alt=""
-            width={260}
-            height={260}
-          />
-          <h2>
-            شغفك بالتجارة،
-            <br />
-            واهتمامنا بالتفاصيل.
-          </h2>
-        </div>
-        {toast && <div className="toast">{toast}</div>}
-      </div>
+        <form onSubmit={login} className="auth-form" aria-busy={busy}>
+          <label>
+            البريد الإلكتروني أو اسم المستخدم
+            <input
+              name="login"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="بريدك أو اسم المستخدم"
+              required
+              disabled={busy}
+            />
+          </label>
+          <label>
+            كلمة المرور
+            <PasswordInput
+              name="password"
+              autoComplete="current-password"
+              placeholder="أدخلي كلمة المرور"
+              required
+              minLength={6}
+              maxLength={128}
+              disabled={busy}
+            />
+          </label>
+          {authError && (
+            <p className="form-error auth-feedback" role="alert">
+              {authError}
+            </p>
+          )}
+          <button className="btn primary full auth-submit" disabled={busy}>
+            {busy ? (
+              <>
+                <LoaderCircle
+                  size={18}
+                  className="auth-spinner"
+                  aria-hidden="true"
+                />
+                جارٍ تسجيل الدخول…
+              </>
+            ) : (
+              <>
+                تسجيل الدخول
+                <ArrowUpLeft size={18} aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </form>
+        <PasswordRecovery />
+        {toast && (
+          <p role="status" className="auth-feedback">
+            {toast}
+          </p>
+        )}
+      </AuthShell>
     );
   return (
     <div className="app-shell">
