@@ -770,6 +770,7 @@ function ExpenseForm({ mutate, notify, onClose, profile }: FormProps) {
   );
 }
 function StaffForm({ mutate, notify, onClose }: FormProps) {
+  const [emailAccount, setEmailAccount] = useState(true);
   const [permissions, setPermissions] = useState<Permissions>({
     add: true,
     payment: true,
@@ -784,11 +785,16 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
         await mutate("staff", {
           name: f.get("name"),
           username: f.get("username"),
-          password: f.get("password"),
+          password: emailAccount ? undefined : f.get("password"),
+          email: emailAccount ? f.get("email") : undefined,
           permissions,
           active: true,
         });
-        notify("تم إنشاء حساب الموظفة");
+        notify(
+          emailAccount
+            ? "تم إنشاء الحساب وقبول طلب الدعوة. افتحي البريد لتعيين كلمة المرور؛ وصول الرسالة يعتمد على إعدادات الإرسال."
+            : "تم إنشاء حساب باسم مستخدم بدون استرداد عبر البريد",
+        );
         onClose();
       }}
     >
@@ -816,15 +822,50 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
         <small>أحرف إنجليزية وأرقام وشرطة سفلية فقط</small>
       </label>
       <label>
-        كلمة المرور
-        <PasswordInput
-          name="password"
-          required
-          minLength={10}
-          autoComplete="new-password"
-          placeholder="10 أحرف على الأقل"
-        />
+        طريقة الدخول والاسترداد
+        <select
+          value={emailAccount ? "email" : "username"}
+          onChange={(e) => setEmailAccount(e.target.value === "email")}
+        >
+          <option value="email">دعوة ببريد حقيقي — موصى به للاسترداد</option>
+          <option value="username">
+            اسم مستخدم فقط — بدون استرداد ذاتي بالبريد
+          </option>
+        </select>
       </label>
+      {emailAccount ? (
+        <label>
+          بريد المستخدم للدعوة والاسترداد
+          <input
+            name="email"
+            type="email"
+            required
+            dir="ltr"
+            autoComplete="off"
+            maxLength={254}
+          />
+          <small>
+            تصله دعوة لاختيار كلمة مروره؛ لا يحتاج الأدمن معرفتها. يمكن الدخول
+            ببريده أو اسم المستخدم بعد قبول الدعوة.
+          </small>
+        </label>
+      ) : (
+        <label>
+          كلمة المرور
+          <PasswordInput
+            name="password"
+            required
+            minLength={10}
+            maxLength={128}
+            autoComplete="new-password"
+            placeholder="10 أحرف على الأقل"
+          />
+          <small>
+            هذا الحساب ليس له بريد حقيقي. عند نسيان الكلمة يحتاج إجراءً إدارياً
+            آمناً؛ لا تُرسل الاستعادة إلى العنوان الداخلي.
+          </small>
+        </label>
+      )}
       <div className="form-section-title">الصلاحيات</div>
       <div className="permission-fields">
         {(

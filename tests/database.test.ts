@@ -32,6 +32,9 @@ before(async () => {
   await db.exec(
     readFileSync("supabase/migrations/003_telegram_media_recovery.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/004_team_admin_access.sql", "utf8"),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -262,4 +265,75 @@ test("bot settings are service-only even for authenticated admins and never incl
   await assert.rejects(() =>
     db.query("select * from public.integration_settings"),
   );
+});
+
+test("admin delegation grants actual admin rights, denies staff/self/inactive changes, and preserves accounts", async () => {
+  await db.exec("reset role;update profiles set active=true");
+  await act(staff);
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [staff]),
+  );
+  await act(admin);
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'staff')", [admin]),
+  );
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'owner')", [staff]),
+  );
+  await db.query("select set_team_role($1,'admin')", [staff]);
+  await act(staff);
+  const delegated = (
+    await db.query<{ p: { role: string; permissions: { profit: boolean } } }>(
+      "select my_profile() p",
+    )
+  ).rows[0].p;
+  assert.equal(delegated.role, "admin");
+  assert.equal(delegated.permissions.profit, true);
+  // A delegated admin can use admin-only RPC operations, not just see extra UI.
+  await command("expense", {
+    title: "مصروف أدمن مفوض",
+    amount: 1,
+    currency: "SAR",
+  });
+  await act(admin);
+  await db.query("select set_team_role($1,'staff')", [staff]);
+  await db.exec(
+    `reset role;update profiles set active=false where id='${staff}'`,
+  );
+  await act(admin);
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [staff]),
+  );
+  await db.exec("reset role;set role anon");
+  await assert.rejects(() =>
+    db.query("select set_team_role($1,'admin')", [staff]),
+  );
+  await db.exec("reset role");
+  assert.equal((await db.query("select id from profiles")).rows.length, 2);
+});
+
+test("audit failure rolls back delegated role change atomically", async () => {
+  await db.exec(
+    `reset role;update profiles set active=true;create function reject_role_audit() returns trigger language plpgsql as $$begin raise exception 'test audit failure';end$$;create trigger role_audit_failure before insert on activities for each row execute function reject_role_audit();`,
+  );
+  try {
+    await act(admin);
+    await assert.rejects(() =>
+      db.query("select set_team_role($1,'admin')", [staff]),
+    );
+    await db.exec("reset role");
+    assert.equal(
+      (
+        await db.query<{ role: string }>(
+          "select role from profiles where id=$1",
+          [staff],
+        )
+      ).rows[0].role,
+      "staff",
+    );
+  } finally {
+    await db.exec(
+      "reset role;drop trigger role_audit_failure on activities;drop function reject_role_audit()",
+    );
+  }
 });

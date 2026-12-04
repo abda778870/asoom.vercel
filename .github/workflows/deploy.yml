@@ -38,8 +38,9 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
           DATABASE_BACKUP_CONFIRMED: "true"
-        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch { console.error('Invalid database destination configuration. No secrets logged.'); process.exit(1); }"
+        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch (error) { console.error(error.message); process.exit(1); }"
       - name: Encrypt backup before touching schema
+        id: schema_backup
         if: vars.AUTO_DATABASE_MIGRATIONS == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -48,7 +49,7 @@ jobs:
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           bash scripts/pre-migration-backup.sh
       - name: Retain encrypted pre-migration backup
-        if: vars.AUTO_DATABASE_MIGRATIONS == 'true' && !cancelled()
+        if: vars.AUTO_DATABASE_MIGRATIONS == 'true' && steps.schema_backup.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: encrypted-pre-migration-${{ github.run_id }}

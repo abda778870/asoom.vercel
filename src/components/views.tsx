@@ -54,6 +54,7 @@ import {
   Toggle,
   ViewAll,
 } from "./ui";
+import AccountSecurity from "./account-security";
 import LegacyLocalRecovery from "./legacy-local-recovery";
 import { BRAND_NAME } from "@/lib/brand";
 import TelegramSettings from "./telegram-settings";
@@ -1073,6 +1074,7 @@ export function SettingsView(
               </div>
               <span className="badge completed">Supabase</span>
             </div>
+            <AccountSecurity profile={profile} />
             <div className="setting-row">
               <div>
                 <h4>تسجيل الخروج</h4>
@@ -1185,6 +1187,34 @@ export function SettingsView(
                     />
                   )}
                 </div>
+                {p.id !== profile.id && (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={!p.active}
+                    onClick={async () => {
+                      const role = p.role === "admin" ? "staff" : "admin";
+                      if (
+                        !confirm(
+                          role === "admin"
+                            ? `منح ${p.name} دور أدمن كامل؟ سيستطيع إدارة الفريق والنسخ والتكاملات والاطلاع على التكلفة والبيانات الحساسة.`
+                            : `إزالة دور الأدمن من ${p.name}؟ ستبقى صلاحيات الموظفة الحالية، ويمكنك تعديلها بعد التحويل.`,
+                        )
+                      )
+                        return;
+                      try {
+                        await mutate("teamRole", { id: p.id, role });
+                        notify("تم تحديث دور الحساب");
+                      } catch (error) {
+                        notify((error as Error).message);
+                      }
+                    }}
+                  >
+                    {p.role === "admin"
+                      ? "إزالة دور الأدمن"
+                      : "منح دور أدمن كامل"}
+                  </button>
+                )}
                 <div className="staff-permissions">
                   {(
                     [

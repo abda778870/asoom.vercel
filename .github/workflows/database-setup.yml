@@ -30,13 +30,14 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_DATABASE_HOST: ${{ vars.SUPABASE_DATABASE_HOST }}
           DATABASE_BACKUP_CONFIRMED: "true"
-        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch { console.error('Invalid database configuration. No secrets logged.'); process.exit(1); }"
+        run: node --input-type=module -e "import {databaseConfig} from './scripts/migrate-database.mjs'; try { databaseConfig(); } catch (error) { console.error(error.message); process.exit(1); }"
       - name: Install PostgreSQL 17 client
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client-17
       - name: Create encrypted backup
+        id: schema_backup
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
@@ -44,7 +45,7 @@ jobs:
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           bash scripts/pre-migration-backup.sh
       - name: Retain encrypted backup even if migrations fail
-        if: "!cancelled()"
+        if: steps.schema_backup.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: encrypted-initial-setup-${{ github.run_id }}

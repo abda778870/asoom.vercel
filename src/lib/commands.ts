@@ -10,4 +10,5 @@ export type Command =
   | "department"
   | "deleteDepartment"
   | "staff"
+  | "teamRole"
   | "deleteImage";
