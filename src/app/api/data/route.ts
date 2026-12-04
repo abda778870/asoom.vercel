@@ -8,6 +8,7 @@ import {
   readJson,
   requirePermission,
 } from "@/lib/server";
+import { realEmail } from "@/lib/auth-feedback";
 import { flushGarbage } from "@/lib/archive";
 import { readTelegramSettings } from "@/lib/telegram-settings";
 import { signMediaTicket } from "@/lib/media-tickets";
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       "department",
       "deleteDepartment",
       "staff",
+      "teamRole",
       "deleteImage",
     ];
     if (
@@ -79,19 +81,42 @@ export async function POST(request: Request) {
       Array.isArray(payload)
     )
       throw new ApiError("عملية غير صالحة");
+    if (action === "teamRole") {
+      if (profile.role !== "admin")
+        throw new ApiError("هذه العملية للأدمن فقط", 403);
+      if (
+        typeof payload.id !== "string" ||
+        !["admin", "staff"].includes(payload.role)
+      )
+        throw new ApiError("دور غير صالح");
+      const { data, error } = await client.rpc("set_team_role", {
+        target_id: payload.id,
+        new_role: payload.role,
+      });
+      if (error) throw databaseError(error.code, error.message);
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (action === "staff" && !payload.id) {
       if (profile.role !== "admin")
         throw new ApiError("هذه العملية للأدمن فقط", 403);
       const { name, username, password, permissions } = payload;
+      const email =
+        typeof payload.email === "string" ? realEmail(payload.email) : null;
+      const invited = Boolean(payload.email);
+      if (invited && !email)
+        throw new ApiError("أدخلي بريداً حقيقياً صالحاً للدعوة والاسترداد");
       if (
         typeof name !== "string" ||
         !name.trim() ||
         name.length > 100 ||
         typeof username !== "string" ||
         !/^[a-zA-Z0-9_]{3,32}$/.test(username) ||
-        typeof password !== "string" ||
-        password.length < 10 ||
-        password.length > 128
+        (!invited &&
+          (typeof password !== "string" ||
+            password.length < 10 ||
+            password.length > 128))
       )
         throw new ApiError(
           "راجعي الاسم واسم المستخدم وكلمة المرور (10 أحرف على الأقل)",
@@ -105,15 +130,32 @@ export async function POST(request: Request) {
         throw new ApiError("حددي صلاحيات الموظفة");
       const admin = adminClient();
       const normalized = username.toLowerCase();
-      const { data: created, error: createError } =
-        await admin.auth.admin.createUser({
-          email: `${normalized}@staff.asoom.internal`,
-          password,
-          email_confirm: true,
-        });
+      const existingName = await admin
+        .from("profiles")
+        .select("id")
+        .eq("username", normalized)
+        .maybeSingle();
+      if (existingName.error)
+        throw databaseError(
+          existingName.error.code,
+          existingName.error.message,
+        );
+      if (existingName.data)
+        throw new ApiError("اسم المستخدم موجود بالفعل؛ لم نرسل دعوة جديدة");
+      const { data: created, error: createError } = invited
+        ? await admin.auth.admin.inviteUserByEmail(email!, {
+            redirectTo: `${new URL(request.url).origin}/reset-password`,
+          })
+        : await admin.auth.admin.createUser({
+            email: `${normalized}@staff.asoom.internal`,
+            password,
+            email_confirm: true,
+          });
       if (createError)
         throw new ApiError(
-          "تعذر إنشاء الحساب. قد يكون اسم المستخدم مستخدماً بالفعل.",
+          invited
+            ? "لم تتأكد دعوة الحساب. قد يكون البريد مستخدماً أو إرسال الدعوات غير مُعدّ (SMTP/حدود الإرسال). لا تعيدي الإرسال بسرعة."
+            : "تعذر إنشاء الحساب. قد يكون اسم المستخدم مستخدماً بالفعل.",
         );
       const userId = created.user.id;
       const { error: insertError } = await admin.from("profiles").insert({
@@ -130,7 +172,18 @@ export async function POST(request: Request) {
         active: true,
       });
       if (insertError) {
-        await admin.auth.admin.deleteUser(userId);
+        // Invitations can refer to a previously invited identity: never delete it on failure.
+        if (invited)
+          throw new ApiError(
+            "قُبل طلب الدعوة لكن تعذر تسجيل ملف الصلاحيات. لم نحذف الحساب أو نستبدل ملفاً موجوداً؛ راجعي مسؤول المشروع قبل إعادة الدعوة.",
+            503,
+          );
+        const cleanup = await admin.auth.admin.deleteUser(userId);
+        if (cleanup.error)
+          throw new ApiError(
+            "تعذر إكمال الحساب أو تأكيد التراجع عنه. راجعي مسؤول المشروع قبل إعادة المحاولة.",
+            503,
+          );
         throw databaseError(insertError.code, insertError.message);
       }
       const { error: logError } = await admin.from("activities").insert({
@@ -139,8 +192,11 @@ export async function POST(request: Request) {
         kind: "system",
       });
       if (logError) {
-        await admin.auth.admin.deleteUser(userId);
-        throw new ApiError("تعذر توثيق إنشاء الحساب؛ تم التراجع عن العملية");
+        // Do not delete a provisioned account that might already own business records.
+        throw new ApiError(
+          "أُنشئ ملف الحساب لكن تعذر توثيق العملية في النشاط. أبقينا الحساب وبياناته؛ راجعي الفريق قبل إعادة الإنشاء.",
+          503,
+        );
       }
       return NextResponse.json({ ok: true });
     }

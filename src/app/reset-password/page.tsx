@@ -1,21 +1,38 @@
 "use client";
 import PasswordInput from "@/components/password-input";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase, supabaseConfig } from "@/lib/supabase";
+import { recoverySession } from "@/lib/recovery-auth";
+import { authFeedback } from "@/lib/auth-feedback";
+import type { Session } from "@supabase/supabase-js";
 import { Brand } from "@/components/ui";
 export default function ResetPassword() {
   const [message, setMessage] = useState(""),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false);
+  const initialization = useRef<Promise<Session | null> | null>(null);
   useEffect(() => {
-    supabase?.auth
-      .getSession()
-      .then(({ data }) => setReady(Boolean(data.session)));
-    const listener = supabase?.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || session) setReady(true);
-    });
-    return () => listener?.data.subscription.unsubscribe();
+    let alive = true;
+    if (!supabase) return;
+    initialization.current ||= recoverySession(supabase.auth, location.href);
+    initialization.current
+      .then((session) => {
+        if (!alive) return;
+        setReady(Boolean(session));
+        // Remove link credentials only after the SDK has processed them.
+        if (session) history.replaceState(null, "", location.pathname);
+      })
+      .catch((error) => {
+        if (alive) {
+          setReady(false);
+          setMessage((error as Error).message);
+          history.replaceState(null, "", location.pathname);
+        }
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
   return (
     <div
@@ -25,7 +42,7 @@ export default function ResetPassword() {
       <div className="auth-card">
         <Brand />
         <h1>بداية آمنة جديدة.</h1>
-        <p>أدخلي كلمة مرور جديدة لحسابك.</p>
+        <p>بعد قبول رابط الاستعادة أو دعوة الحساب، اختاري كلمة مرور جديدة.</p>
         {ready ? (
           <form
             onSubmit={async (e) => {
@@ -37,17 +54,38 @@ export default function ResetPassword() {
                 setBusy(false);
                 return;
               }
-              const { error } = await supabase!.auth.updateUser({
-                password: String(f.get("password")),
-              });
-              if (error)
-                setMessage("تعذر تحديث كلمة المرور. اطلبي رابطاً جديداً.");
-              else {
-                setMessage("تم تحديث كلمة المرور بنجاح.");
-                await supabase!.auth.signOut();
+              setMessage("");
+              let passwordSaved = false;
+              try {
+                if (!supabase) throw new Error();
+                const { error } = await supabase.auth.updateUser({
+                  password: String(f.get("password")),
+                });
+                if (error) {
+                  setMessage(authFeedback(error, "update"));
+                  return;
+                }
+                passwordSaved = true;
                 setReady(false);
+                setMessage(
+                  "تم حفظ كلمة المرور بنجاح. عودي إلى تسجيل الدخول واستخدميها؛ قد يحتاج الحساب الجديد قبول الدعوة وتفعيل صلاحياته.",
+                );
+                const { error: logoutError } = await supabase.auth.signOut({
+                  scope: "local",
+                });
+                if (logoutError)
+                  setMessage(
+                    "تم حفظ كلمة المرور، لكن لم يتأكد إنهاء الجلسة على هذا الجهاز. عودي إلى الموقع وتحققي من حسابك.",
+                  );
+              } catch {
+                setMessage(
+                  passwordSaved
+                    ? "تم حفظ كلمة المرور، لكن تعذر التأكد من إنهاء الجلسة على هذا الجهاز. عودي إلى الموقع وتحققي من حسابك."
+                    : authFeedback(null, "update"),
+                );
+              } finally {
+                setBusy(false);
               }
-              setBusy(false);
             }}
           >
             <label>
@@ -56,6 +94,7 @@ export default function ResetPassword() {
                 name="password"
                 required
                 minLength={10}
+                maxLength={128}
                 autoComplete="new-password"
               />
             </label>
@@ -65,6 +104,7 @@ export default function ResetPassword() {
                 name="confirm"
                 required
                 minLength={10}
+                maxLength={128}
                 autoComplete="new-password"
               />
             </label>

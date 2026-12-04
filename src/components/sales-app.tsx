@@ -1,4 +1,6 @@
 "use client";
+import PasswordRecovery from "./password-recovery";
+import { authFeedback } from "@/lib/auth-feedback";
 import PasswordInput from "@/components/password-input";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -227,7 +229,7 @@ export default function SalesApp() {
       const password = String(f.get("password"));
       if (login.includes("@")) {
         const { error } = await supabase!.auth.signInWithPassword({
-          email: login,
+          email: login.toLowerCase(),
           password,
         });
         if (error) throw error;
@@ -248,23 +250,11 @@ export default function SalesApp() {
       setAuthError(
         credentialsAccepted
           ? `تعذر تسجيل الدخول إلى مساحة العمل بعد التحقق من الحساب: ${error instanceof Error ? error.message : "راجعي تجهيز الجداول وصلاحيات الحساب."}`
-          : "تعذر تسجيل الدخول. راجعي البيانات وتفعيل الحساب.",
+          : authFeedback(error as { code?: string; status?: number }),
       );
     } finally {
       setBusy(false);
     }
-  };
-  const resetPassword = async () => {
-    const email = prompt("أدخلي البريد الإلكتروني لحساب الأدمن");
-    if (!email) return;
-    const { error } = await supabase!.auth.resetPasswordForEmail(email, {
-      redirectTo: `${location.origin}/reset-password`,
-    });
-    notify(
-      error
-        ? "تعذر إرسال رابط الاستعادة"
-        : "إذا كان البريد مسجلاً سيصلك رابط استعادة كلمة المرور",
-    );
   };
   if (supabaseConfig.error)
     return (
@@ -336,7 +326,8 @@ export default function SalesApp() {
                 autoComplete="current-password"
                 placeholder="••••••••"
                 required
-                minLength={8}
+                minLength={6}
+                maxLength={128}
               />
             </label>
             {authError && <p className="form-error">{authError}</p>}
@@ -345,9 +336,7 @@ export default function SalesApp() {
               <ArrowUpLeft size={18} />
             </button>
           </form>
-          <button className="text-btn" onClick={resetPassword}>
-            نسيتِ كلمة المرور؟
-          </button>
+          <PasswordRecovery />
           <small>ASOOM WORLDS · INFINITE WORLDS</small>
         </div>
         <div className="auth-art">

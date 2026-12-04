@@ -39,13 +39,65 @@ const profile = {
   permissions: { add: true, payment: true, delete: true, profit: true },
 };
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
+let delegatedRole = "staff";
+const colleague = {
+  ...profile,
+  id: "22222222-2222-4222-8222-222222222222",
+  name: "زميلة الاختبار",
+  username: "colleague",
+  role: "staff",
+};
 let allowLogin = false;
 let allowLoad = true;
 let cloudCalls = 0;
+let recoveryFails = true;
+let emailChangePending = "";
+let passwordUpdateFails = true;
+const authUser = {
+  id: profile.id,
+  email: "owner@example.test",
+  email_confirmed_at: "2026-01-01T00:00:00Z",
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: new Date().toISOString(),
+};
 await page.route("https://*.supabase.co/**", async (route) => {
   cloudCalls++;
   const url = new URL(route.request().url());
-  if (url.pathname.endsWith("/token")) {
+  if (url.pathname.endsWith("/recover")) {
+    assert.equal(route.request().postDataJSON().email, "owner@example.test");
+    assert.equal(url.searchParams.get("redirect_to"), `${base}/reset-password`);
+    await route.fulfill({
+      status: recoveryFails ? 429 : 200,
+      json: recoveryFails
+        ? {
+            error_code: "over_email_send_rate_limit",
+            message: "test rate limit",
+          }
+        : {},
+    });
+  } else if (url.pathname.endsWith("/user")) {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      if (body.password) {
+        await route.fulfill({
+          status: passwordUpdateFails ? 400 : 200,
+          json: passwordUpdateFails
+            ? { error_code: "weak_password", message: "test weak password" }
+            : authUser,
+        });
+        return;
+      }
+      assert.equal(body.email, "new-owner@example.test");
+      emailChangePending = body.email;
+    }
+    await route.fulfill({
+      status: 200,
+      json: { ...authUser, new_email: emailChangePending },
+    });
+  } else if (url.pathname.endsWith("/token")) {
     await route.fulfill({
       status: allowLogin ? 200 : 400,
       json: allowLogin
@@ -78,6 +130,14 @@ await page.route("https://*.supabase.co/**", async (route) => {
     });
 });
 await page.route("**/api/data", async (route) => {
+  const body = route.request().postDataJSON();
+  if (body.action === "teamRole") {
+    assert.equal(body.payload.id, colleague.id);
+    assert.ok(["admin", "staff"].includes(body.payload.role));
+    delegatedRole = body.payload.role;
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
   assert.equal(route.request().headers().authorization, `Bearer ${token}`);
   await route.fulfill({
     status: allowLoad ? 200 : 403,
@@ -91,7 +151,7 @@ await page.route("**/api/data", async (route) => {
             expenses: [],
             activities: [],
             departments: [],
-            profiles: [profile],
+            profiles: [profile, { ...colleague, role: delegatedRole }],
           },
         }
       : { error: "الحساب غير مفعّل" },
@@ -222,6 +282,27 @@ try {
       exact: true,
     });
     await submit.waitFor();
+    await page
+      .getByRole("button", { name: "نسيتِ كلمة المرور؟", exact: true })
+      .click();
+    await page.locator("[name=recoveryEmail]").fill("owner@example.test");
+    await page
+      .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
+      .click();
+    await page.getByText("تجاوز حد إرسال البريد", { exact: false }).waitFor();
+    recoveryFails = false;
+    await page
+      .getByRole("button", { name: "إرسال رابط الاستعادة", exact: true })
+      .click();
+    await page
+      .getByText("قبول الطلب لا يضمن وصول البريد", { exact: false })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "نسيتِ كلمة المرور؟", exact: true })
+      .click();
+    console.log(
+      "✓ Recovery form handles rate limits and honestly reports accepted requests without claiming delivery",
+    );
     assert.equal(await page.locator(".app-shell").count(), 0);
     await page.locator("[name=login]").fill("owner@example.test");
     const passwordInput = page.locator("[name=password]");
@@ -389,7 +470,74 @@ try {
     console.log(
       "✓ Admin bot settings save/test UX clears the token field and never stores credentials in localStorage (mock server)",
     );
+    await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page
+      .getByRole("button", { name: "منح دور أدمن كامل", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "إزالة دور الأدمن", exact: true })
+      .waitFor();
+    assert.equal(delegatedRole, "admin");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page
+      .getByRole("button", { name: "إزالة دور الأدمن", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "منح دور أدمن كامل", exact: true })
+      .waitFor();
+    assert.equal(delegatedRole, "staff");
     await page.getByRole("button", { name: "عام", exact: true }).click();
+    await page.locator("[name=accountEmail]").fill("new-owner@example.test");
+    await page
+      .getByRole("button", { name: "طلب تغيير البريد مع التأكيد", exact: true })
+      .click();
+    await page
+      .getByText("تم قبول طلب تغيير البريد، وليس تأكيده", { exact: false })
+      .waitFor();
+    assert.equal(emailChangePending, "new-owner@example.test");
+    // Exercise reset UI using this signed-in test account, on the same mocked page.
+    await page.goto(`${base}/reset-password`, { waitUntil: "networkidle" });
+    await page.locator("[name=password]").fill("new-test-password-123");
+    await page.locator("[name=confirm]").fill("different-password-123");
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور", exact: true })
+      .click();
+    await page
+      .getByText("كلمتا المرور غير متطابقتين", { exact: true })
+      .waitFor();
+    await page.locator("[name=confirm]").fill("new-test-password-123");
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور", exact: true })
+      .click();
+    await page.getByText("تعذر تحديث الحساب", { exact: false }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "حفظ كلمة المرور", exact: true })
+        .isEnabled(),
+      true,
+    );
+    passwordUpdateFails = false;
+    await page
+      .getByRole("button", { name: "حفظ كلمة المرور", exact: true })
+      .click();
+    await page
+      .getByText("تم حفظ كلمة المرور بنجاح", { exact: false })
+      .waitFor();
+    await page.goto(base, { waitUntil: "networkidle" });
+    await submit.waitFor();
+    // Sign in again to keep explicit logout coverage.
+    await page.locator("[name=login]").fill("owner@example.test");
+    await page.locator("[name=password]").fill("test-only-password");
+    await submit.click();
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الإعدادات", exact: true })
+      .click();
+    console.log(
+      "✓ Pending email change, password mismatch, rejected update retry and successful password change pass with mocked Auth",
+    );
     await page
       .getByRole("button", { name: "تسجيل الخروج", exact: true })
       .click();

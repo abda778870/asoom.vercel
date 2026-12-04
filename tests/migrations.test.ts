@@ -30,7 +30,7 @@ test("all actual migrations run once, keep records on update, protect history, a
   try {
     const migrations = readMigrations();
     const result = await applyMigrations(client, migrations);
-    assert.equal(result.applied.length, 3);
+    assert.equal(result.applied.length, migrations.length);
     await db.exec(
       "insert into public.customers(name,phone) values('محفوظ','967777777777')",
     );
@@ -46,7 +46,7 @@ test("all actual migrations run once, keep records on update, protect history, a
       applyMigrations(client, [
         ...migrations,
         {
-          name: "004_fails.sql",
+          name: "005_fails.sql",
           checksum: "test",
           sql: "create table public.partial_test(id int);select * from absent_table_for_test;",
         },
@@ -63,10 +63,10 @@ test("all actual migrations run once, keep records on update, protect history, a
     assert.equal(
       (await db.query("select * from asoom_private.schema_migrations")).rows
         .length,
-      3,
+      migrations.length,
     );
     const next = {
-      name: "004_valid.sql",
+      name: "005_valid.sql",
       checksum: "valid",
       sql: "alter table public.customers add column retained_note text",
     };
@@ -96,7 +96,10 @@ test("existing manually applied prefix needs explicit baseline, then only remain
       /untracked/,
     );
     await applyMigrations(client, migrations.slice(0, 1), { baseline: true });
-    assert.equal((await applyMigrations(client, migrations)).applied.length, 2);
+    assert.equal(
+      (await applyMigrations(client, migrations)).applied.length,
+      migrations.length - 1,
+    );
     assert.equal((await db.query("select * from customers")).rows.length, 1);
   } finally {
     await db.close();
@@ -153,4 +156,31 @@ test("both workflows retain encrypted backup before migration and stop the deplo
   }
   assert.match(initial.jobs.setup.if, /refs\/heads\/main/);
   assert.match(initial.jobs.setup.if, /SETUP/);
+});
+
+test("configuration errors identify the missing field without echoing private connection values", () => {
+  for (const [env, field] of [
+    [{}, "SUPABASE_DB_URL"],
+    [
+      { SUPABASE_DB_URL: "postgresql://user:PRIVATE_SECRET@db.test/postgres" },
+      "SUPABASE_DATABASE_HOST",
+    ],
+    [
+      {
+        SUPABASE_DB_URL: "postgresql://user:PRIVATE_SECRET@db.test/postgres",
+        SUPABASE_DATABASE_HOST: "wrong.test",
+      },
+      "does not match",
+    ],
+  ] as const) {
+    assert.throws(
+      () => databaseConfig(env),
+      (error) => {
+        assert.ok(error instanceof Error);
+        assert.ok(error.message.includes(field));
+        assert.doesNotMatch(error.message, /PRIVATE_SECRET|db.test|wrong.test/);
+        return true;
+      },
+    );
+  }
 });

@@ -127,29 +127,49 @@ export async function applyMigrations(
   }
 }
 
+export class DatabaseConfigurationError extends Error {}
 /** @param {Record<string,string|undefined>} env */
 export function databaseConfig(env = process.env) {
+  if (!env.SUPABASE_DB_URL?.trim())
+    throw new DatabaseConfigurationError(
+      "Missing GitHub Actions secret SUPABASE_DB_URL. Add the PostgreSQL connection URL privately, not the public project URL.",
+    );
+  if (!env.SUPABASE_DATABASE_HOST?.trim())
+    throw new DatabaseConfigurationError(
+      "Missing GitHub Actions repository VARIABLE SUPABASE_DATABASE_HOST. Add the hostname under Variables, not Secrets.",
+    );
   let url;
   try {
-    url = new URL(env.SUPABASE_DB_URL || "");
-    if (
-      !["postgres:", "postgresql:"].includes(url.protocol) ||
-      !url.username ||
-      !url.password ||
-      !url.hostname ||
-      !url.pathname.slice(1) ||
-      url.search ||
-      url.hash ||
-      url.port === "6543"
-    )
-      throw new Error();
-    if (url.hostname !== env.SUPABASE_DATABASE_HOST) throw new Error();
-    if (env.DATABASE_BACKUP_CONFIRMED !== "true") throw new Error();
+    url = new URL(env.SUPABASE_DB_URL.trim());
   } catch {
-    throw new Error(
-      "Database setup invalid: use a direct/session PostgreSQL URL without query parameters, matching SUPABASE_DATABASE_HOST, and a confirmed encrypted backup. Transaction pooler is not supported. No secret was logged.",
+    throw new DatabaseConfigurationError(
+      "SUPABASE_DB_URL is not a valid PostgreSQL URL. No secret value logged.",
     );
   }
+  if (
+    !["postgres:", "postgresql:"].includes(url.protocol) ||
+    !url.username ||
+    !url.password ||
+    !url.hostname ||
+    !url.pathname.slice(1) ||
+    url.search ||
+    url.hash
+  )
+    throw new DatabaseConfigurationError(
+      "SUPABASE_DB_URL must be a direct/session PostgreSQL URL with database credentials, without query/fragment. Replace password placeholders privately and URL-encode special password characters.",
+    );
+  if (url.port === "6543")
+    throw new DatabaseConfigurationError(
+      "Transaction pooler port 6543 is unsupported. Select Session pooler or Direct connection.",
+    );
+  if (url.hostname !== env.SUPABASE_DATABASE_HOST.trim())
+    throw new DatabaseConfigurationError(
+      "SUPABASE_DATABASE_HOST does not match the hostname in the connection secret. Do not include username, password, port or protocol in this repository Variable.",
+    );
+  if (env.DATABASE_BACKUP_CONFIRMED !== "true")
+    throw new DatabaseConfigurationError(
+      "Confirmed encrypted pre-migration backup is required. Do not bypass this check without a verified backup.",
+    );
   return {
     connectionString: url.toString(),
     ssl: { rejectUnauthorized: true },
@@ -187,9 +207,12 @@ async function main() {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  main().catch(() => {
-    console.error(
-      "Database migration stopped. Check configuration, reviewed migration history and SQL against a separate test database. No connection strings or database errors were logged. Do not reset/delete tables to retry.",
-    );
+  main().catch((error) => {
+    if (error instanceof DatabaseConfigurationError)
+      console.error(error.message);
+    else
+      console.error(
+        "Database migration stopped. Check configuration, reviewed migration history and SQL against a separate test database. No connection strings or database errors were logged. Do not reset/delete tables to retry.",
+      );
     process.exitCode = 1;
   });
