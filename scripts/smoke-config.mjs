@@ -301,6 +301,11 @@ try {
       exact: true,
     });
     await submit.waitFor();
+    assert.equal(
+      await page.locator('[name="login"]').inputValue(),
+      "",
+      "fresh login must not expose a prefilled owner email",
+    );
     mkdirSync(".arena/auth-review", { recursive: true });
     for (const [width, height] of [
       [320, 640],
