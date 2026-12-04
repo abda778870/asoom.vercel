@@ -127,7 +127,7 @@ await page.route("https://*.supabase.co/**", async (route) => {
             token_type: "bearer",
             user: {
               id: profile.id,
-              email: "owner@example.test",
+              email: authUser.email,
               aud: "authenticated",
               role: "authenticated",
               app_metadata: {},
@@ -148,8 +148,32 @@ await page.route("https://*.supabase.co/**", async (route) => {
       json: { message: "Unexpected mock cloud request" },
     });
 });
+await page.route("**/api/auth/staff", async (route) => {
+  const body = route.request().postDataJSON();
+  assert.equal(body.username, "staff");
+  assert.equal(body.password, "staff-test-password-123");
+  await route.fulfill({
+    status: 200,
+    json: {
+      session: { access_token: token, refresh_token: "mock-refresh-token" },
+    },
+  });
+});
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (body.action === "staff") {
+    if (body.payload.id) {
+      assert.equal(body.payload.id, colleague.id);
+      colleague.permissions = body.payload.permissions;
+    } else {
+      assert.equal(body.payload.username, "new_staff");
+      assert.equal(body.payload.password, "staff-test-password-123");
+      assert.equal(body.payload.permissions.workAdmin, true);
+      assert.equal(body.payload.email, undefined);
+    }
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
   if (body.action === "teamRole") {
     assert.equal(body.payload.id, colleague.id);
     assert.ok(["admin", "staff"].includes(body.payload.role));
@@ -175,6 +199,37 @@ await page.route("**/api/data", async (route) => {
         }
       : { error: "الحساب غير مفعّل" },
   });
+});
+let emailSendFails = true,
+  emailProofFails = true;
+await page.route("**/api/account/email", async (route) => {
+  const body = route.request().postDataJSON();
+  assert.equal(route.request().headers().authorization, `Bearer ${token}`);
+  if (body.action === "send") {
+    assert.equal(body.email, "staff-recovery@example.test");
+    await route.fulfill({
+      status: emailSendFails ? 503 : 200,
+      json: emailSendFails
+        ? { error: "إرسال رمز تأكيد البريد غير مُعدّ على الخادم" }
+        : {
+            challenge: "test-challenge",
+            message: "قبلت خدمة البريد رسالة التأكيد. البريد لم يُفعَّل بعد.",
+          },
+    });
+  } else {
+    assert.equal(body.challenge, "test-challenge");
+    assert.equal(body.code, "00123456");
+    if (!emailProofFails) authUser.email = "staff-recovery@example.test";
+    await route.fulfill({
+      status: emailProofFails ? 400 : 200,
+      json: emailProofFails
+        ? { error: "الرمز غير صحيح أو منتهي" }
+        : {
+            email: authUser.email,
+            message: "تم إثبات ملكية البريد وتفعيله للاسترداد",
+          },
+    });
+  }
 });
 let savedTelegram = false;
 await page.route("**/api/integrations/telegram", async (route) => {
@@ -610,22 +665,55 @@ try {
       "✓ Admin bot settings save/test UX clears the token field and never stores credentials in localStorage (mock server)",
     );
     await page.getByRole("button", { name: "فريق العمل", exact: true }).click();
+    await page
+      .locator(".staff-card")
+      .filter({ hasText: "زميلة الاختبار" })
+      .getByText("إدارة النظام — منفصلة عن صلاحيات العمل", { exact: true })
+      .click();
     page.once("dialog", (dialog) => dialog.accept());
     await page
-      .getByRole("button", { name: "منح دور أدمن كامل", exact: true })
+      .getByRole("button", { name: "منح إدارة النظام (حساس)", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "إزالة دور الأدمن", exact: true })
+      .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
       .waitFor();
     assert.equal(delegatedRole, "admin");
     page.once("dialog", (dialog) => dialog.accept());
     await page
-      .getByRole("button", { name: "إزالة دور الأدمن", exact: true })
+      .getByRole("button", { name: "إزالة إدارة النظام", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "منح دور أدمن كامل", exact: true })
+      .getByRole("button", { name: "منح إدارة النظام (حساس)", exact: true })
       .waitFor();
     assert.equal(delegatedRole, "staff");
+    await page
+      .getByRole("switch", {
+        name: "زميلة الاختبار: صلاحيات العمل الكاملة",
+        exact: true,
+      })
+      .click();
+    await page
+      .locator(
+        '[role="switch"][aria-label="زميلة الاختبار: إضافة وتحديث الطلبات"]:disabled',
+      )
+      .waitFor();
+    assert.equal(delegatedRole, "staff");
+    await page
+      .getByRole("button", { name: "إضافة موظفة", exact: true })
+      .click();
+    await page.locator("[name=name]").fill("موظفة جديدة");
+    await page.locator("[name=username]").fill("new_staff");
+    await page.locator("[name=password]").fill("staff-test-password-123");
+    assert.equal(await page.locator(".modal input[type=email]").count(), 0);
+    await page
+      .getByRole("switch", { name: "صلاحيات العمل الكاملة", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "إنشاء الحساب", exact: true })
+      .click();
+    await page
+      .getByText("تم إنشاء الموظف باسم المستخدم وكلمة المرور", { exact: false })
+      .waitFor();
     await page.getByRole("button", { name: "عام", exact: true }).click();
     await page.locator("[name=accountEmail]").fill("new-owner@example.test");
     await page
@@ -701,6 +789,77 @@ try {
     );
     console.log(
       "✓ Cloud login, rejected credentials/profile, permission-gated workspace and non-destructive logout pass with mocked cloud responses",
+    );
+    profile.role = "staff";
+    profile.permissions = {
+      workAdmin: true,
+      add: false,
+      payment: false,
+      delete: false,
+      profit: false,
+    };
+    authUser.email = "staff@staff.asoom.internal";
+    emailChangePending = "";
+    await page.locator("[name=login]").fill("staff");
+    await page.locator("[name=password]").fill("staff-test-password-123");
+    await submit.click();
+    await page.locator(".app-shell").waitFor();
+    await page
+      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .waitFor();
+    const recoveryEmail = page.getByLabel("بريدك للاسترداد");
+    await recoveryEmail.fill("staff-recovery@example.test");
+    await page
+      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .click();
+    await page
+      .getByText("إرسال رمز تأكيد البريد غير مُعدّ على الخادم", { exact: true })
+      .waitFor();
+    assert.equal(authUser.email, "staff@staff.asoom.internal");
+    emailSendFails = false;
+    await page
+      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .click();
+    await page.getByLabel("رمز تأكيد البريد").fill("00123456");
+    assert.equal(authUser.email, "staff@staff.asoom.internal");
+    await page
+      .getByRole("button", { name: "تأكيد البريد", exact: true })
+      .click();
+    await page.getByText("الرمز غير صحيح أو منتهي", { exact: true }).waitFor();
+    emailProofFails = false;
+    await page
+      .getByRole("button", { name: "تأكيد البريد", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "إرسال رمز التأكيد", exact: true })
+      .waitFor({ state: "hidden" });
+    assert.equal(authUser.email, "staff-recovery@example.test");
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الإعدادات", exact: true })
+      .click();
+    for (const name of ["فريق العمل", "النسخ الاحتياطي"])
+      assert.equal(
+        await page.getByRole("button", { name, exact: true }).count(),
+        0,
+      );
+    await page.getByRole("button", { name: "الأقسام", exact: true }).waitFor();
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert.equal(await page.locator(".mobile-logout").isVisible(), true);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    await page.locator(".mobile-logout").click();
+    await submit.waitFor();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
+      saved,
+    );
+    console.log(
+      "✓ Staff full work access excludes team/backups; email SMTP failure, wrong proof and verified onboarding; mobile logout pass (mocks)",
     );
   }
   assert.deepEqual(errors, []);

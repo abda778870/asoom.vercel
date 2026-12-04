@@ -1,4 +1,5 @@
 "use client";
+import { canManageWork } from "@/lib/domain";
 import { useState } from "react";
 import {
   ArrowDownLeft,
@@ -13,7 +14,6 @@ import {
   Filter,
   ImageOff,
   Layers3,
-  LogOut,
   MessageCircle,
   FileText,
   Package,
@@ -490,7 +490,7 @@ export function PaymentsView(props: ViewProps) {
       <div className="view-toolbar">
         <CurrencySelect value={currency} onChange={setCurrency} />
         <div className="button-row">
-          {profile.role === "admin" && (
+          {canManageWork(profile) && (
             <button
               className="btn secondary"
               onClick={() => open({ type: "expense" })}
@@ -532,7 +532,7 @@ export function PaymentsView(props: ViewProps) {
           .filter(
             (item) =>
               item.name !== "المصاريف الجانبية" ||
-              profile.role === "admin" ||
+              canManageWork(profile) ||
               profile.permissions.profit,
           )
           .map((item) => (
@@ -558,7 +558,7 @@ export function PaymentsView(props: ViewProps) {
           >
             سجل الدفعات <span>{payments.length}</span>
           </button>
-          {profile.role === "admin" && (
+          {canManageWork(profile) && (
             <button
               className={tab === "expenses" ? "active" : ""}
               onClick={() => setTab("expenses")}
@@ -801,7 +801,7 @@ export function ReportsView(props: ViewProps) {
   const [period, setPeriod] = useState("all");
   const since =
     period === "all" ? undefined : Date.now() - Number(period) * 86400000;
-  const canProfit = profile.role === "admin" || profile.permissions.profit;
+  const canProfit = canManageWork(profile) || profile.permissions.profit;
   const exportCsv = () => {
     const rows = [
       [
@@ -1003,10 +1003,8 @@ export function ActivityView({ data }: ViewProps) {
     </section>
   );
 }
-export function SettingsView(
-  props: ViewProps & { onLogout: () => void; onInstall: () => void },
-) {
-  const { data, profile, open, mutate, notify, onLogout, onInstall } = props;
+export function SettingsView(props: ViewProps & { onInstall: () => void }) {
+  const { data, profile, open, mutate, notify, onInstall } = props;
   const [tab, setTab] = useState("general");
   const tabs =
     profile.role === "admin"
@@ -1016,7 +1014,12 @@ export function SettingsView(
           ["team", "فريق العمل"],
           ["backup", "النسخ الاحتياطي"],
         ]
-      : [["general", "عام"]];
+      : canManageWork(profile)
+        ? [
+            ["general", "عام"],
+            ["departments", "الأقسام"],
+          ]
+        : [["general", "عام"]];
   return (
     <section className="panel settings-panel">
       <div className="list-tabs">
@@ -1075,16 +1078,6 @@ export function SettingsView(
               <span className="badge completed">Supabase</span>
             </div>
             <AccountSecurity profile={profile} />
-            <div className="setting-row">
-              <div>
-                <h4>تسجيل الخروج</h4>
-                <p>إنهاء جلستك الحالية على هذا الجهاز دون حذف بياناتك.</p>
-              </div>
-              <button className="btn secondary" onClick={onLogout}>
-                <LogOut size={16} />
-                تسجيل الخروج
-              </button>
-            </div>
           </>
         ) : tab === "departments" ? (
           <>
@@ -1187,34 +1180,63 @@ export function SettingsView(
                     />
                   )}
                 </div>
-                {p.id !== profile.id && (
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    disabled={!p.active}
-                    onClick={async () => {
-                      const role = p.role === "admin" ? "staff" : "admin";
-                      if (
-                        !confirm(
-                          role === "admin"
-                            ? `منح ${p.name} دور أدمن كامل؟ سيستطيع إدارة الفريق والنسخ والتكاملات والاطلاع على التكلفة والبيانات الحساسة.`
-                            : `إزالة دور الأدمن من ${p.name}؟ ستبقى صلاحيات الموظفة الحالية، ويمكنك تعديلها بعد التحويل.`,
-                        )
-                      )
-                        return;
-                      try {
-                        await mutate("teamRole", { id: p.id, role });
-                        notify("تم تحديث دور الحساب");
-                      } catch (error) {
-                        notify((error as Error).message);
-                      }
-                    }}
-                  >
-                    {p.role === "admin"
-                      ? "إزالة دور الأدمن"
-                      : "منح دور أدمن كامل"}
-                  </button>
+                {p.role === "staff" && (
+                  <div className="setting-row">
+                    <div>
+                      <h4>صلاحيات العمل الكاملة</h4>
+                      <p>
+                        الطلبات والعملاء والدفعات والمصاريف والأقسام والتكلفة
+                        والتقارير؛ بدون الموظفين أو النسخ أو التكاملات.
+                      </p>
+                    </div>
+                    <Toggle
+                      label={`${p.name}: صلاحيات العمل الكاملة`}
+                      checked={p.permissions.workAdmin === true}
+                      onChange={async (workAdmin) => {
+                        try {
+                          await mutate("staff", {
+                            ...p,
+                            permissions: { ...p.permissions, workAdmin },
+                          });
+                          notify("تم تحديث صلاحيات العمل دون منح إدارة النظام");
+                        } catch (e) {
+                          notify((e as Error).message);
+                        }
+                      }}
+                    />
+                  </div>
                 )}
+                <details className="extra-export">
+                  <summary>إدارة النظام — منفصلة عن صلاحيات العمل</summary>
+                  {p.id !== profile.id && (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={!p.active}
+                      onClick={async () => {
+                        const role = p.role === "admin" ? "staff" : "admin";
+                        if (
+                          !confirm(
+                            role === "admin"
+                              ? `منح ${p.name} دور أدمن كامل؟ سيستطيع إدارة الفريق والنسخ والتكاملات والاطلاع على التكلفة والبيانات الحساسة.`
+                              : `إزالة إدارة النظام من ${p.name}؟ ستبقى صلاحيات الموظفة الحالية، ويمكنك تعديلها بعد التحويل.`,
+                          )
+                        )
+                          return;
+                        try {
+                          await mutate("teamRole", { id: p.id, role });
+                          notify("تم تحديث دور الحساب");
+                        } catch (error) {
+                          notify((error as Error).message);
+                        }
+                      }}
+                    >
+                      {p.role === "admin"
+                        ? "إزالة إدارة النظام"
+                        : "منح إدارة النظام (حساس)"}
+                    </button>
+                  )}
+                </details>
                 <div className="staff-permissions">
                   {(
                     [
@@ -1228,8 +1250,14 @@ export function SettingsView(
                       <span>{label}</span>
                       <Toggle
                         label={`${p.name}: ${label}`}
-                        checked={p.permissions[key]}
-                        disabled={p.role === "admin"}
+                        checked={
+                          p.role === "admin" ||
+                          p.permissions.workAdmin === true ||
+                          p.permissions[key]
+                        }
+                        disabled={
+                          p.role === "admin" || p.permissions.workAdmin === true
+                        }
                         onChange={async (value) => {
                           try {
                             await mutate("staff", {

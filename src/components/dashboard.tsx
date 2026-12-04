@@ -1,4 +1,5 @@
 "use client";
+import { canManageWork } from "@/lib/domain";
 import { useState } from "react";
 import {
   ArrowUpLeft,
@@ -154,7 +155,7 @@ export default function Dashboard(props: ViewProps) {
           ]
             .filter(
               (x) =>
-                profile.role === "admin" ||
+                canManageWork(profile) ||
                 (x.type === "expense"
                   ? false
                   : x.type === "payment"
@@ -223,7 +224,7 @@ export default function Dashboard(props: ViewProps) {
           {
             label: "صافي الربح",
             value:
-              profile.role === "admin" || profile.permissions.profit
+              canManageWork(profile) || profile.permissions.profit
                 ? money(stats.profit)
                 : "••••",
             icon: TrendingUp,

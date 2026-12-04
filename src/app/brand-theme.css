@@ -1439,3 +1439,32 @@ td,
   border: 1px solid #ded1df;
   border-radius: 12px;
 }
+.sidebar-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #e4d8df;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #fffaf8;
+  color: #805d78;
+  cursor: pointer;
+}
+.sidebar-logout:hover {
+  background: #f3eaf1;
+}
+.mobile-logout {
+  display: none;
+}
+@media (max-width: 800px) {
+  .mobile-logout {
+    display: grid;
+    min-width: 44px;
+    min-height: 44px;
+    place-items: center;
+  }
+}
