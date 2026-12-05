@@ -2,6 +2,7 @@
 import { canManageWork } from "@/lib/domain";
 import OrderItemsEditor, { draftTotal } from "./order-items-editor";
 import { ItemDraft, PricingMode, prepareItemDrafts } from "@/lib/order-items";
+import { TrashButton } from "./recycle-bin";
 import PasswordInput from "@/components/password-input";
 import { FormEvent, ReactNode, useRef, useState } from "react";
 import {
@@ -14,7 +15,6 @@ import {
   Package,
   Plus,
   ShieldCheck,
-  Trash2,
   UploadCloud,
   Wallet,
   X,
@@ -901,8 +901,7 @@ function Invoice({
   const paid = paidFor(order.id, data.payments),
     due = remaining(order, data.payments);
   const canEdit = canManageWork(profile) || profile.permissions.add,
-    canPay = canManageWork(profile) || profile.permissions.payment,
-    canDelete = canManageWork(profile) || profile.permissions.delete;
+    canPay = canManageWork(profile) || profile.permissions.payment;
   return (
     <>
       <div className="invoice-sheet" ref={ref}>
@@ -1106,28 +1105,15 @@ function Invoice({
             ))}
         </div>
       )}
-      {canDelete && (
-        <div className="invoice-danger">
-          <button
-            onClick={async () => {
-              if (
-                !confirm(`حذف الطلب #AS-${order.number} وجميع دفعاته نهائياً؟`)
-              )
-                return;
-              try {
-                await mutate("deleteOrder", { id: order.id });
-                notify("تم حذف الطلب");
-                onClose();
-              } catch (e) {
-                notify((e as Error).message);
-              }
-            }}
-          >
-            <Trash2 size={15} />
-            حذف الطلب
-          </button>
-        </div>
-      )}
+      <div className="invoice-danger">
+        <TrashButton
+          props={{ data, profile, mutate, notify }}
+          kind="order"
+          id={order.id}
+          title={`الطلب #AS-${order.number}`}
+          onDone={onClose}
+        />
+      </div>
     </>
   );
 }

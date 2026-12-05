@@ -97,6 +97,18 @@ export async function flushGarbage() {
       .eq("path", path)
       .maybeSingle();
     if (!hasConfirmedArchive(archive, archiveError)) continue;
+    // A path may be shared/reused by another live OR trashed record. Trash is reversible.
+    const [orders, payments] = await Promise.all([
+      admin.from("orders").select("id").eq("image", path).limit(1),
+      admin.from("payments").select("id").eq("receipt", path).limit(1),
+    ]);
+    if (
+      orders.error ||
+      payments.error ||
+      orders.data?.length ||
+      payments.data?.length
+    )
+      continue;
     const { error } = await admin.storage.from("sales-media").remove([path]);
     if (!error) {
       await admin.from("media_gc").delete().eq("path", path);

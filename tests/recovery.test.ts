@@ -70,6 +70,7 @@ async function setup(db: PGlite, id: string) {
     "006_remove_staff_safely.sql",
     "007_email_settings.sql",
     "008_order_items_and_initial_receipt.sql",
+    "009_recycle_bin.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await db.query("insert into auth.users values($1)", [id]);
@@ -161,6 +162,40 @@ test("encrypted text-only snapshot restores into a different empty database atom
         currency,
       });
     }
+    const trashCustomer = crypto.randomUUID(),
+      trashOrder = crypto.randomUUID();
+    await command(source, "customer", {
+      id: trashCustomer,
+      name: "عميل مخفي",
+      phone: "967777222333",
+      tag: "trusted",
+    });
+    await command(source, "order", {
+      id: trashOrder,
+      customerId: trashCustomer,
+      departmentId: dept,
+      product: "طلب مخفي",
+      quantity: 1,
+      total: 50,
+      currency: "SAR",
+      status: "pending",
+      paymentMethod: "deposit",
+      initialPaid: 10,
+      image: path,
+    });
+    const trashPayment = (
+      await source.query<{ data: AppData }>("select load_app()->'data' data")
+    ).rows[0].data.payments.find((p) => p.orderId === trashOrder)!;
+    await source.exec(
+      `reset role;update profiles set permissions='{"workAdmin":true}' where id='${staff}';`,
+    );
+    await act(source, staff);
+    for (const [kind, id] of [
+      ["payment", trashPayment.id],
+      ["order", trashOrder],
+      ["customer", trashCustomer],
+    ])
+      await command(source, "trash", { kind, id });
     await source.exec("reset role");
     await source.exec(
       `update orders set created_by='${staff}';update payments set receipt=(select path from media_archive limit 1);`,
@@ -236,6 +271,18 @@ test("encrypted text-only snapshot restores into a different empty database atom
     );
     // Old v2 bundles have neither new column; actual restore must retain their totals.
     const legacy = structuredClone(decoded);
+    for (const rows of [
+      legacy.customers,
+      legacy.orders,
+      legacy.payments,
+      legacy.expenses,
+      legacy.activities,
+    ])
+      for (const row of rows) {
+        delete row.deleted_at;
+        delete row.deleted_by;
+        delete row.is_recycle_audit;
+      }
     for (const row of legacy.orders) {
       delete row.items;
       delete row.pricing_mode;
@@ -249,7 +296,7 @@ test("encrypted text-only snapshot restores into a different empty database atom
       items: null;
       pricing_mode: string;
     }>("select items,pricing_mode from orders");
-    assert.equal(legacyRows.rows.length, 3);
+    assert.equal(legacyRows.rows.length, 4);
     assert.ok(
       legacyRows.rows.every(
         (row) => row.items === null && row.pricing_mode === "manual",
@@ -290,6 +337,26 @@ test("encrypted text-only snapshot restores into a different empty database atom
       b.orders.map((o) => [o.id, o.items, o.pricingMode]),
       a.orders.map((o) => [o.id, o.items, o.pricingMode]),
     );
+    assert.equal(b.trash!.length, 3);
+    assert.ok(b.trash!.every((row) => row.deletedBy === "موظفة تاريخية"));
+    assert.deepEqual(
+      b.trash!.map((r) => [r.id, r.kind, r.deletedAt]),
+      a.trash!.map((r) => [r.id, r.kind, r.deletedAt]),
+    );
+    assert.ok(!b.orders.some((o) => o.id === trashOrder));
+    await command(target, "restore", { kind: "customer", id: trashCustomer });
+    await command(target, "restore", { kind: "order", id: trashOrder });
+    await command(target, "restore", { kind: "payment", id: trashPayment.id });
+    const restored = (
+      await target.query<{ data: AppData }>("select load_app()->'data' data")
+    ).rows[0].data;
+    assert.equal(
+      restored.payments.find((p) => p.id === trashPayment.id)?.amount,
+      10,
+    );
+    const badTrash = structuredClone(snapshot);
+    badTrash.orders[0].deleted_at = "not a date";
+    assert.throws(() => validateSnapshot(badTrash));
     const invalidItems = structuredClone(snapshot);
     invalidItems.orders[0].total = 999;
     assert.throws(() => validateSnapshot(invalidItems));

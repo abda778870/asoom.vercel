@@ -4,6 +4,7 @@ import {
   adminClient,
   ApiError,
   authenticate,
+  databaseError,
   errorResponse,
 } from "@/lib/server";
 import { readTelegramSettings } from "@/lib/telegram-settings";
@@ -59,10 +60,13 @@ export async function POST(request: Request) {
     if (invoice) {
       const { data: order, error } = await admin
         .from("orders")
-        .select("id")
+        .select("id,customers!inner(deleted_at)")
         .eq("id", orderId)
+        .is("deleted_at", null)
+        .is("customers.deleted_at", null)
         .maybeSingle();
-      if (error || !order) throw new ApiError("الطلب غير موجود");
+      if (error) throw databaseError(error.code, error.message);
+      if (!order) throw new ApiError("الطلب غير موجود");
     }
     const { connection } = await readTelegramSettings();
     if (!connection)
