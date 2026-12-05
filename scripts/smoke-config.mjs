@@ -143,6 +143,13 @@ const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authen
 let delegatedRole = "staff";
 let invoiceCase = false;
 const savedOrders = [];
+const trashRows = [];
+let orderInTrash = false,
+  orderPurged = false,
+  restoreFails = true,
+  purgeFails = true,
+  trashCalls = 0;
+
 let uploadFails = false;
 await page.route("**/api/upload", async (route) => {
   await route.fulfill({
@@ -279,6 +286,49 @@ await page.route("**/api/auth/staff", async (route) => {
 });
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (["trash", "restore", "purge"].includes(body.action)) {
+    assert.equal(body.payload.kind, "order");
+    assert.equal(body.payload.id, "40000000-0000-4000-8000-000000000002");
+    if (body.action === "trash") {
+      trashCalls++;
+      orderInTrash = true;
+      trashRows.push({
+        id: body.payload.id,
+        kind: "order",
+        title: "#AS-1001 · منتج الفاتورة",
+        deletedAt: "2026-11-28T11:00:00Z",
+        deletedBy: profile.name,
+        amount: 100,
+        currency: "SAR",
+        orderCount: 0,
+        paymentCount: 0,
+        blockedReason: null,
+      });
+    } else if (body.action === "restore" && restoreFails) {
+      await route.fulfill({
+        status: 400,
+        json: { error: "تعذر الاسترجاع؛ السجل محفوظ في السلة" },
+      });
+      return;
+    } else if (body.action === "purge") {
+      assert.equal(profile.role, "admin");
+      assert.equal(body.payload.confirmation, "حذف نهائي");
+      if (purgeFails) {
+        await route.fulfill({
+          status: 400,
+          json: { error: "تعذر الحذف النهائي؛ السجل محفوظ في السلة" },
+        });
+        return;
+      }
+      orderPurged = true;
+      trashRows.length = 0;
+    } else {
+      orderInTrash = false;
+      trashRows.length = 0;
+    }
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
   if (["order", "editOrder"].includes(body.action)) {
     savedOrders.push(body);
     await route.fulfill({ status: 200, json: { ok: true } });
@@ -324,6 +374,7 @@ await page.route("**/api/data", async (route) => {
       ? {
           profile,
           data: {
+            trash: trashRows,
             customers: invoiceCase
               ? [
                   {
@@ -335,42 +386,43 @@ await page.route("**/api/data", async (route) => {
                   },
                 ]
               : [],
-            orders: invoiceCase
-              ? [
-                  {
-                    id: "40000000-0000-4000-8000-000000000002",
-                    number: 1001,
-                    customerId: "c1",
-                    departmentId: "d1",
-                    product: "منتج الفاتورة",
-                    details: "",
-                    batch: "",
-                    items: [
-                      {
-                        name: "ألماس 23",
-                        details: "تفاصيل حرة",
-                        quantity: 2,
-                        unitPrice: 25,
-                      },
-                      {
-                        name: "منتج ثان",
-                        details: "",
-                        quantity: 1,
-                        unitPrice: 50,
-                      },
-                    ],
-                    pricingMode: "per_item",
-                    quantity: 3,
-                    total: 100,
-                    cost: 60,
-                    currency: "SAR",
-                    status: "pending",
-                    paymentMethod: "delivery",
-                    createdAt: "2026-11-28T10:00:00Z",
-                    createdBy: profile.name,
-                  },
-                ]
-              : [],
+            orders:
+              invoiceCase && !orderInTrash && !orderPurged
+                ? [
+                    {
+                      id: "40000000-0000-4000-8000-000000000002",
+                      number: 1001,
+                      customerId: "c1",
+                      departmentId: "d1",
+                      product: "منتج الفاتورة",
+                      details: "",
+                      batch: "",
+                      items: [
+                        {
+                          name: "ألماس 23",
+                          details: "تفاصيل حرة",
+                          quantity: 2,
+                          unitPrice: 25,
+                        },
+                        {
+                          name: "منتج ثان",
+                          details: "",
+                          quantity: 1,
+                          unitPrice: 50,
+                        },
+                      ],
+                      pricingMode: "per_item",
+                      quantity: 3,
+                      total: 100,
+                      cost: 60,
+                      currency: "SAR",
+                      status: "pending",
+                      paymentMethod: "delivery",
+                      createdAt: "2026-11-28T10:00:00Z",
+                      createdBy: profile.name,
+                    },
+                  ]
+                : [],
             payments: [],
             expenses: [],
             activities: [],
@@ -1462,6 +1514,122 @@ try {
     );
     console.log(
       "✓ Mobile multi-item editor, free-text optional details, exact computed pricing, manual total, initial receipt and failed-upload no-save pass (mocks)",
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    const trashOrderButton = page.getByRole("button", {
+      name: "نقل الطلب #AS-1001 إلى السلة",
+      exact: true,
+    });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await trashOrderButton.click();
+    assert.equal(trashCalls, 0);
+    page.once("dialog", (dialog) => dialog.accept());
+    await trashOrderButton.click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(trashCalls, 1);
+    assert.equal(
+      await page
+        .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+        .count(),
+      0,
+    );
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سلة المحذوفات", exact: false })
+      .click();
+    await page.locator(".trash-card").waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "حذف نهائي", exact: true })
+        .count(),
+      0,
+      "Staff cannot purge",
+    );
+    await checkPageLayout("recycle bin");
+    await page.getByLabel("البحث في سلة المحذوفات").fill("غير موجود");
+    await page.getByText("لا توجد سجلات مطابقة", { exact: true }).waitFor();
+    await page.getByLabel("البحث في سلة المحذوفات").fill("");
+    await page.getByRole("button", { name: "استرجاع", exact: true }).click();
+    await page
+      .getByText("تعذر الاسترجاع؛ السجل محفوظ في السلة", { exact: false })
+      .waitFor();
+    assert.equal(await page.locator(".trash-card").count(), 1);
+    restoreFails = false;
+    await page.getByRole("button", { name: "استرجاع", exact: true }).click();
+    await page.getByText("سلة المحذوفات فارغة", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الطلبات", exact: false })
+      .click();
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page
+      .getByRole("button", {
+        name: "نقل الطلب #AS-1001 إلى السلة",
+        exact: true,
+      })
+      .click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    profile.role = "admin";
+    await page.reload({ waitUntil: "networkidle" });
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سلة المحذوفات", exact: false })
+      .click();
+    await page.getByRole("button", { name: "حذف نهائي", exact: true }).click();
+    await page.screenshot({
+      path: ".arena/auth-review/recycle-bin-confirm-mobile.png",
+    });
+    let purgeDialog = page.getByRole("dialog", {
+      name: "تأكيد الحذف النهائي",
+      exact: true,
+    });
+    await checkDialogLayout(purgeDialog, "purge-confirmation");
+    assert.equal(
+      await purgeDialog
+        .getByRole("button", { name: "حذف نهائي", exact: true })
+        .isDisabled(),
+      true,
+    );
+    await purgeDialog
+      .getByRole("button", { name: "إلغاء", exact: true })
+      .click();
+    assert.equal(await page.locator(".trash-card").count(), 1);
+    await page.getByRole("button", { name: "حذف نهائي", exact: true }).click();
+    purgeDialog = page.getByRole("dialog", {
+      name: "تأكيد الحذف النهائي",
+      exact: true,
+    });
+    await purgeDialog.getByLabel("عبارة تأكيد الحذف النهائي").fill("حذف نهائي");
+    await purgeDialog
+      .getByRole("button", { name: "حذف نهائي", exact: true })
+      .click();
+    await purgeDialog
+      .getByRole("alert")
+      .filter({ hasText: "تعذر الحذف النهائي" })
+      .waitFor();
+    assert.equal(await page.locator(".trash-card").count(), 1);
+    purgeFails = false;
+    await purgeDialog
+      .getByRole("button", { name: "حذف نهائي", exact: true })
+      .click();
+    await purgeDialog.waitFor({ state: "detached" });
+    await page.getByText("سلة المحذوفات فارغة", { exact: true }).waitFor();
+    await page.reload({ waitUntil: "networkidle" });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سلة المحذوفات", exact: false })
+      .click();
+    await page.getByText("سلة المحذوفات فارغة", { exact: true }).waitFor();
+    console.log(
+      "✓ Recycle bin sidebar, cancel/trash, staff restore with retry, admin-only typed permanent deletion with cancel/failure/retry, persisted reload and mobile sizing pass (mocks)",
     );
     await page.setViewportSize({ width: 360, height: 740 });
     assert.equal(await page.locator(".mobile-logout").isVisible(), true);

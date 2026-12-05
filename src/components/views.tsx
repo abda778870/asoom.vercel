@@ -1,4 +1,5 @@
 "use client";
+import { TrashButton, canRecycle } from "./recycle-bin";
 import { itemSearchText } from "@/lib/order-items";
 import { canManageWork } from "@/lib/domain";
 import { useRef, useState } from "react";
@@ -440,6 +441,12 @@ export function CustomersView(props: ViewProps) {
                   )}
                 </div>
               </div>
+              <TrashButton
+                props={props}
+                kind="customer"
+                id={c.id}
+                title={`العميل ${c.name}`}
+              />
               <div className="customer-card-actions">
                 <button
                   className="btn secondary"
@@ -582,6 +589,7 @@ export function PaymentsView(props: ViewProps) {
                     <th>التاريخ</th>
                     <th>بواسطة</th>
                     <th>السند</th>
+                    {canRecycle(profile, "payment") && <th>الإجراءات</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -622,6 +630,16 @@ export function PaymentsView(props: ViewProps) {
                             <span className="muted">بدون سند</span>
                           )}
                         </td>
+                        {canRecycle(profile, "payment") && (
+                          <td>
+                            <TrashButton
+                              props={props}
+                              kind="payment"
+                              id={p.id}
+                              title={`دفعة الطلب #AS-${o.number}`}
+                            />
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -640,6 +658,7 @@ export function PaymentsView(props: ViewProps) {
                   <th>المبلغ</th>
                   <th>التاريخ</th>
                   <th>بواسطة</th>
+                  {canRecycle(profile, "expense") && <th>الإجراءات</th>}
                 </tr>
               </thead>
               <tbody>
@@ -653,6 +672,16 @@ export function PaymentsView(props: ViewProps) {
                       </td>
                       <td>{dateLabel(e.createdAt)}</td>
                       <td>{e.createdBy}</td>
+                      {canRecycle(profile, "expense") && (
+                        <td>
+                          <TrashButton
+                            props={props}
+                            kind="expense"
+                            id={e.id}
+                            title={`المصروف ${e.title}`}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
               </tbody>
@@ -946,7 +975,8 @@ export function ReportsView(props: ViewProps) {
     </>
   );
 }
-export function ActivityView({ data }: ViewProps) {
+export function ActivityView(props: ViewProps) {
+  const { data } = props;
   const [q, setQ] = useState("");
   const activities = data.activities.filter((a) =>
     `${a.user} ${a.text}`.includes(q),
@@ -985,12 +1015,22 @@ export function ActivityView({ data }: ViewProps) {
                 }).format(new Date(a.createdAt))}
               </small>
             </div>
+            {!a.protected && (
+              <TrashButton
+                props={props}
+                kind="activity"
+                id={a.id}
+                title="سجل النشاط"
+              />
+            )}
             <span className="timeline-badge">
-              {a.kind === "payment"
-                ? "عملية مالية"
-                : a.kind === "order"
-                  ? "طلب جديد"
-                  : "تحديث"}
+              {a.protected
+                ? "حماية السلة"
+                : a.kind === "payment"
+                  ? "عملية مالية"
+                  : a.kind === "order"
+                    ? "طلب جديد"
+                    : "تحديث"}
             </span>
           </div>
         ))}

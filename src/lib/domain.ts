@@ -10,7 +10,8 @@ export type Page =
   | "batches"
   | "reports"
   | "activity"
-  | "settings";
+  | "settings"
+  | "trash";
 export type Permissions = {
   workAdmin?: boolean;
   add: boolean;
@@ -79,13 +80,29 @@ export interface Expense {
   createdBy: string;
 }
 export interface Activity {
+  protected?: boolean;
   id: string;
   text: string;
   user: string;
   createdAt: string;
   kind: "order" | "payment" | "system";
 }
+export type TrashKind =
+  "order" | "customer" | "payment" | "expense" | "activity";
+export interface TrashRecord {
+  id: string;
+  kind: TrashKind;
+  title: string;
+  deletedAt: string;
+  deletedBy: string;
+  amount: number | null;
+  currency: Currency | null;
+  orderCount: number;
+  paymentCount: number;
+  blockedReason: string | null;
+}
 export interface AppData {
+  trash?: TrashRecord[];
   integration?: { telegramConfigured: boolean; pendingImages: number };
   orders: Order[];
   customers: Customer[];

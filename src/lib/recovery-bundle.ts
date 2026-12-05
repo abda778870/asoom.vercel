@@ -46,6 +46,27 @@ export function validateSnapshot(value: unknown): RecoverySnapshot {
     )
       throw new Error("نسخة ناقصة أو أكبر من حدود الاسترجاع من الواجهة.");
   }
+  for (const row of [
+    ...data.customers,
+    ...data.orders,
+    ...data.payments,
+    ...data.expenses,
+    ...data.activities,
+  ]) {
+    if (
+      row.deleted_at != null &&
+      (typeof row.deleted_at !== "string" ||
+        !Number.isFinite(Date.parse(row.deleted_at)))
+    )
+      throw new Error("تاريخ سلة المحذوفات غير صالح في النسخة");
+    if (
+      row.deleted_by != null &&
+      (typeof row.deleted_by !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(row.deleted_by) ||
+        row.deleted_at == null)
+    )
+      throw new Error("بيانات حذف غير صالحة في النسخة");
+  }
   for (const order of data.orders) {
     const mode = order.pricing_mode ?? "manual";
     if (mode !== "manual" && mode !== "per_item")

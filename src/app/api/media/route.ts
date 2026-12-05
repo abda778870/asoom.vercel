@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { adminClient, ApiError, errorResponse } from "@/lib/server";
+import {
+  adminClient,
+  ApiError,
+  errorResponse,
+  databaseError,
+} from "@/lib/server";
 import { verifyMediaTicket } from "@/lib/media-tickets";
 import { readTelegramSettings } from "@/lib/telegram-settings";
 import { telegramRequest } from "@/lib/telegram-client";
@@ -23,16 +28,13 @@ export async function GET(request: Request) {
       .eq("id", ticket.userId)
       .maybeSingle();
     if (profileError || !profile?.active) throw new ApiError("غير مصرح", 403);
-    const [orders, payments] = await Promise.all([
-      admin.from("orders").select("id").eq("image", ticket.path).limit(1),
-      admin.from("payments").select("id").eq("receipt", ticket.path).limit(1),
-    ]);
-    if (
-      orders.error ||
-      payments.error ||
-      (!orders.data?.length && !payments.data?.length)
-    )
-      throw new ApiError("المرفق غير مرتبط بسجل متاح", 404);
+    const available = await admin.rpc("media_record_available", {
+      media_path: ticket.path,
+      viewer: ticket.userId,
+    });
+    if (available.error)
+      throw databaseError(available.error.code, available.error.message);
+    if (!available.data) throw new ApiError("المرفق غير مرتبط بسجل متاح", 404);
     const { data: media, error } = await admin
       .from("media_archive")
       .select("file_id,bot_id,mime_type")

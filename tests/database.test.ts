@@ -1,6 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { totals } from "../src/lib/domain";
 import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite();
 const admin = "00000000-0000-4000-8000-000000000001",
@@ -52,6 +53,9 @@ before(async () => {
       "supabase/migrations/008_order_items_and_initial_receipt.sql",
       "utf8",
     ),
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/009_recycle_bin.sql", "utf8"),
   );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
@@ -434,6 +438,10 @@ test("full work staff can manage business, but cannot manage staff, roles, backu
   await assert.rejects(() => db.query("select export_recovery()"));
   await assert.rejects(() => db.query("select * from integration_settings"));
   await command("deleteOrder", { id });
+  await assert.rejects(() => command("deleteDepartment", { id: dept }));
+  await act(admin);
+  await command("purge", { kind: "order", id, confirmation: "حذف نهائي" });
+  await act(staff);
   await command("deleteDepartment", { id: dept });
   await db.exec(
     `reset role;update profiles set permissions='{"workAdmin":false,"add":false,"payment":false,"delete":false,"profit":false}' where id='${staff}'`,
@@ -779,4 +787,377 @@ test("multi-product pricing and initial receipt are atomic, owned, confirmed, an
     initialPaid: 0,
     initialReceipt: undefined,
   });
+});
+
+async function recycleFixture(initialPaid = 30) {
+  await act(admin);
+  const c = crypto.randomUUID(),
+    o = crypto.randomUUID();
+  await command("customer", {
+    id: c,
+    name: "عميل السلة",
+    phone: "967777000111",
+    city: "عدن",
+    tag: "trusted",
+  });
+  await command("order", {
+    id: o,
+    customerId: c,
+    departmentId: department,
+    product: "طلب السلة",
+    quantity: 1,
+    total: 100,
+    cost: 60,
+    currency: "SAR",
+    status: "pending",
+    paymentMethod: "deposit",
+    initialPaid,
+  });
+  const data = (
+    await db.query<{ data: import("../src/lib/domain").AppData }>(
+      "select load_app()->'data' data",
+    )
+  ).rows[0].data;
+  return { c, o, p: data.payments.find((p) => p.orderId === o)?.id };
+}
+async function visibleData() {
+  await act(admin);
+  return (
+    await db.query<{ data: import("../src/lib/domain").AppData }>(
+      "select load_app()->'data' data",
+    )
+  ).rows[0].data;
+}
+test("trash is reversible, financial totals exclude inherited deletions, and legacy deleteOrder is never permanent", async () => {
+  const { c, o, p } = await recycleFixture();
+  const baseline = totals(await visibleData(), "SAR");
+  await command("trash", { kind: "payment", id: p });
+  let data = await visibleData();
+  assert.ok(!data.payments.some((x) => x.id === p));
+  assert.ok(data.trash!.some((x) => x.id === p));
+  await command("deleteOrder", { id: o });
+  data = await visibleData();
+  assert.equal(totals(data, "SAR").sales, baseline.sales - 100);
+  assert.equal(totals(data, "SAR").paid, baseline.paid - 30);
+  assert.equal(totals(data, "SAR").profit, baseline.profit - 40);
+  assert.ok(!data.orders.some((x) => x.id === o));
+  assert.ok(data.trash!.some((x) => x.id === o));
+  await command("trash", { kind: "customer", id: c });
+  await assert.rejects(
+    () => command("restore", { kind: "order", id: o }),
+    /العميل/,
+  );
+  await assert.rejects(
+    () => command("restore", { kind: "payment", id: p }),
+    /العميل/,
+  );
+  await assert.rejects(() => command("payment", { orderId: o, amount: 1 }));
+  await assert.rejects(() => command("status", { id: o, status: "shipping" }));
+  await assert.rejects(() =>
+    command("customer", {
+      id: c,
+      name: "تجاوز السلة",
+      phone: "967777000111",
+      tag: "trusted",
+    }),
+  );
+  await assert.rejects(() =>
+    command("order", {
+      customerId: c,
+      departmentId: department,
+      product: "ممنوع",
+      quantity: 1,
+      total: 5,
+      currency: "SAR",
+      status: "pending",
+      paymentMethod: "delivery",
+      initialPaid: 0,
+    }),
+  );
+  await command("restore", { kind: "customer", id: c });
+  data = await visibleData();
+  assert.ok(!data.orders.some((x) => x.id === o));
+  await command("restore", { kind: "order", id: o });
+  data = await visibleData();
+  assert.ok(data.orders.some((x) => x.id === o));
+  assert.ok(!data.payments.some((x) => x.id === p));
+  await command("restore", { kind: "payment", id: p });
+  data = await visibleData();
+  assert.equal(data.payments.find((x) => x.id === p)?.amount, 30);
+  assert.ok(!data.trash!.some((x) => [c, o, p].includes(x.id)));
+  await command("trash", { kind: "customer", id: c });
+  data = await visibleData();
+  assert.ok(!data.customers.some((x) => x.id === c));
+  assert.ok(!data.orders.some((x) => x.id === o));
+  assert.ok(!data.payments.some((x) => x.id === p));
+  await command("restore", { kind: "customer", id: c });
+  data = await visibleData();
+  assert.ok(data.orders.some((x) => x.id === o));
+  assert.ok(data.payments.some((x) => x.id === p));
+  await db.exec("reset role");
+  assert.ok(
+    (await db.query("select id from orders where id=$1", [o])).rows.length,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select path from media_gc where path like '%trash-fixture%'",
+      )
+    ).rows.length,
+    0,
+  );
+});
+test("payment restore cannot overpay; currency stays locked while deleted payments could be restored", async () => {
+  const { o, p } = await recycleFixture(80);
+  await command("trash", { kind: "payment", id: p });
+  await command("payment", { orderId: o, amount: 40 });
+  await assert.rejects(
+    () => command("restore", { kind: "payment", id: p }),
+    /سيتجاوز/,
+  );
+  let data = await visibleData();
+  assert.equal(
+    data.payments
+      .filter((x) => x.orderId === o)
+      .reduce((s, p) => s + p.amount, 0),
+    40,
+  );
+  const edit = {
+    id: o,
+    product: "طلب السلة",
+    quantity: 1,
+    total: 100,
+    cost: 60,
+    currency: "USD",
+  };
+  await assert.rejects(() => command("editOrder", edit), /العملة/);
+  const recent = data.payments.find((x) => x.orderId === o)!;
+  await command("trash", { kind: "payment", id: recent.id });
+  await assert.rejects(() => command("editOrder", edit), /العملة/);
+  await command("restore", { kind: "payment", id: p });
+  data = await visibleData();
+  assert.equal(data.payments.find((x) => x.id === p)?.amount, 80);
+});
+test("purge requires admin, exact confirmation and trash state; parent purge removes descendants, never unrelated records", async () => {
+  const { c, o, p } = await recycleFixture();
+  await assert.rejects(
+    () =>
+      command("purge", { kind: "customer", id: c, confirmation: "حذف نهائي" }),
+    /ليس في سلة/,
+  );
+  await command("trash", { kind: "customer", id: c });
+  await assert.rejects(() =>
+    command("purge", { kind: "customer", id: c, confirmation: "yes" }),
+  );
+  const before = await visibleData();
+  assert.equal(before.trash!.find((x) => x.id === c)?.orderCount, 1);
+  assert.equal(before.trash!.find((x) => x.id === c)?.paymentCount, 1);
+  await command("purge", {
+    kind: "customer",
+    id: c,
+    confirmation: "حذف نهائي",
+  });
+  await db.exec("reset role");
+  for (const [table, id] of [
+    ["customers", c],
+    ["orders", o],
+    ["payments", p],
+  ])
+    assert.equal(
+      (await db.query(`select id from ${table} where id=$1`, [id!])).rows
+        .length,
+      0,
+    );
+  assert.equal(
+    (await db.query("select id from orders where id=$1", [order])).rows.length,
+    1,
+  );
+  await act(admin);
+  await assert.rejects(() => command("restore", { kind: "customer", id: c }));
+});
+test("recycle permissions and safe audit deny hidden expenses, forged kinds, non-admin activity/purge and inactive accounts", async () => {
+  const { o, p } = await recycleFixture();
+  await command("expense", {
+    title: "مصروف السلة",
+    amount: 5,
+    currency: "USD",
+  });
+  const expense = (await visibleData()).expenses.find(
+    (e) => e.title === "مصروف السلة",
+  )!;
+  await command("trash", { kind: "expense", id: expense.id });
+  const protectedAudit = (await visibleData()).activities.find(
+    (a) => a.protected,
+  )!;
+  await assert.rejects(
+    () => command("trash", { kind: "activity", id: protectedAudit.id }),
+    /حماية/,
+  );
+  const normalActivity = (await visibleData()).activities.find(
+    (a) => !a.protected,
+  )!;
+  await command("trash", { kind: "activity", id: normalActivity.id });
+  await command("restore", { kind: "activity", id: normalActivity.id });
+  const actor = crypto.randomUUID();
+  await db.exec("reset role");
+  await db.query("insert into auth.users values($1)", [actor]);
+  await db.query(
+    "insert into profiles(id,name,username,role,permissions) values($1,'محدود',$2,'staff','{\"delete\":true,\"payment\":false}')",
+    [actor, `trash_${actor.slice(0, 8)}`],
+  );
+  await act(actor);
+  await assert.rejects(() => command("trash", { kind: "payment", id: p }));
+  await assert.rejects(() =>
+    command("restore", { kind: "expense", id: expense.id }),
+  );
+  await assert.rejects(() =>
+    command("trash", { kind: "activity", id: normalActivity.id }),
+  );
+  await command("trash", { kind: "order", id: o });
+  const permitted = (
+    await db.query<{ data: import("../src/lib/domain").AppData }>(
+      "select load_app()->'data' data",
+    )
+  ).rows[0].data;
+  assert.ok(permitted.orders.every((x) => x.cost === null));
+  assert.ok(
+    !permitted.trash!.some(
+      (x) =>
+        x.kind === "expense" || x.kind === "activity" || x.kind === "payment",
+    ),
+  );
+  await assert.rejects(() =>
+    command("purge", { kind: "order", id: o, confirmation: "حذف نهائي" }),
+  );
+  await assert.rejects(() =>
+    command("trash", { kind: "profiles;drop table orders", id: actor }),
+  );
+  await db.exec("reset role");
+  await db.query("update profiles set active=false where id=$1", [actor]);
+  await act(actor);
+  await assert.rejects(() => db.query("select load_recycle_bin()"));
+  await db.exec("reset role;set role anon");
+  await assert.rejects(() => db.query("select load_recycle_bin()"));
+  await assert.rejects(() =>
+    db.query("select recycle_record('trash','order',$1,'')", [o]),
+  );
+});
+test("trash preserves media; hidden paths are unavailable; purge checks archival and queues only unshared attachments", async () => {
+  const { o, p } = await recycleFixture();
+  const path = `${admin}/${crypto.randomUUID()}.jpg`;
+  await db.exec("reset role");
+  await db.query(
+    "insert into media_archive(path,caption,status,file_id,bot_id) values($1,'trash fixture','sent','TRASH_FILE','123456789')",
+    [path],
+  );
+  await db.query("update orders set image=$1 where id=$2", [path, o]);
+  await db.query("update payments set receipt=$1 where id=$2", [path, p!]);
+  assert.equal(
+    (
+      await db.query<{ v: boolean }>("select media_record_available($1,$2) v", [
+        path,
+        admin,
+      ])
+    ).rows[0].v,
+    true,
+  );
+  await act(admin);
+  await command("trash", { kind: "order", id: o });
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query<{ v: boolean }>("select media_record_available($1,$2) v", [
+        path,
+        admin,
+      ])
+    ).rows[0].v,
+    false,
+  );
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [path])).rows
+      .length,
+    0,
+  );
+  await db.query("update media_archive set status='pending' where path=$1", [
+    path,
+  ]);
+  await act(admin);
+  await assert.rejects(
+    () => command("purge", { kind: "order", id: o, confirmation: "حذف نهائي" }),
+    /أرشفة/,
+  );
+  await db.exec("reset role");
+  await db.query("update media_archive set status='sent' where path=$1", [
+    path,
+  ]);
+  await act(admin);
+  await command("restore", { kind: "order", id: o });
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query<{ v: boolean }>("select media_record_available($1,$2) v", [
+        path,
+        admin,
+      ])
+    ).rows[0].v,
+    true,
+  );
+  await act(admin);
+  const shared = await recycleFixture();
+  await db.exec("reset role");
+  await db.query("update orders set image=$1 where id=$2", [path, shared.o]);
+  await act(admin);
+  await command("trash", { kind: "order", id: o });
+  await command("purge", { kind: "order", id: o, confirmation: "حذف نهائي" });
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [path])).rows
+      .length,
+    0,
+  );
+  await act(admin);
+  await command("trash", { kind: "order", id: shared.o });
+  await command("purge", {
+    kind: "order",
+    id: shared.o,
+    confirmation: "حذف نهائي",
+  });
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [path])).rows
+      .length,
+    1,
+  );
+});
+test("audit write failure rolls back trash/restore/purge and every descendant atomically", async () => {
+  const { c, o } = await recycleFixture();
+  async function rejectAudit() {
+    await db.exec(
+      "reset role;create function reject_recycle() returns trigger language plpgsql as $$begin if new.is_recycle_audit then raise exception 'audit failed';end if;return new;end$$;create trigger reject_recycle before insert on activities for each row execute function reject_recycle();",
+    );
+    await act(admin);
+  }
+  async function allowAudit() {
+    await db.exec(
+      "reset role;drop trigger reject_recycle on activities;drop function reject_recycle();",
+    );
+    await act(admin);
+  }
+  await rejectAudit();
+  await assert.rejects(() => command("trash", { kind: "customer", id: c }));
+  await allowAudit();
+  assert.ok((await visibleData()).orders.some((x) => x.id === o));
+  await command("trash", { kind: "customer", id: c });
+  await rejectAudit();
+  await assert.rejects(() => command("restore", { kind: "customer", id: c }));
+  await assert.rejects(() =>
+    command("purge", { kind: "customer", id: c, confirmation: "حذف نهائي" }),
+  );
+  await allowAudit();
+  assert.ok((await visibleData()).trash!.some((x) => x.id === c));
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select id from orders where id=$1", [o])).rows.length,
+    1,
+  );
 });
