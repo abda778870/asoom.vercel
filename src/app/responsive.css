@@ -869,3 +869,12 @@ form label small,
     margin-top: 14px;
   }
 }
+
+.activity-delete-note {
+  margin: 20px 20px 0;
+}
+@media (max-width: 600px) {
+  .activity-delete-note {
+    margin: 16px 16px 0;
+  }
+}

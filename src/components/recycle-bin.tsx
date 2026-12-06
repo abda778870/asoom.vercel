@@ -59,7 +59,11 @@ export function TrashButton({
       type="button"
       className="btn secondary trash-record-button"
       disabled={busy || !props.data.trash}
-      aria-label={`نقل ${title} إلى السلة`}
+      aria-label={
+        kind === "activity"
+          ? `حذف ${title} ونقله إلى السلة`
+          : `نقل ${title} إلى السلة`
+      }
       title={
         !props.data.trash ? "يلزم تطبيق تحديث سلة المحذوفات 009" : undefined
       }

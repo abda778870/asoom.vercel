@@ -983,6 +983,13 @@ export function ActivityView(props: ViewProps) {
   );
   return (
     <section className="panel">
+      <div className="info-banner activity-delete-note">
+        <p>
+          زر «حذف» ينقل النشاط إلى سلة المحذوفات دون حذف الطلب أو الدفعة
+          الأصلية. حذف النشاط لإدارة النظام فقط، وسجلات «حماية السلة» محفوظة ولا
+          يمكن حذفها.
+        </p>
+      </div>
       <div className="list-toolbar">
         <SearchField
           value={q}
@@ -1021,7 +1028,9 @@ export function ActivityView(props: ViewProps) {
                 kind="activity"
                 id={a.id}
                 title="سجل النشاط"
-              />
+              >
+                حذف
+              </TrashButton>
             )}
             <span className="timeline-badge">
               {a.protected

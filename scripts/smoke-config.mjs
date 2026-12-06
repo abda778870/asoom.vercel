@@ -144,6 +144,7 @@ let delegatedRole = "staff";
 let invoiceCase = false;
 const savedOrders = [];
 const trashRows = [];
+let activityInTrash = false;
 let orderInTrash = false,
   orderPurged = false,
   restoreFails = true,
@@ -286,6 +287,34 @@ await page.route("**/api/auth/staff", async (route) => {
 });
 await page.route("**/api/data", async (route) => {
   const body = route.request().postDataJSON();
+  if (
+    ["trash", "restore"].includes(body.action) &&
+    body.payload.kind === "activity"
+  ) {
+    assert.equal(profile.role, "admin");
+    assert.equal(body.payload.id, "50000000-0000-4000-8000-000000000001");
+    activityInTrash = body.action === "trash";
+    if (activityInTrash)
+      trashRows.push({
+        id: body.payload.id,
+        kind: "activity",
+        title: "نشاط قابل للحذف",
+        deletedAt: "2026-11-28T11:00:00Z",
+        deletedBy: profile.name,
+        amount: null,
+        currency: null,
+        orderCount: 0,
+        paymentCount: 0,
+        blockedReason: null,
+      });
+    else
+      trashRows.splice(
+        trashRows.findIndex((row) => row.id === body.payload.id),
+        1,
+      );
+    await route.fulfill({ status: 200, json: { ok: true } });
+    return;
+  }
   if (["trash", "restore", "purge"].includes(body.action)) {
     assert.equal(body.payload.kind, "order");
     assert.equal(body.payload.id, "40000000-0000-4000-8000-000000000002");
@@ -425,7 +454,29 @@ await page.route("**/api/data", async (route) => {
                 : [],
             payments: [],
             expenses: [],
-            activities: [],
+            activities: invoiceCase
+              ? [
+                  ...(!activityInTrash
+                    ? [
+                        {
+                          id: "50000000-0000-4000-8000-000000000001",
+                          text: "نشاط قابل للحذف",
+                          user: profile.name,
+                          kind: "system",
+                          createdAt: "2026-11-28T10:00:00Z",
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "50000000-0000-4000-8000-000000000002",
+                    text: "حدث حماية السلة",
+                    user: profile.name,
+                    kind: "system",
+                    protected: true,
+                    createdAt: "2026-11-28T10:00:00Z",
+                  },
+                ]
+              : [],
             departments: invoiceCase
               ? [{ id: "d1", name: "قسم الفاتورة", kind: "other" }]
               : [],
@@ -1628,6 +1679,52 @@ try {
       .getByRole("button", { name: "سلة المحذوفات", exact: false })
       .click();
     await page.getByText("سلة المحذوفات فارغة", { exact: true }).waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سجل النشاط", exact: false })
+      .click();
+    const ordinaryActivity = page
+      .locator(".timeline-item")
+      .filter({ hasText: "نشاط قابل للحذف" });
+    const deleteActivity = ordinaryActivity.getByRole("button", {
+      name: "حذف سجل النشاط ونقله إلى السلة",
+      exact: true,
+    });
+    assert.equal((await deleteActivity.innerText()).trim(), "حذف");
+    assert.equal(
+      await page
+        .locator(".timeline-item")
+        .filter({ hasText: "حدث حماية السلة" })
+        .getByRole("button")
+        .count(),
+      0,
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await deleteActivity.click();
+    assert.equal(activityInTrash, false);
+    page.once("dialog", (dialog) => dialog.accept());
+    await deleteActivity.click();
+    await ordinaryActivity.waitFor({ state: "detached" });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سلة المحذوفات", exact: false })
+      .click();
+    await page
+      .locator(".trash-card")
+      .filter({ hasText: "نشاط قابل للحذف" })
+      .getByRole("button", { name: "استرجاع", exact: true })
+      .click();
+    await page.getByText("سلة المحذوفات فارغة", { exact: true }).waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "سجل النشاط", exact: false })
+      .click();
+    await ordinaryActivity.waitFor();
+    console.log(
+      "✓ Explicit activity delete label, cancel/confirm, protected audit exclusion and restoration from recycle bin pass (mocks)",
+    );
     console.log(
       "✓ Recycle bin sidebar, cancel/trash, staff restore with retry, admin-only typed permanent deletion with cancel/failure/retry, persisted reload and mobile sizing pass (mocks)",
     );
