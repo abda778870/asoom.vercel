@@ -1,5 +1,7 @@
 "use client";
 import ImagePicker from "./image-picker";
+import InvoiceSheet from "./invoice-sheet";
+import { invoicePages } from "@/lib/invoice-layout";
 import { canManageWork } from "@/lib/domain";
 import OrderItemsEditor, { draftTotal } from "./order-items-editor";
 import {
@@ -42,7 +44,7 @@ import {
 } from "@/lib/domain";
 import { supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
-import { Badge, Brand, Modal, ProductIcon, Toggle } from "./ui";
+import { Modal, Toggle } from "./ui";
 import { BRAND_NAME } from "@/lib/brand";
 async function upload(
   image: string | undefined,
@@ -196,7 +198,7 @@ export default function Forms(
       ) : modal.type === "expense" ? (
         <ExpenseForm {...props} />
       ) : modal.type === "invoice" ? (
-        <Invoice {...props} />
+        <Invoice key={modal.order?.id} {...props} />
       ) : modal.type === "staff" ? (
         <StaffForm {...props} />
       ) : modal.type === "department" ? (
@@ -865,132 +867,70 @@ function Invoice({
   onClose,
 }: FormProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(1);
   const order = data.orders.find((o) => o.id === modal.order?.id);
   if (!order) return <p>الطلب غير موجود</p>;
   const customer = data.customers.find((c) => c.id === order.customerId)!;
   const paid = paidFor(order.id, data.payments),
     due = remaining(order, data.payments);
+  const pages = invoicePages(order);
+  const currentPage = Math.min(page, pages.length);
   const canEdit = canManageWork(profile) || profile.permissions.add,
     canPay = canManageWork(profile) || profile.permissions.payment;
   return (
     <>
-      <div className="invoice-sheet" ref={ref}>
-        <div className="invoice-brand">
-          <div className="invoice-name-block">
-            <Brand small />
-            <span className="invoice-system-name">INFINITE WORLDS</span>
-          </div>
+      {pages.length > 1 && (
+        <div
+          className="invoice-pagination"
+          role="navigation"
+          aria-label="صفحات الفاتورة"
+        >
+          <p>
+            الفاتورة موزعة على {pages.length} صفحات. نزّلي كل صفحة وأرفقي الصور
+            بالترتيب في محادثة العميل.
+          </p>
           <div>
-            <span>فاتورة مبيعات</span>
-            <strong dir="ltr">#AS-{order.number}</strong>
+            <button
+              className="btn secondary"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              الصفحة السابقة
+            </button>
+            <label>
+              صفحة الفاتورة
+              <select
+                aria-label="صفحة الفاتورة"
+                value={currentPage}
+                onChange={(e) => setPage(Number(e.target.value))}
+              >
+                {pages.map((_, index) => (
+                  <option key={index} value={index + 1}>
+                    {index + 1} من {pages.length}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="btn secondary"
+              disabled={currentPage === pages.length}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              الصفحة التالية
+            </button>
           </div>
         </div>
-        <div className="invoice-heading">
-          <div>
-            <small>فاتورة إلى</small>
-            <h2>{customer.name}</h2>
-            <p dir="ltr">+{customer.phone}</p>
-            <p>{customer.city}</p>
-          </div>
-          <div>
-            <Badge status={order.status} />
-            <p>{dateLabel(order.createdAt)}</p>
-          </div>
-        </div>
-        <div className="invoice-product">
-          {order.image && !order.items?.some((item) => item.imageUrl) ? (
-            <img
-              src={order.image}
-              alt={order.product}
-              crossOrigin="anonymous"
-            />
-          ) : (
-            <ProductIcon
-              phone={
-                data.departments.find((d) => d.id === order.departmentId)
-                  ?.kind === "phone"
-              }
-              large
-            />
-          )}
-          <div>
-            <h3>{order.product}</h3>
-            <p>{order.details}</p>
-            <small>
-              الكمية: {order.quantity}
-              {order.batch && ` · الدفعة: ${order.batch}`}
-            </small>
-          </div>
-          <strong>
-            {money(order.total)} <small>{currencyLabel[order.currency]}</small>
-          </strong>
-        </div>
-        {order.items?.length ? (
-          <div className="invoice-items">
-            {order.items.map((item, index) => (
-              <div className="invoice-line" key={index}>
-                {item.imageUrl && (
-                  <img
-                    className="invoice-item-image"
-                    src={item.imageUrl}
-                    alt={`صورة ${item.name}`}
-                    crossOrigin="anonymous"
-                  />
-                )}
-                <div>
-                  <b>
-                    {index + 1}. {item.name}
-                  </b>
-                  {item.details && <p>{item.details}</p>}
-                  <small>الكمية: {item.quantity}</small>
-                </div>
-                {order.pricingMode === "per_item" &&
-                  item.unitPrice !== null && (
-                    <div>
-                      <small>
-                        سعر الوحدة: {money(item.unitPrice)}{" "}
-                        {currencyLabel[order.currency]}
-                      </small>
-                      <p>
-                        <b>
-                          {money(
-                            (Math.round(item.unitPrice * 100) * item.quantity) /
-                              100,
-                          )}{" "}
-                          {currencyLabel[order.currency]}
-                        </b>
-                      </p>
-                    </div>
-                  )}
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <div className="invoice-totals">
-          <div>
-            <span>إجمالي الطلب</span>
-            <strong>
-              {money(order.total)} {currencyLabel[order.currency]}
-            </strong>
-          </div>
-          <div className="green-text">
-            <span>المبلغ المدفوع</span>
-            <strong>
-              {money(paid)} {currencyLabel[order.currency]}
-            </strong>
-          </div>
-          <div className="invoice-due">
-            <span>المبلغ المتبقي</span>
-            <strong>
-              {money(due)} {currencyLabel[order.currency]}
-            </strong>
-          </div>
-        </div>
-        <div className="invoice-thanks">
-          شكراً لثقتك بـ <bdi>{BRAND_NAME}</bdi> <span>♡</span>
-          <small>نسعد دائماً بخدمتك، ونتمنى لك تجربة جميلة</small>
-        </div>
-      </div>
+      )}
+      <InvoiceSheet
+        order={order}
+        customer={customer}
+        paid={paid}
+        due={due}
+        items={pages[currentPage - 1]}
+        page={currentPage}
+        pageCount={pages.length}
+        target={ref}
+      />
       <div className="invoice-meta">
         <span>
           أُضيف بواسطة: <b>{order.createdBy}</b>
@@ -1010,7 +950,9 @@ function Invoice({
         number={order.number}
         phone={customer.phone}
         customerName={customer.name}
-        revision={JSON.stringify([order, customer, paid])}
+        page={currentPage}
+        pageCount={pages.length}
+        revision={JSON.stringify([order, customer, paid, currentPage])}
         notify={notify}
       />
       <div className="invoice-action-grid">

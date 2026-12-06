@@ -5,6 +5,7 @@ import { Download, LoaderCircle, MessageCircle, Share2 } from "lucide-react";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { invoiceGreeting } from "@/lib/invoice-message";
 import { whatsappLink } from "@/lib/domain";
+import { invoiceImageName } from "@/lib/invoice-layout";
 
 export default function InvoiceImageActions({
   target,
@@ -13,6 +14,8 @@ export default function InvoiceImageActions({
   phone,
   customerName,
   revision,
+  page = 1,
+  pageCount = 1,
   notify,
 }: {
   target: RefObject<HTMLDivElement | null>;
@@ -21,9 +24,16 @@ export default function InvoiceImageActions({
   phone: string;
   customerName: string;
   revision: string;
+  page?: number;
+  pageCount?: number;
   notify: (message: string) => void;
 }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [rendered, setRendered] = useState<{
+    file: File;
+    revision: string;
+  } | null>(null);
+  const file = rendered?.revision === revision ? rendered.file : null;
+  const fileName = invoiceImageName(number, page, pageCount);
   const [error, setError] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -42,7 +52,7 @@ export default function InvoiceImageActions({
       body.set("file", file);
       body.set("purpose", "invoice");
       body.set("orderId", orderId);
-      body.set("caption", `فاتورة AS-${number}`);
+      body.set("caption", `فاتورة AS-${number} — صفحة ${page} من ${pageCount}`);
       const response = await fetch("/api/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -59,10 +69,14 @@ export default function InvoiceImageActions({
     }
   };
   const [attempt, setAttempt] = useState(0);
-  const [preview, setPreview] = useState("");
+  const [previewData, setPreview] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
+  const preview = file && previewData?.file === file ? previewData.url : "";
   useEffect(() => {
     let alive = true;
-    setFile(null);
+    setRendered(null);
     setError(false);
     setFallback(false);
     const render = async () => {
@@ -82,7 +96,10 @@ export default function InvoiceImageActions({
         });
         if (!blob) throw new Error("empty image");
         if (alive)
-          setFile(new File([blob], `AS-${number}.png`, { type: "image/png" }));
+          setRendered({
+            file: new File([blob], fileName, { type: "image/png" }),
+            revision,
+          });
       } catch {
         if (alive) setError(true);
       }
@@ -91,21 +108,21 @@ export default function InvoiceImageActions({
     return () => {
       alive = false;
     };
-  }, [target, number, revision, attempt]);
+  }, [target, fileName, revision, attempt]);
   useEffect(() => {
     if (!file) {
-      setPreview("");
+      setPreview(null);
       return;
     }
     const url = URL.createObjectURL(file);
-    setPreview(url);
+    setPreview({ file, url });
     return () => URL.revokeObjectURL(url);
   }, [file]);
   const download = () => {
     if (!preview) return;
     const link = document.createElement("a");
     link.href = preview;
-    link.download = `AS-${number}.png`;
+    link.download = fileName;
     link.click();
     notify("تم طلب تنزيل صورة الفاتورة");
   };
@@ -130,6 +147,12 @@ export default function InvoiceImageActions({
   };
   return (
     <div className="invoice-image-actions">
+      {pageCount > 1 && (
+        <p className="info-banner">
+          التنزيل والمشاركة والأرشفة للصفحة المعروضة فقط: {page} من {pageCount}.
+          باقي المنتجات في الصفحات الأخرى؛ لم تُحذف أي تفاصيل.
+        </p>
+      )}
       {isConfigured && (
         <button
           className="btn secondary"

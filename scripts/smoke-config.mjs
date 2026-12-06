@@ -142,6 +142,7 @@ const profile = {
 const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.mock-signature`;
 let delegatedRole = "staff";
 let invoiceCase = false;
+let invoiceVariant = "";
 const savedOrders = [];
 const trashRows = [];
 let activityInTrash = false;
@@ -450,31 +451,52 @@ await page.route("**/api/data", async (route) => {
                       product: "منتج الفاتورة",
                       details: "",
                       batch: "",
-                      items: [
-                        {
-                          name: "ألماس 23",
-                          image: fixtureItemImages[0],
-                          imageUrl: fixturePreviews[0],
-                          details: "تفاصيل حرة",
-                          quantity: 2,
-                          unitPrice: 25,
-                        },
-                        {
-                          name: "منتج ثان",
-                          image: fixtureItemImages[1],
-                          imageUrl: fixturePreviews[1],
-                          details: "",
-                          quantity: 1,
-                          unitPrice: 50,
-                        },
-                      ],
-                      pricingMode: "per_item",
-                      quantity: 3,
-                      total: 100,
+                      items:
+                        invoiceVariant === "legacy"
+                          ? null
+                          : invoiceVariant === "many"
+                            ? Array.from({ length: 50 }, (_, index) => ({
+                                name: `منتج ${index + 1}`,
+                                details:
+                                  index === 0
+                                    ? "تفاصيل اختيارية للمنتج الأول"
+                                    : "",
+                                quantity: 1,
+                                unitPrice: index,
+                                image: fixtureItemImages[index % 2],
+                                imageUrl: fixturePreviews[index % 2],
+                              }))
+                            : [
+                                {
+                                  name: "ألماس 23",
+                                  image: fixtureItemImages[0],
+                                  imageUrl: fixturePreviews[0],
+                                  details: "تفاصيل حرة",
+                                  quantity: 2,
+                                  unitPrice: 25,
+                                },
+                                {
+                                  name: "منتج ثان",
+                                  image: fixtureItemImages[1],
+                                  imageUrl: fixturePreviews[1],
+                                  details: "",
+                                  quantity: 1,
+                                  unitPrice: 50,
+                                },
+                              ],
+                      pricingMode: ["manual", "legacy"].includes(invoiceVariant)
+                        ? "manual"
+                        : "per_item",
+                      quantity: invoiceVariant === "many" ? 50 : 3,
+                      total: invoiceVariant === "many" ? 1225 : 100,
                       cost: 60,
                       currency: "SAR",
                       status: "pending",
                       paymentMethod: "delivery",
+                      image:
+                        invoiceVariant === "legacy"
+                          ? fixturePreviews[0]
+                          : undefined,
                       createdAt: "2026-11-28T10:00:00Z",
                       createdBy: profile.name,
                     },
@@ -1481,6 +1503,9 @@ try {
     await imageStep.click();
     const imageDownload = await downloadEvent;
     assert.equal(imageDownload.suggestedFilename(), "AS-1001.png");
+    await imageDownload.saveAs(
+      ".arena/auth-review/boutique-invoice-export.png",
+    );
     const imagePopup = await popupEvent;
     await imagePopup.waitForLoadState("domcontentloaded");
     await imagePopup.close();
@@ -1503,6 +1528,106 @@ try {
     await page.getByRole("button", { name: "إغلاق", exact: true }).click();
     console.log(
       "✓ No Business API: personalized greeting opens customer chat; next click downloads real PNG and opens the same number (mock WhatsApp page)",
+    );
+    // The approved paper design paginates without losing any of a 50-product order.
+    for (const variant of ["many", "manual", "legacy"]) {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      invoiceVariant = variant;
+      await page.reload({ waitUntil: "networkidle" });
+      await page.locator(".app-shell").waitFor();
+      await page
+        .locator(".sidebar nav")
+        .getByRole("button", { name: "الطلبات", exact: false })
+        .click();
+      await page
+        .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+        .click();
+      await page.locator(".boutique-invoice").waitFor();
+      if (variant === "many") {
+        assert.equal(await page.locator(".invoice-line").count(), 8);
+        const names = [];
+        for (let n = 1; n <= 7; n++) {
+          await page
+            .getByLabel("صفحة الفاتورة", { exact: true })
+            .selectOption(String(n));
+          names.push(
+            ...(await page
+              .locator(".boutique-product-info b")
+              .allTextContents()),
+          );
+          assert.ok(
+            (await page.locator(".boutique-totals").textContent()).includes(
+              "1,225",
+            ),
+          );
+          assert.ok(
+            (
+              await page.locator(".boutique-totals-caption").textContent()
+            ).includes("بالكامل"),
+          );
+        }
+        assert.deepEqual(
+          names,
+          Array.from({ length: 50 }, (_, index) => `منتج ${index + 1}`),
+        );
+        assert.equal(await page.locator(".invoice-line").count(), 2);
+        await page
+          .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
+          .waitFor();
+        await page.waitForFunction(
+          () =>
+            !document.querySelector(
+              ".invoice-image-actions button.btn.whatsapp",
+            )?.disabled,
+        );
+        const downloadPage = page.waitForEvent("download");
+        await page
+          .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
+          .click();
+        const lastPageFile = await downloadPage;
+        assert.equal(lastPageFile.suggestedFilename(), "AS-1001-7-of-7.png");
+        const stream = await lastPageFile.createReadStream();
+        const chunks = [];
+        for await (const chunk of stream) chunks.push(chunk);
+        const metadata = await sharp(Buffer.concat(chunks)).metadata();
+        assert.equal(metadata.format, "png");
+        assert.ok(metadata.width > 500 && metadata.height > 500);
+        await page.locator(".boutique-invoice").screenshot({
+          path: ".arena/auth-review/boutique-invoice-laptop.png",
+        });
+        await checkDialogLayout(page.getByRole("dialog"), "invoice-paginated");
+      } else {
+        assert.equal(
+          await page
+            .locator(".boutique-unit-price,.boutique-line-total")
+            .count(),
+          0,
+        );
+        assert.equal(
+          await page
+            .getByRole("navigation", { name: "صفحات الفاتورة" })
+            .count(),
+          0,
+        );
+        assert.equal(await page.locator(".boutique-pricing-note").count(), 1);
+        if (variant === "legacy") {
+          assert.equal(await page.locator(".invoice-line").count(), 1);
+          assert.equal(await page.locator(".boutique-legacy img").count(), 1);
+          assert.equal(await page.locator(".invoice-item-image").count(), 0);
+        }
+      }
+      await page.getByRole("button", { name: "إغلاق", exact: true }).click();
+    }
+    invoiceVariant = "";
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "الطلبات", exact: false })
+      .click();
+    console.log(
+      "✓ Boutique invoice: all 50 products across 7 pages, full-order totals, numbered PNG export, manual pricing without invented prices, and legacy image retention pass (mocks)",
     );
     // Create/edit workflows use the real form; only network/cloud persistence is mocked.
     await page.setViewportSize({ width: 360, height: 740 });
