@@ -49,6 +49,11 @@ export async function POST(request: Request) {
       app.orders = app.orders.map((order) => ({
         ...order,
         image: mediaUrl(order.image),
+        items:
+          order.items?.map((item) => ({
+            ...item,
+            imageUrl: mediaUrl(item.image),
+          })) ?? order.items,
       }));
       app.payments = app.payments.map((payment) => ({
         ...payment,
@@ -85,6 +90,17 @@ export async function POST(request: Request) {
       Array.isArray(payload)
     )
       throw new ApiError("عملية غير صالحة");
+    if (
+      ["order", "editOrder"].includes(action) &&
+      payload.itemImagesVersion === 1
+    ) {
+      const ready = await client.rpc("item_images_ready");
+      if (ready.error || ready.data !== true)
+        throw new ApiError(
+          "يلزم تطبيق تحديث صور المنتجات 010 قبل الحفظ. لم نغيّر الطلب.",
+          503,
+        );
+    }
     if (["trash", "restore", "purge", "deleteOrder"].includes(action)) {
       requirePermission(profile, "delete");
       if (

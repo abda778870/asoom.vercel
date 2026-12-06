@@ -1,11 +1,16 @@
 export type PricingMode = "manual" | "per_item";
 export type OrderItem = {
+  image?: string;
+  imageUrl?: string;
   name: string;
   details: string;
   quantity: number;
   unitPrice: number | null;
 };
 export type ItemDraft = {
+  image?: string;
+  imagePath?: string;
+  imageUrl?: string;
   key: string;
   name: string;
   details: string;
@@ -67,8 +72,20 @@ export function normalizeOrderItems(value: unknown, mode: PricingMode) {
       unitPrice = item.unitPrice;
       cents += Math.round(unitPrice * 100) * item.quantity;
     }
+    if (
+      item.image != null &&
+      (typeof item.image !== "string" ||
+        !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(item.image))
+    )
+      throw new Error(`مرجع صورة المنتج ${index + 1} غير صالح`);
     quantity += item.quantity;
-    return { name, details, quantity: item.quantity, unitPrice };
+    return {
+      name,
+      details,
+      quantity: item.quantity,
+      unitPrice,
+      ...(item.image ? { image: item.image as string } : {}),
+    };
   });
   if (
     quantity > 10000 ||
@@ -86,6 +103,7 @@ export function normalizeOrderItems(value: unknown, mode: PricingMode) {
 export function prepareItemDrafts(rows: ItemDraft[], mode: PricingMode) {
   return normalizeOrderItems(
     rows.map((row) => ({
+      ...(row.imagePath ? { image: row.imagePath } : {}),
       name: row.name,
       details: row.details,
       quantity: row.quantity.trim() ? Number(row.quantity) : NaN,

@@ -97,6 +97,12 @@ export function validateSnapshot(value: unknown): RecoverySnapshot {
       throw new Error("مراجع تليجرام في النسخة غير صالحة.");
     paths.add(media.path);
   }
+  for (const order of data.orders) {
+    for (const item of (order.items || []) as { image?: string }[]) {
+      if (item.image && !paths.has(item.image))
+        throw new Error("صورة منتج في النسخة بلا مرجع تليجرام محفوظ");
+    }
+  }
   for (const row of [...data.orders, ...data.payments]) {
     for (const field of ["image", "receipt"])
       if (row[field] && !paths.has(String(row[field])))

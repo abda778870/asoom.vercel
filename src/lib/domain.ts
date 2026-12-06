@@ -102,6 +102,7 @@ export interface TrashRecord {
   blockedReason: string | null;
 }
 export interface AppData {
+  itemImagesReady?: boolean;
   trash?: TrashRecord[];
   integration?: { telegramConfigured: boolean; pendingImages: number };
   orders: Order[];

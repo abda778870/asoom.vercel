@@ -151,15 +151,35 @@ let orderInTrash = false,
   purgeFails = true,
   trashCalls = 0;
 
+const fixtureItemImages = [1, 2].map(
+  (n) => `${profile.id}/00000000-0000-4000-8000-00000000000${n}.jpg`,
+);
+const fixturePreviews = await Promise.all(
+  ["red", "blue"].map(
+    async (background) =>
+      `data:image/png;base64,${(
+        await sharp({
+          create: { width: 64, height: 64, channels: 3, background },
+        })
+          .png()
+          .toBuffer()
+      ).toString("base64")}`,
+  ),
+);
 let uploadFails = false;
+let uploadFailAfter = 0;
+const uploadedPaths = [];
 await page.route("**/api/upload", async (route) => {
+  const path = `${profile.id}/${crypto.randomUUID()}.jpg`;
+  const fails = uploadFails && uploadedPaths.length >= uploadFailAfter;
+  if (!fails) uploadedPaths.push(path);
   await route.fulfill({
-    status: uploadFails ? 400 : 200,
-    json: uploadFails
+    status: fails ? 400 : 200,
+    json: fails
       ? { error: "تعذر أرشفة السند" }
       : {
           archived: true,
-          path: `${profile.id}/88888888-8888-4888-8888-888888888888.jpg`,
+          path,
         },
   });
 });
@@ -415,6 +435,7 @@ await page.route("**/api/data", async (route) => {
                   },
                 ]
               : [],
+            itemImagesReady: true,
             orders:
               invoiceCase && !orderInTrash && !orderPurged
                 ? [
@@ -429,12 +450,16 @@ await page.route("**/api/data", async (route) => {
                       items: [
                         {
                           name: "ألماس 23",
+                          image: fixtureItemImages[0],
+                          imageUrl: fixturePreviews[0],
                           details: "تفاصيل حرة",
                           quantity: 2,
                           unitPrice: 25,
                         },
                         {
                           name: "منتج ثان",
+                          image: fixtureItemImages[1],
+                          imageUrl: fixturePreviews[1],
                           details: "",
                           quantity: 1,
                           unitPrice: 50,
@@ -1409,6 +1434,15 @@ try {
     const greetingWindow = await greetingPopup;
     await greetingWindow.waitForLoadState("domcontentloaded");
     await greetingWindow.close();
+    assert.equal(await page.locator(".invoice-item-image").count(), 2);
+    assert.equal(
+      await page.locator(".invoice-item-image").nth(0).getAttribute("src"),
+      fixturePreviews[0],
+    );
+    assert.equal(
+      await page.locator(".invoice-item-image").nth(1).getAttribute("src"),
+      fixturePreviews[1],
+    );
     const imageStep = page.getByRole("link", {
       name: "٢. تنزيل الصورة وفتح نفس المحادثة",
       exact: true,
@@ -1474,7 +1508,32 @@ try {
     await form.getByLabel("سعر الوحدة", { exact: false }).nth(1).fill("100");
     assert.equal(await form.locator('[name="total"]').inputValue(), "124.7");
     await form.locator(".field-label-row button").click();
-    const receipt = form.locator('input[type="file"]').first();
+    const picture = async (color) => ({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: await sharp({
+        create: { width: 64, height: 64, channels: 3, background: color },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await form
+      .getByLabel("صورة المنتج 1", { exact: true })
+      .setInputFiles(await picture("red"));
+    await form
+      .locator(".order-item-editor")
+      .nth(0)
+      .locator(".image-preview")
+      .waitFor();
+    await form
+      .getByLabel("صورة المنتج 2", { exact: true })
+      .setInputFiles(await picture("blue"));
+    await form
+      .locator(".order-item-editor")
+      .nth(1)
+      .locator(".image-preview")
+      .waitFor();
+    const receipt = form.getByLabel("صورة سند الدفعة الأولى", { exact: true });
     await receipt.setInputFiles({
       name: "receipt.png",
       mimeType: "image/png",
@@ -1484,7 +1543,7 @@ try {
         .png()
         .toBuffer(),
     });
-    await form.locator(".image-preview").waitFor();
+    await form.locator(".image-preview").nth(2).waitFor();
     await form.getByLabel("طريقة التسعير").scrollIntoViewIfNeeded();
     await page.screenshot({
       path: ".arena/auth-review/multi-product-mobile.png",
@@ -1497,6 +1556,7 @@ try {
       false,
     );
     uploadFails = true;
+    uploadFailAfter = 1;
     await form.getByRole("button", { name: "حفظ الطلب", exact: true }).click();
     await form
       .getByRole("alert")
@@ -1511,6 +1571,21 @@ try {
     assert.equal(savedOrders[0].payload.items.length, 2);
     assert.equal(savedOrders[0].payload.items[0].details, "");
     assert.ok(savedOrders[0].payload.initialReceipt.endsWith(".jpg"));
+    assert.equal(savedOrders[0].payload.itemImagesVersion, 1);
+    assert.deepEqual(
+      savedOrders[0].payload.items.map((item) => item.image),
+      uploadedPaths.slice(0, 2),
+    );
+    assert.notEqual(
+      savedOrders[0].payload.items[0].image,
+      savedOrders[0].payload.items[1].image,
+    );
+    assert.equal(savedOrders[0].payload.initialReceipt, uploadedPaths[2]);
+    assert.equal(
+      uploadedPaths.length,
+      3,
+      "retry reuses the first confirmed product upload",
+    );
     await page
       .getByRole("button", { name: "إضافة طلب جديد", exact: true })
       .click();
@@ -1559,9 +1634,75 @@ try {
     assert.equal(savedOrders[2].payload.items.length, 1);
     assert.equal(savedOrders[2].payload.items[0].name, "ألماس 23");
     assert.equal(savedOrders[2].payload.items[0].details, "تفاصيل حرة");
+    assert.equal(savedOrders[2].payload.items[0].image, fixtureItemImages[0]);
+    assert.equal(savedOrders[2].payload.items[0].imageUrl, undefined);
+    assert.equal(savedOrders[2].payload.itemImagesVersion, 1);
     assert.equal(savedOrders[2].payload.quantity, 2);
     console.log(
       "✓ Responsive dialogs (email, OTP, order, edit, invoice) and main views: 320–1366px, landscape and keyboard-height bounds pass",
+    );
+    // A pending compression must follow its stable product key, not its old row index.
+    await page
+      .getByRole("button", { name: "عرض الطلب 1001", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "تعديل بيانات الطلب", exact: true })
+      .click();
+    form = page.getByRole("dialog", { name: "تعديل بيانات الطلب" });
+    await form
+      .locator(".order-item-editor")
+      .nth(1)
+      .getByRole("button", { name: "إزالة الصورة", exact: true })
+      .click();
+    await page.evaluate(() => {
+      window.originalCreateImageBitmap = window.createImageBitmap;
+      window.createImageBitmap = async (...args) => {
+        await new Promise((resolve) => {
+          window.finishItemCompression = resolve;
+        });
+        return window.originalCreateImageBitmap(...args);
+      };
+    });
+    await form
+      .getByLabel("صورة المنتج 2", { exact: true })
+      .setInputFiles(await picture("green"));
+    await form.locator('[data-image-processing="true"]').waitFor();
+    await form
+      .getByRole("button", { name: "حفظ التعديلات", exact: true })
+      .click();
+    await form
+      .getByRole("alert")
+      .filter({ hasText: "انتظري اكتمال تجهيز الصور" })
+      .waitFor();
+    assert.equal(savedOrders.length, 3);
+    await form
+      .getByRole("button", { name: "حذف المنتج 1", exact: true })
+      .click();
+    await page.evaluate(() => {
+      window.finishItemCompression();
+      window.createImageBitmap = window.originalCreateImageBitmap;
+    });
+    await form
+      .locator('[data-image-processing="true"]')
+      .waitFor({ state: "detached" });
+    assert.equal(
+      await form.getByLabel("اسم المنتج", { exact: true }).inputValue(),
+      "منتج ثان",
+    );
+    await form.locator(".image-preview").waitFor();
+    await form
+      .getByRole("button", { name: "حفظ التعديلات", exact: true })
+      .click();
+    await form.waitFor({ state: "detached" });
+    assert.equal(savedOrders[3].payload.items.length, 1);
+    assert.equal(savedOrders[3].payload.items[0].name, "منتج ثان");
+    assert.equal(savedOrders[3].payload.items[0].image, uploadedPaths[3]);
+    assert.notEqual(
+      savedOrders[3].payload.items[0].image,
+      fixtureItemImages[0],
+    );
+    console.log(
+      "✓ Independent product photos: correct invoice thumbnails, replacement, stable association after row removal during compression, no partial save, retry without duplicate uploads and retained legacy paths pass (mocks)",
     );
     console.log(
       "✓ Mobile multi-item editor, free-text optional details, exact computed pricing, manual total, initial receipt and failed-upload no-save pass (mocks)",

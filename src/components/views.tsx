@@ -85,6 +85,8 @@ export function OrderTable(
           {orders.map((o, i) => {
             const customer = data.customers.find((c) => c.id === o.customerId);
             const dept = data.departments.find((d) => d.id === o.departmentId);
+            const cover =
+              o.image || o.items?.find((item) => item.imageUrl)?.imageUrl;
             const paid = paidFor(o.id, data.payments),
               due = remaining(o, data.payments);
             return (
@@ -94,10 +96,10 @@ export function OrderTable(
                     className="order-link"
                     onClick={() => open({ type: "invoice", order: o })}
                   >
-                    {o.image ? (
+                    {cover ? (
                       <img
                         className="product-thumb"
-                        src={o.image}
+                        src={cover}
                         alt={o.product}
                       />
                     ) : (
