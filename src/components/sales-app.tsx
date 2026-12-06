@@ -1,4 +1,5 @@
 "use client";
+import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
 import PasswordRecovery from "./password-recovery";
@@ -25,6 +26,7 @@ import {
   CircleHelp,
   Download,
   History,
+  Trash2,
   Hand,
   WifiOff,
   LoaderCircle,
@@ -95,6 +97,7 @@ const pageNames: Record<Page, string> = {
   reports: "التقارير والإحصائيات",
   activity: "سجل النشاط",
   settings: "الإعدادات",
+  trash: "سلة المحذوفات",
 };
 type InstallPrompt = Event & {
   prompt: () => Promise<void>;
@@ -203,7 +206,15 @@ export default function SalesApp() {
     if (!navigator.onLine)
       throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت؛ لم تُحفظ محلياً.");
     await api(action, payload);
-    await load();
+    try {
+      await load();
+    } catch (error) {
+      if (["trash", "restore", "purge", "deleteOrder"].includes(action))
+        throw new Error(
+          "تمت العملية على الخادم، لكن تعذر تحديث العرض. حدّثي الصفحة قبل إعادة المحاولة.",
+        );
+      throw error;
+    }
   };
   const navigate = (p: Page) => {
     setPage(p);
@@ -446,6 +457,16 @@ export default function SalesApp() {
         <div className="sidebar-divider" />
         <span className="nav-caption">إدارة المساحة</span>
         <nav>
+          {canRecycle(profile) && (
+            <button
+              className={page === "trash" ? "active" : ""}
+              onClick={() => navigate("trash")}
+            >
+              <Trash2 size={20} />
+              <span>سلة المحذوفات</span>
+              {!!data.trash?.length && <b>{data.trash.length}</b>}
+            </button>
+          )}
           <button
             className={page === "activity" ? "active" : ""}
             onClick={() => navigate("activity")}
@@ -678,6 +699,8 @@ export default function SalesApp() {
               <BatchesView {...props} />
             ) : page === "reports" ? (
               <ReportsView {...props} />
+            ) : page === "trash" ? (
+              <RecycleBin {...props} />
             ) : page === "activity" ? (
               <ActivityView {...props} />
             ) : (

@@ -68,6 +68,9 @@ export async function POST(request: Request) {
       "status",
       "batch",
       "deleteOrder",
+      "trash",
+      "restore",
+      "purge",
       "department",
       "deleteDepartment",
       "deleteStaff",
@@ -82,6 +85,40 @@ export async function POST(request: Request) {
       Array.isArray(payload)
     )
       throw new ApiError("عملية غير صالحة");
+    if (["trash", "restore", "purge", "deleteOrder"].includes(action)) {
+      requirePermission(profile, "delete");
+      if (
+        action !== "deleteOrder" &&
+        (!["order", "customer", "payment", "expense", "activity"].includes(
+          payload.kind,
+        ) ||
+          typeof payload.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            payload.id,
+          ))
+      )
+        throw new ApiError("سجل غير صالح");
+      if (payload.kind === "payment") requirePermission(profile, "payment");
+      if (
+        (payload.kind === "activity" || action === "purge") &&
+        profile.role !== "admin"
+      )
+        throw new ApiError("هذه العملية لإدارة النظام فقط", 403);
+      if (
+        payload.kind === "expense" &&
+        profile.role !== "admin" &&
+        !profile.permissions.workAdmin
+      )
+        throw new ApiError("حذف المصروفات لإدارة العمل فقط", 403);
+      if (action === "purge" && payload.confirmation !== "حذف نهائي")
+        throw new ApiError("اكتبي حذف نهائي لتأكيد العملية");
+      const ready = await client.rpc("recycle_bin_ready");
+      if (ready.error || ready.data !== true)
+        throw new ApiError(
+          "يلزم تطبيق تحديث سلة المحذوفات 009 قبل حذف أو استرجاع السجلات. لم نحذف شيئاً.",
+          503,
+        );
+    }
     if (action === "deleteStaff") {
       if (profile.role !== "admin")
         throw new ApiError("حذف الموظفين لإدارة النظام فقط", 403);
@@ -234,9 +271,13 @@ export async function POST(request: Request) {
       payload,
     });
     if (error) throw databaseError(error.code, error.message);
-    if (action === "deleteImage" || action === "deleteOrder")
-      await flushGarbage();
-    return NextResponse.json(data);
+    if (action === "deleteImage" || action === "purge")
+      await flushGarbage().catch(() => {
+        /* The committed deletion is not retried: cleanup is durable and scheduled. */
+      });
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     return errorResponse(error);
   }

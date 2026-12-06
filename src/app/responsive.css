@@ -762,3 +762,119 @@ form label small,
     min-height: 44px;
   }
 }
+
+/* Recycle bin: explicit, reversible actions with a separate permanent-delete step. */
+.recycle-bin {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.trash-list {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 20px;
+}
+.trash-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid var(--brand-line);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--brand-surface);
+}
+.trash-card-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trash-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.8;
+  margin: 6px 0;
+}
+.trash-card p {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #7e6c83;
+}
+.trash-type {
+  display: inline-block;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #f1e9f3;
+  color: #775482;
+}
+.trash-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.trash-card-actions .btn {
+  font-size: 14px;
+}
+.danger-text {
+  color: #a44453;
+}
+.danger-button {
+  background: #a44453;
+}
+.trash-blocked {
+  color: #a66b2b !important;
+}
+.purge-warning {
+  padding: 14px;
+  border: 1px solid #efd3d7;
+  background: #fff5f6;
+  border-radius: 12px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.purge-warning + .form-note {
+  margin-bottom: 18px;
+}
+.trash-record-button {
+  font-size: 13px;
+}
+.timeline-item .trash-record-button {
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .trash-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .trash-card-actions {
+    width: 100%;
+  }
+  .trash-card-actions .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 600px) {
+  .trash-list {
+    padding: 0 14px 14px;
+  }
+  .trash-card {
+    padding: 16px;
+  }
+  .timeline-item {
+    flex-wrap: wrap;
+  }
+  .customer-card > .trash-record-button {
+    margin-top: 14px;
+  }
+}
+
+.activity-delete-note {
+  margin: 20px 20px 0;
+}
+@media (max-width: 600px) {
+  .activity-delete-note {
+    margin: 16px 16px 0;
+  }
+}
