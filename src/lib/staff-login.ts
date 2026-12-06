@@ -10,8 +10,9 @@ export async function usernameSession(
 ) {
   const { data: profile, error: lookupError } = await admin
     .from("profiles")
-    .select("id,active")
+    .select("id,active,deleted_at")
     .eq("username", username.toLowerCase())
+    .is("deleted_at", null)
     .maybeSingle();
   if (lookupError) throw new StaffLoginUnavailable();
   const identity = profile
@@ -26,6 +27,7 @@ export async function usernameSession(
   if (
     error ||
     !profile?.active ||
+    profile.deleted_at != null ||
     !data.session ||
     data.user?.id !== profile.id
   )

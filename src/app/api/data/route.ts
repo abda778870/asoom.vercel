@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import {
   adminClient,
   ApiError,
@@ -207,12 +208,20 @@ export async function POST(request: Request) {
         )
       )
         throw new ApiError("حددي صلاحيات الموظفة");
+      // An old schema reserves archived names globally. Fail before provisioning an Auth identity.
+      const ready = await client.rpc("staff_usernames_ready");
+      if (ready.error || ready.data !== true)
+        throw new ApiError(
+          "يلزم تطبيق تحديث حسابات الموظفين 011 قبل الإنشاء؛ لم ننشئ أي حساب.",
+          503,
+        );
       const admin = adminClient();
       const normalized = username.toLowerCase();
       const existingName = await admin
         .from("profiles")
         .select("id")
         .eq("username", normalized)
+        .is("deleted_at", null)
         .maybeSingle();
       if (existingName.error)
         throw databaseError(
@@ -226,7 +235,9 @@ export async function POST(request: Request) {
             redirectTo: `${new URL(request.url).origin}/reset-password`,
           })
         : await admin.auth.admin.createUser({
-            email: `${normalized}@staff.asoom.internal`,
+            // Never reuse a removed employee's Auth identity or technical email.
+            // Username login resolves the current profile's Auth email server-side.
+            email: `staff-${randomUUID()}@staff.asoom.internal`,
             password,
             email_confirm: true,
           });

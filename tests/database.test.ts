@@ -60,6 +60,12 @@ before(async () => {
   await db.exec(
     readFileSync("supabase/migrations/010_per_product_images.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/011_reuse_deleted_staff_usernames.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -1333,5 +1339,103 @@ test("settled-order image cleanup clears every product photo without deleting pr
       ])
     ).rows.length,
     2,
+  );
+});
+
+test("deleted staff usernames can be reused case-insensitively without reviving old identities or reassigning history", async () => {
+  const oldId = "00000000-0000-4000-8000-000000000088";
+  const newId = crypto.randomUUID(),
+    laterId = crypto.randomUUID(),
+    blockedId = crypto.randomUUID();
+  await db.exec("reset role");
+  const before = (
+    await db.query<{ name: string; deleted_at: string; active: boolean }>(
+      "select name,deleted_at,active from profiles where id=$1",
+      [oldId],
+    )
+  ).rows[0];
+  assert.ok(before.deleted_at);
+  assert.equal(before.active, false);
+  await db.query("insert into auth.users(id) values($1),($2),($3)", [
+    newId,
+    laterId,
+    blockedId,
+  ]);
+  await db.query(
+    "insert into profiles(id,name,username,permissions) values($1,'موظفة جديدة','REMOVED','{\"add\":true}')",
+    [newId],
+  );
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into profiles(id,name,username) values($1,'تعارض','removed')",
+        [blockedId],
+      ),
+    /unique/i,
+  );
+  // Disabling does not release a username.
+  await db.query("update profiles set active=false where id=$1", [newId]);
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into profiles(id,name,username) values($1,'تعارض','Removed')",
+        [blockedId],
+      ),
+    /unique/i,
+  );
+  await act(admin);
+  await db.query("select delete_staff($1)", [newId]);
+  await db.exec("reset role");
+  await db.query(
+    "insert into profiles(id,name,username,permissions) values($1,'موظفة ثالثة','removed','{\"add\":true}')",
+    [laterId],
+  );
+  const history = (
+    await db.query<{ name: string; deleted_at: string; active: boolean }>(
+      "select name,deleted_at,active from profiles where id=$1",
+      [oldId],
+    )
+  ).rows[0];
+  assert.deepEqual(history, before);
+  assert.equal(
+    (
+      await db.query<{ created_by: string }>(
+        "select created_by from orders where id='00000000-0000-4000-8000-000000000089'",
+      )
+    ).rows[0].created_by,
+    oldId,
+  );
+  assert.equal(
+    (
+      await db.query("select id from auth.users where id=any($1::uuid[])", [
+        [oldId, newId, laterId],
+      ])
+    ).rows.length,
+    3,
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select id from profiles where lower(username)='removed' and deleted_at is null",
+      )
+    ).rows,
+    [{ id: laterId }],
+  );
+  for (const id of [oldId, newId]) {
+    await act(id);
+    await assert.rejects(() => db.query("select load_app()"));
+  }
+  await act(laterId);
+  const loaded = (
+    await db.query<{ data: import("../src/lib/domain").AppData }>(
+      "select load_app()->'data' data",
+    )
+  ).rows[0].data;
+  assert.ok(loaded.profiles.some((p) => p.id === laterId));
+  assert.ok(!loaded.profiles.some((p) => p.id === oldId || p.id === newId));
+  assert.equal(
+    loaded.orders.find((o) => o.id === "00000000-0000-4000-8000-000000000089")!
+      .createdBy,
+    "موظفة محفوظة",
   );
 });

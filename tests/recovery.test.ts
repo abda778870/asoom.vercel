@@ -72,6 +72,7 @@ async function setup(db: PGlite, id: string) {
     "008_order_items_and_initial_receipt.sql",
     "009_recycle_bin.sql",
     "010_per_product_images.sql",
+    "011_reuse_deleted_staff_usernames.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await db.query("insert into auth.users values($1)", [id]);

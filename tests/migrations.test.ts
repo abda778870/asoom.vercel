@@ -184,3 +184,51 @@ test("configuration errors identify the missing field without echoing private co
     );
   }
 });
+
+test("011 releases already-deleted usernames on upgrade without touching Auth users or historical profiles", async () => {
+  const { db, client } = await fixture();
+  try {
+    const migrations = readMigrations();
+    const before011 = migrations.filter((m) => m.name < "011_");
+    await applyMigrations(client, before011);
+    const oldId = crypto.randomUUID(),
+      newId = crypto.randomUUID();
+    await db.query("insert into auth.users(id) values($1),($2)", [
+      oldId,
+      newId,
+    ]);
+    await db.query(
+      "insert into profiles(id,name,username,active,deleted_at) values($1,'اسم تاريخي','reusable',false,now())",
+      [oldId],
+    );
+    await assert.rejects(() =>
+      db.query(
+        "insert into profiles(id,name,username) values($1,'جديد','reusable')",
+        [newId],
+      ),
+    );
+    const before = (
+      await db.query("select * from profiles where id=$1", [oldId])
+    ).rows[0];
+    await applyMigrations(client, migrations);
+    await db.query(
+      "insert into profiles(id,name,username) values($1,'جديد','REUSABLE')",
+      [newId],
+    );
+    assert.deepEqual(
+      (await db.query("select * from profiles where id=$1", [oldId])).rows[0],
+      before,
+    );
+    assert.equal((await db.query("select id from auth.users")).rows.length, 2);
+    assert.deepEqual(
+      (
+        await db.query(
+          "select id from profiles where lower(username)='reusable' and deleted_at is null",
+        )
+      ).rows,
+      [{ id: newId }],
+    );
+  } finally {
+    await db.close();
+  }
+});

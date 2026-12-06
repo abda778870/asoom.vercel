@@ -401,7 +401,10 @@ await page.route("**/api/data", async (route) => {
       assert.equal(body.payload.id, colleague.id);
       colleague.permissions = body.payload.permissions;
     } else {
-      assert.equal(body.payload.username, "new_staff");
+      assert.equal(
+        body.payload.username,
+        removedColleague ? colleague.username : "new_staff",
+      );
       assert.equal(body.payload.password, "staff-test-password-123");
       assert.equal(body.payload.permissions.workAdmin, true);
       assert.equal(body.payload.email, undefined);
@@ -1099,6 +1102,8 @@ try {
     assert.equal(removalCalls, 0);
     page.once("dialog", (dialog) => {
       assert.ok(dialog.message().includes("بقاء طلباته ودفعاته"));
+      assert.ok(dialog.message().includes("بنفس اسم المستخدم"));
+      assert.ok(!dialog.message().includes("اسم المستخدم محجوزاً"));
       return dialog.accept();
     });
     await removeStaff.click();
@@ -1125,6 +1130,21 @@ try {
         .count(),
       0,
     );
+    await page
+      .getByRole("button", { name: "إضافة موظفة", exact: true })
+      .click();
+    await page.locator("[name=name]").fill("موظفة جديدة");
+    await page.locator("[name=username]").fill(colleague.username);
+    await page.locator("[name=password]").fill("staff-test-password-123");
+    await page
+      .getByRole("switch", { name: "صلاحيات العمل الكاملة", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "إنشاء الحساب", exact: true })
+      .click();
+    await page
+      .getByText("تم إنشاء الموظف باسم المستخدم وكلمة المرور", { exact: false })
+      .waitFor();
     console.log(
       "✓ Staff removal confirms/cancels, preserves card on failure, hides it after success/reload, and excludes admins (mock API)",
     );

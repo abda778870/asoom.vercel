@@ -6,6 +6,7 @@ function mocks(
   options: {
     missing?: boolean;
     inactive?: boolean;
+    deleted?: boolean;
     identityError?: boolean;
     loginError?: boolean;
     wrongUser?: boolean;
@@ -17,12 +18,24 @@ function mocks(
     from: () => ({
       select: () => ({
         eq: () => ({
-          maybeSingle: async () => ({
-            data: options.missing
-              ? null
-              : { id: "account", active: !options.inactive },
-            error: null,
-          }),
+          is: (column: string, value: unknown) => {
+            assert.equal(column, "deleted_at");
+            assert.equal(value, null);
+            return {
+              maybeSingle: async () => ({
+                data: options.missing
+                  ? null
+                  : {
+                      id: "account",
+                      active: !options.inactive,
+                      deleted_at: options.deleted
+                        ? "2026-11-28T12:00:00Z"
+                        : null,
+                    },
+                error: null,
+              }),
+            };
+          },
         }),
       }),
     }),
@@ -72,6 +85,7 @@ test("unknown, inactive, wrong password and mismatched identity never get a sess
   for (const options of [
     { missing: true },
     { inactive: true },
+    { deleted: true },
     { loginError: true },
     { wrongUser: true },
   ]) {
