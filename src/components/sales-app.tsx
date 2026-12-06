@@ -546,15 +546,6 @@ export default function SalesApp() {
             <strong>{pageNames[page]}</strong>
           </div>
           <div className="topbar-end">
-            <button
-              className="icon-btn mobile-logout"
-              onClick={logout}
-              disabled={busy}
-              aria-label="تسجيل الخروج"
-              title="تسجيل الخروج"
-            >
-              <LogOut size={18} />
-            </button>
             <div className="live-clock">
               <strong dir="ltr">
                 {clock

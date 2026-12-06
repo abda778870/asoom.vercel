@@ -1290,9 +1290,14 @@ try {
     console.log(
       "✓ Pending email change, password mismatch, rejected update retry and successful password change pass with mocked Auth",
     );
-    await page
-      .getByRole("button", { name: "تسجيل الخروج", exact: true })
-      .click();
+    assert.equal(
+      await page
+        .locator(".topbar")
+        .getByRole("button", { name: "تسجيل الخروج", exact: true })
+        .count(),
+      0,
+    );
+    await page.locator(".sidebar-logout").click();
     await submit.waitFor();
     assert.equal(await page.locator(".app-shell").count(), 0);
     assert.equal(
@@ -2015,14 +2020,28 @@ try {
       "✓ Recycle bin sidebar, cancel/trash, staff restore with retry, admin-only typed permanent deletion with cancel/failure/retry, persisted reload and mobile sizing pass (mocks)",
     );
     await page.setViewportSize({ width: 360, height: 740 });
-    assert.equal(await page.locator(".mobile-logout").isVisible(), true);
+    assert.equal(
+      await page.locator('.topbar button[aria-label="تسجيل الخروج"]').count(),
+      0,
+    );
+    assert.equal(await page.locator(".sidebar-logout").count(), 1);
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
       ),
       false,
     );
-    await page.locator(".mobile-logout").click();
+    await page
+      .getByRole("button", { name: "فتح القائمة", exact: true })
+      .click();
+    await page
+      .locator(".sidebar.visible .sidebar-logout")
+      .scrollIntoViewIfNeeded();
+    assert.equal(
+      await page.locator(".sidebar.visible .sidebar-logout").isVisible(),
+      true,
+    );
+    await page.locator(".sidebar.visible .sidebar-logout").click();
     await submit.waitFor();
     assert.equal(
       await page.evaluate(() => localStorage.getItem("asoom-sales-v2")),
