@@ -1457,17 +1457,6 @@ td,
 .sidebar-logout:hover {
   background: #f3eaf1;
 }
-.mobile-logout {
-  display: none;
-}
-@media (max-width: 800px) {
-  .mobile-logout {
-    display: grid;
-    min-width: 44px;
-    min-height: 44px;
-    place-items: center;
-  }
-}
 
 .recovery-first-dialog {
   border: 0;

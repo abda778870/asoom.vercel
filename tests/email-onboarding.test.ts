@@ -69,6 +69,12 @@ test("onboarding server never trusts a client destination to confirm, or returns
   );
   const app = readFileSync("src/components/sales-app.tsx", "utf8");
   assert.match(app, /className="sidebar-logout"/);
+  assert.equal(
+    (app.match(/onClick=\{logout\}/g) || []).length,
+    1,
+    "logout appears only in the sidebar",
+  );
+  assert.doesNotMatch(app, /mobile-logout|aria-label="تسجيل الخروج"/);
   assert.match(app, /scope: "local"/);
   assert.doesNotMatch(
     readFileSync("src/components/views.tsx", "utf8"),
