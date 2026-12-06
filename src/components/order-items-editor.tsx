@@ -1,4 +1,6 @@
 "use client";
+import { type Dispatch, type SetStateAction } from "react";
+import ImagePicker from "./image-picker";
 import { ItemDraft, MAX_ORDER_ITEMS, PricingMode } from "@/lib/order-items";
 import { currencyLabel, Currency, money } from "@/lib/domain";
 export default function OrderItemsEditor({
@@ -7,16 +9,20 @@ export default function OrderItemsEditor({
   mode,
   onModeChange,
   currency,
+  imagesReady,
 }: {
   rows: ItemDraft[];
-  onChange: (rows: ItemDraft[]) => void;
+  onChange: Dispatch<SetStateAction<ItemDraft[]>>;
+  imagesReady: boolean;
   mode: PricingMode;
   onModeChange: (mode: PricingMode) => void;
   currency: Currency;
 }) {
-  function update(index: number, field: keyof ItemDraft, value: string) {
-    onChange(
-      rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+  function update(key: string, field: keyof ItemDraft, value: string) {
+    onChange((previous) =>
+      previous.map((row) =>
+        row.key === key ? { ...row, [field]: value } : row,
+      ),
     );
   }
   return (
@@ -40,6 +46,30 @@ export default function OrderItemsEditor({
       {rows.map((row, index) => (
         <fieldset key={row.key} className="order-item-editor">
           <legend>المنتج {index + 1}</legend>
+          <ImagePicker
+            label={`صورة المنتج ${index + 1}`}
+            disabled={!imagesReady}
+            value={row.image || row.imageUrl}
+            onChange={(image) =>
+              onChange((previous) =>
+                previous.map((current) =>
+                  current.key === row.key
+                    ? {
+                        ...current,
+                        image,
+                        imagePath: undefined,
+                        imageUrl: undefined,
+                      }
+                    : current,
+                ),
+              )
+            }
+          />
+          {!imagesReady && (
+            <p className="form-note">
+              رفع صور المنتجات يحتاج تحديث النظام 010.
+            </p>
+          )}
           <label>
             اسم المنتج
             <input
@@ -48,7 +78,7 @@ export default function OrderItemsEditor({
               required
               maxLength={160}
               placeholder="مثال: ألماس 23 أو iPhone"
-              onChange={(e) => update(index, "name", e.target.value)}
+              onChange={(e) => update(row.key, "name", e.target.value)}
             />
           </label>
           <label>
@@ -58,7 +88,7 @@ export default function OrderItemsEditor({
               maxLength={3000}
               rows={2}
               placeholder="أي وصف، مقاس، لون، موديل أو ملاحظة…"
-              onChange={(e) => update(index, "details", e.target.value)}
+              onChange={(e) => update(row.key, "details", e.target.value)}
             />
           </label>
           <div className="form-grid">
@@ -72,7 +102,7 @@ export default function OrderItemsEditor({
                 step="1"
                 required
                 value={row.quantity}
-                onChange={(e) => update(index, "quantity", e.target.value)}
+                onChange={(e) => update(row.key, "quantity", e.target.value)}
               />
             </label>
             {mode === "per_item" && (
@@ -85,7 +115,7 @@ export default function OrderItemsEditor({
                   step="0.01"
                   required
                   value={row.unitPrice}
-                  onChange={(e) => update(index, "unitPrice", e.target.value)}
+                  onChange={(e) => update(row.key, "unitPrice", e.target.value)}
                 />
               </label>
             )}
@@ -107,7 +137,11 @@ export default function OrderItemsEditor({
             <button
               type="button"
               className="btn secondary"
-              onClick={() => onChange(rows.filter((_, i) => i !== index))}
+              onClick={() =>
+                onChange((previous) =>
+                  previous.filter((current) => current.key !== row.key),
+                )
+              }
             >
               حذف المنتج {index + 1}
             </button>
@@ -119,8 +153,8 @@ export default function OrderItemsEditor({
         className="btn secondary"
         disabled={rows.length >= MAX_ORDER_ITEMS}
         onClick={() =>
-          onChange([
-            ...rows,
+          onChange((previous) => [
+            ...previous,
             {
               key: crypto.randomUUID(),
               name: "",

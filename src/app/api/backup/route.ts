@@ -79,6 +79,19 @@ export async function POST(request: Request) {
       throw new ApiError(
         "عايني النسخة ثم اكتبي اسم قاعدة الوجهة كما يظهر للتأكيد.",
       );
+    if (
+      snapshot.orders.some(
+        (order) =>
+          Array.isArray(order.items) && order.items.some((item) => item?.image),
+      )
+    ) {
+      const ready = await adminClient().rpc("item_images_ready");
+      if (ready.error || ready.data !== true)
+        throw new ApiError(
+          "طبّقي تحديث صور المنتجات 010 في قاعدة الوجهة قبل الاسترجاع؛ لم نغيّر البيانات.",
+          503,
+        );
+    }
     const { data, error } = await adminClient().rpc(
       "restore_business_snapshot",
       { snapshot, actor_id: profile.id },

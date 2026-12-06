@@ -85,6 +85,8 @@ export function OrderTable(
           {orders.map((o, i) => {
             const customer = data.customers.find((c) => c.id === o.customerId);
             const dept = data.departments.find((d) => d.id === o.departmentId);
+            const cover =
+              o.image || o.items?.find((item) => item.imageUrl)?.imageUrl;
             const paid = paidFor(o.id, data.payments),
               due = remaining(o, data.payments);
             return (
@@ -94,10 +96,10 @@ export function OrderTable(
                     className="order-link"
                     onClick={() => open({ type: "invoice", order: o })}
                   >
-                    {o.image ? (
+                    {cover ? (
                       <img
                         className="product-thumb"
-                        src={o.image}
+                        src={cover}
                         alt={o.product}
                       />
                     ) : (
@@ -1342,7 +1344,7 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
                         if (removalLock.current) return;
                         if (
                           !confirm(
-                            `حذف ${p.name} (@${p.username}) من الفريق؟ سيُمنع من الوصول للعمل ويختفي من القائمة، مع بقاء طلباته ودفعاته واسمه في السجل. يبقى ملف أرشيفي للحساب واسم المستخدم محجوزاً، ولا يمكن إعادة تفعيله من زر التفعيل. للتوقف المؤقت استخدمي التعطيل بدلاً من الحذف.`,
+                            `حذف ${p.name} (@${p.username}) من الفريق؟ سيُمنع من الوصول للعمل ويختفي من القائمة، مع بقاء طلباته ودفعاته واسمه في السجل. يبقى ملف أرشيفي للحساب لحفظ السجل، ويمكن إنشاء موظف جديد بنفس اسم المستخدم بعد الحذف دون نقل السجلات القديمة إليه. لا يمكن إعادة تفعيل الحساب المحذوف من زر التفعيل. للتوقف المؤقت استخدمي التعطيل بدلاً من الحذف.`,
                           )
                         )
                           return;

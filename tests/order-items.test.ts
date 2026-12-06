@@ -93,3 +93,51 @@ test("invoice text and CSV product descriptions retain all lines, quantities and
     orderProductsText({ ...order, items: null }).includes(order.product),
   );
 });
+
+test("item photos retain canonical paths, never signed URLs or draft blobs", () => {
+  const path =
+    "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000099.jpg";
+  const parsed = normalizeOrderItems(
+    [
+      {
+        name: "a",
+        quantity: 1,
+        image: path,
+        imageUrl: "https://signed.test/secret",
+      },
+      { name: "b", quantity: 2 },
+    ],
+    "manual",
+  );
+  assert.equal(parsed.items[0].image, path);
+  assert.equal(parsed.items[0].imageUrl, undefined);
+  assert.equal(parsed.items[1].image, undefined);
+  assert.equal(
+    prepareItemDrafts(
+      [
+        {
+          key: "a",
+          name: "a",
+          quantity: "1",
+          details: "",
+          unitPrice: "",
+          imagePath: path,
+          imageUrl: "https://signed.test",
+          image: "data:image/jpeg;base64,foo",
+        },
+      ],
+      "manual",
+    ).items[0].image,
+    path,
+  );
+  for (const image of [
+    "data:image/jpeg;base64,foo",
+    "https://evil.test/x.jpg",
+    "../x.jpg",
+    {},
+    "",
+  ])
+    assert.throws(() =>
+      normalizeOrderItems([{ name: "a", quantity: 1, image }], "manual"),
+    );
+});

@@ -1,7 +1,13 @@
 "use client";
+import ImagePicker from "./image-picker";
 import { canManageWork } from "@/lib/domain";
 import OrderItemsEditor, { draftTotal } from "./order-items-editor";
-import { ItemDraft, PricingMode, prepareItemDrafts } from "@/lib/order-items";
+import {
+  ItemDraft,
+  OrderItem,
+  PricingMode,
+  prepareItemDrafts,
+} from "@/lib/order-items";
 import { TrashButton } from "./recycle-bin";
 import PasswordInput from "@/components/password-input";
 import { FormEvent, ReactNode, useRef, useState } from "react";
@@ -15,7 +21,6 @@ import {
   Package,
   Plus,
   ShieldCheck,
-  UploadCloud,
   Wallet,
   X,
 } from "lucide-react";
@@ -39,23 +44,6 @@ import { supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
 import { Badge, Brand, Modal, ProductIcon, Toggle } from "./ui";
 import { BRAND_NAME } from "@/lib/brand";
-async function compress(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
-    throw new Error("اختاري صورة JPG أو PNG أو WebP");
-  if (file.size > 15 * 1024 * 1024)
-    throw new Error("حجم الصورة يجب أن يكون أقل من 15 ميجابايت");
-  const image = await createImageBitmap(file);
-  const ratio = Math.min(1, 1400 / Math.max(image.width, image.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(image.width * ratio);
-  canvas.height = Math.round(image.height * ratio);
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  return canvas.toDataURL("image/jpeg", 0.78);
-}
 async function upload(
   image: string | undefined,
   caption: string,
@@ -76,67 +64,42 @@ async function upload(
   });
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || "تعذر رفع الصورة");
+  if (
+    result.archived !== true ||
+    typeof result.path !== "string" ||
+    !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(result.path)
+  )
+    throw new Error("تعذر تأكيد مرجع الصورة؛ لم يُحفظ الطلب. حاولي مجدداً.");
   if (result.warning) notify(result.warning);
   return result.path as string;
 }
-function ImagePicker({
-  value,
-  onChange,
-  label = "صورة المنتج",
-}: {
-  value?: string;
-  onChange: (v: string | undefined) => void;
-  label?: string;
-}) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  return (
-    <div className="image-picker-wrap">
-      <span className="field-caption">
-        {label} <small>اختياري</small>
-      </span>
-      {value ? (
-        <div className="image-preview">
-          <img src={value} alt={label} />
-          <button
-            type="button"
-            onClick={() => onChange(undefined)}
-            aria-label="إزالة الصورة"
-          >
-            <X size={17} />
-          </button>
-        </div>
-      ) : (
-        <label className="image-picker">
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              setBusy(true);
-              setError("");
-              try {
-                onChange(await compress(file));
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-          {busy ? (
-            <LoaderCircle className="spin" size={25} />
-          ) : (
-            <UploadCloud size={27} />
-          )}
-          <strong>{busy ? "جارٍ ضغط الصورة…" : "اضغطي لرفع الصورة"}</strong>
-          <span>ضغط تلقائي للحفاظ على المساحة · JPG, PNG, WebP</span>
-        </label>
-      )}
-      {error && <p className="form-error">{error}</p>}
-    </div>
-  );
+type ItemUploadCache = Map<string, { source: string; path: string }>;
+async function uploadItemImages(
+  rows: ItemDraft[],
+  items: OrderItem[],
+  orderId: string,
+  notify: (warning: string) => void,
+  cache: ItemUploadCache,
+) {
+  const result = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    let path = items[i].image;
+    if (row.image) {
+      const cached = cache.get(row.key);
+      path =
+        cached?.source === row.image
+          ? cached.path
+          : await upload(
+              row.image,
+              `صورة المنتج ${i + 1} | ${items[i].name} | مرجع الطلب ${orderId}`,
+              notify,
+            );
+      if (path) cache.set(row.key, { source: row.image, path });
+    }
+    result.push({ ...items[i], ...(path ? { image: path } : {}) });
+  }
+  return result;
 }
 function FormShell({
   children,
@@ -158,6 +121,8 @@ function FormShell({
         setError("");
         setBusy(true);
         try {
+          if (e.currentTarget.querySelector('[data-image-processing="true"]'))
+            throw new Error("انتظري اكتمال تجهيز الصور قبل الحفظ");
           await submit(new FormData(e.currentTarget));
         } catch (e) {
           setError((e as Error).message);
@@ -166,7 +131,9 @@ function FormShell({
         }
       }}
     >
-      {children}
+      <fieldset className="form-fields" disabled={busy}>
+        {children}
+      </fieldset>
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -271,6 +238,8 @@ type FormProps = ViewProps & {
   onClose: () => void;
 };
 function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
+  const orderId = useRef(uid()).current;
+  const imageCache = useRef<ItemUploadCache>(new Map());
   const [rows, setRows] = useState<ItemDraft[]>([
     { key: uid(), name: "", details: "", quantity: "1", unitPrice: "" },
   ]);
@@ -281,8 +250,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
     [currency, setCurrency] = useState<Currency>("SAR"),
     [method, setMethod] = useState("deposit"),
     [total, setTotal] = useState(""),
-    [paid, setPaid] = useState(""),
-    [image, setImage] = useState<string>();
+    [paid, setPaid] = useState("");
   const customer = data.customers.find((c) => c.id === customerId);
   const num = pricingMode === "per_item" ? draftTotal(rows) : Number(total),
     initialPaid =
@@ -303,14 +271,16 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           throw new Error("المبلغ المدفوع أكبر من قيمة الطلب");
         const prepared = prepareItemDrafts(rows, pricingMode);
         const cost = f.get("cost");
-        const id = uid();
+        const id = orderId;
         let archiveWarning = "";
-        const imagePath = await upload(
-          image,
-          `منتج | ${customer?.name} | مرجع الطلب ${id} | ${num} ${currency} | ${new Date().toISOString()}`,
+        const items = await uploadItemImages(
+          rows,
+          prepared.items,
+          id,
           (warning) => {
             archiveWarning = warning;
           },
+          imageCache.current,
         );
         const receiptPath =
           initialPaid > 0
@@ -328,7 +298,8 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           departmentId: dept,
           product: prepared.product,
           details: "",
-          items: prepared.items,
+          items,
+          itemImagesVersion: data.itemImagesReady ? 1 : undefined,
           pricingMode,
           batch: String(f.get("batch") || "").trim(),
           quantity: prepared.quantity,
@@ -342,7 +313,6 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           paymentMethod: method,
           initialPaid,
           initialReceipt: receiptPath,
-          image: imagePath,
         });
         notify(
           archiveWarning
@@ -413,6 +383,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
       )}
       <OrderItemsEditor
         rows={rows}
+        imagesReady={data.itemImagesReady === true}
         onChange={setRows}
         mode={pricingMode}
         onModeChange={setPricingMode}
@@ -543,7 +514,6 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
           onChange={setReceipt}
         />
       )}
-      <ImagePicker value={image} onChange={setImage} />
     </FormShell>
   );
 }
@@ -928,7 +898,7 @@ function Invoice({
           </div>
         </div>
         <div className="invoice-product">
-          {order.image ? (
+          {order.image && !order.items?.some((item) => item.imageUrl) ? (
             <img
               src={order.image}
               alt={order.product}
@@ -959,6 +929,14 @@ function Invoice({
           <div className="invoice-items">
             {order.items.map((item, index) => (
               <div className="invoice-line" key={index}>
+                {item.imageUrl && (
+                  <img
+                    className="invoice-item-image"
+                    src={item.imageUrl}
+                    alt={`صورة ${item.name}`}
+                    crossOrigin="anonymous"
+                  />
+                )}
                 <div>
                   <b>
                     {index + 1}. {item.name}
@@ -1118,8 +1096,16 @@ function Invoice({
   );
 }
 
-function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
+function EditOrderForm({
+  data,
+  modal,
+  profile,
+  mutate,
+  notify,
+  onClose,
+}: FormProps) {
   const o = modal.order!;
+  const imageCache = useRef<ItemUploadCache>(new Map());
   const [rows, setRows] = useState<ItemDraft[]>(
     (
       o.items || [
@@ -1132,6 +1118,8 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
       ]
     ).map((item) => ({
       key: uid(),
+      imagePath: item.image,
+      imageUrl: item.imageUrl,
       name: item.name,
       details: item.details,
       quantity: String(item.quantity),
@@ -1149,11 +1137,31 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
       label="حفظ التعديلات"
       submit={async (f) => {
         const prepared = prepareItemDrafts(rows, pricingMode);
+        const orderTotal =
+          pricingMode === "per_item" ? prepared.total! : Number(total);
+        const collected = paidFor(o.id, data.payments);
+        if (!Number.isFinite(orderTotal) || orderTotal <= 0)
+          throw new Error("أدخلي إجمالي طلب صحيح");
+        if (orderTotal < collected)
+          throw new Error("الإجمالي أقل من المبلغ المدفوع");
+        if (
+          data.payments.some((p) => p.orderId === o.id) &&
+          currency !== o.currency
+        )
+          throw new Error("لا يمكن تغيير العملة بعد تسجيل دفعة");
+        const items = await uploadItemImages(
+          rows,
+          prepared.items,
+          o.id,
+          notify,
+          imageCache.current,
+        );
         await mutate("editOrder", {
           id: o.id,
           product: prepared.product,
           details: o.items ? o.details : "",
-          items: prepared.items,
+          items,
+          itemImagesVersion: data.itemImagesReady ? 1 : undefined,
           pricingMode,
           batch: String(f.get("batch") || "").trim(),
           quantity: prepared.quantity,
@@ -1174,8 +1182,17 @@ function EditOrderForm({ modal, profile, mutate, notify, onClose }: FormProps) {
           ولا تخفيض الإجمالي عن المدفوع.
         </p>
       </div>
+      {o.image && (
+        <div className="legacy-order-image">
+          <p>
+            صورة الطلب السابقة محفوظة. يمكنك إضافة صورة مستقلة لكل منتج أدناه.
+          </p>
+          <img src={o.image} alt="صورة الطلب السابقة" />
+        </div>
+      )}
       <OrderItemsEditor
         rows={rows}
+        imagesReady={data.itemImagesReady === true}
         onChange={setRows}
         mode={pricingMode}
         onModeChange={setPricingMode}

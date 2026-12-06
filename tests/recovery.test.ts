@@ -71,6 +71,8 @@ async function setup(db: PGlite, id: string) {
     "007_email_settings.sql",
     "008_order_items_and_initial_receipt.sql",
     "009_recycle_bin.sql",
+    "010_per_product_images.sql",
+    "011_reuse_deleted_staff_usernames.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await db.query("insert into auth.users values($1)", [id]);
@@ -142,11 +144,13 @@ test("encrypted text-only snapshot restores into a different empty database atom
           {
             name: `منتج ${currency}`,
             details: "ألماس 23",
+            image: path,
             quantity: 1,
             unitPrice: total,
           },
         ],
         pricingMode: "per_item",
+        itemImagesVersion: 1,
         quantity: 1,
         total,
         cost: total / 2,
@@ -240,6 +244,17 @@ test("encrypted text-only snapshot restores into a different empty database atom
       decryptRecoveryBundle(Buffer.from(JSON.stringify(tampered)), key),
     );
     assert.throws(() => encryptRecoveryBundle(snapshot, "short"));
+    const missingItemPhoto = structuredClone(snapshot);
+    (missingItemPhoto.orders[0].items as { image: string }[])[0].image =
+      `${owner}/${crypto.randomUUID()}.jpg`;
+    assert.throws(() => validateSnapshot(missingItemPhoto), /صورة منتج/);
+    await assert.rejects(() =>
+      target.query("select restore_business_snapshot($1::jsonb,$2::uuid)", [
+        JSON.stringify(missingItemPhoto),
+        targetOwner,
+      ]),
+    );
+    assert.equal(await counts(target), 0);
     const missing = structuredClone(snapshot);
     missing.media = [];
     assert.throws(() => validateSnapshot(missing));

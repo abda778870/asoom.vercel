@@ -57,6 +57,15 @@ before(async () => {
   await db.exec(
     readFileSync("supabase/migrations/009_recycle_bin.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/010_per_product_images.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/011_reuse_deleted_staff_usernames.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`insert into auth.users values('${admin}'),('${staff}');
  insert into public.profiles(id,name,username,role,permissions) values('${admin}','أسوم','asoom','admin','{"add":true,"payment":true,"delete":true,"profit":true}'),('${staff}','نور','nour','staff','{"add":true,"payment":true,"delete":false,"profit":false}');
  insert into public.customers(id,name,phone) values('${customer}','عميلة اختبار','967777123456');`);
@@ -1159,5 +1168,274 @@ test("audit write failure rolls back trash/restore/purge and every descendant at
   assert.equal(
     (await db.query("select id from orders where id=$1", [o])).rows.length,
     1,
+  );
+});
+
+async function photoArchive(
+  owner = admin,
+  status = "sent",
+  purpose = "attachment",
+) {
+  const path = `${owner}/${crypto.randomUUID()}.jpg`;
+  await db.exec("reset role");
+  await db.query(
+    "insert into media_archive(path,caption,status,file_id,bot_id,mime_type,purpose,storage_purged) values($1,'item photo',$2,'TEST_ITEM_FILE','123456789','image/jpeg',$3,true)",
+    [path, status, purpose],
+  );
+  await act(admin);
+  return path;
+}
+function photoEdit(
+  id: string,
+  images: (string | undefined)[],
+  version: number | undefined = 1,
+) {
+  return {
+    id,
+    items: images.map((image, i) => ({
+      name: `منتج ${i + 1}`,
+      details: "",
+      quantity: 1,
+      unitPrice: null,
+      ...(image ? { image } : {}),
+    })),
+    pricingMode: "manual",
+    itemImagesVersion: version as number | undefined,
+    total: 100,
+    currency: "SAR",
+  };
+}
+test("independent item photos survive loading and staff edits; unconfirmed, foreign and legacy-client writes fail atomically", async () => {
+  const { o } = await recycleFixture(0);
+  const first = await photoArchive(),
+    second = await photoArchive(),
+    foreign = await photoArchive(staff),
+    pending = await photoArchive(admin, "pending"),
+    invoice = await photoArchive(admin, "sent", "invoice");
+  for (const image of [pending, foreign, invoice, "https://evil.test/x.jpg"])
+    await assert.rejects(() => command("editOrder", photoEdit(o, [image])));
+  await command("editOrder", photoEdit(o, [first, second]));
+  let data = await visibleData();
+  assert.equal(data.itemImagesReady, true);
+  assert.deepEqual(
+    data.orders.find((x) => x.id === o)!.items!.map((i) => i.image),
+    [first, second],
+  );
+  // Explicitly remove the capability marker (default arguments use 1).
+  const oldClient = photoEdit(o, [undefined]);
+  oldClient.itemImagesVersion = undefined;
+  await assert.rejects(() => command("editOrder", oldClient), /حدّثي الصفحة/);
+  await db.exec(
+    `reset role;update profiles set active=true, permissions='{"add":true}' where id='${staff}'`,
+  );
+  await act(staff);
+  await command("editOrder", photoEdit(o, [second, first]));
+  data = await visibleData();
+  assert.deepEqual(
+    data.orders.find((x) => x.id === o)!.items!.map((i) => i.image),
+    [second, first],
+  );
+  await act(staff);
+  const notOnOrder = await photoArchive();
+  await act(staff);
+  await assert.rejects(() => command("editOrder", photoEdit(o, [notOnOrder])));
+  await act(admin);
+  await command("editOrder", photoEdit(o, [second]));
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [first])).rows
+      .length,
+    1,
+  );
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [second])).rows
+      .length,
+    0,
+  );
+});
+test("item image references stay protected in trash and shared records; purge queues only the final reference", async () => {
+  const { o } = await recycleFixture(0),
+    other = await recycleFixture(0),
+    path = await photoArchive();
+  await command("editOrder", photoEdit(o, [path]));
+  await command("editOrder", photoEdit(other.o, [path]));
+  await command("trash", { kind: "order", id: o });
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query<{ v: boolean }>("select media_path_in_use($1) v", [path]))
+      .rows[0].v,
+    true,
+  );
+  // The other live order still makes the media available.
+  assert.equal(
+    (
+      await db.query<{ v: boolean }>("select media_record_available($1,$2) v", [
+        path,
+        admin,
+      ])
+    ).rows[0].v,
+    true,
+  );
+  await act(admin);
+  await command("purge", { kind: "order", id: o, confirmation: "حذف نهائي" });
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [path])).rows
+      .length,
+    0,
+  );
+  await act(admin);
+  await command("trash", { kind: "order", id: other.o });
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query<{ v: boolean }>("select media_record_available($1,$2) v", [
+        path,
+        admin,
+      ])
+    ).rows[0].v,
+    false,
+  );
+  await act(admin);
+  await command("restore", { kind: "order", id: other.o });
+  assert.equal(
+    (await visibleData()).orders.find((x) => x.id === other.o)!.items![0].image,
+    path,
+  );
+  await command("trash", { kind: "order", id: other.o });
+  await command("purge", {
+    kind: "order",
+    id: other.o,
+    confirmation: "حذف نهائي",
+  });
+  await db.exec("reset role");
+  assert.equal(
+    (await db.query<{ v: boolean }>("select media_path_in_use($1) v", [path]))
+      .rows[0].v,
+    false,
+  );
+  assert.equal(
+    (await db.query("select path from media_gc where path=$1", [path])).rows
+      .length,
+    1,
+  );
+});
+test("settled-order image cleanup clears every product photo without deleting product details", async () => {
+  const { o } = await recycleFixture(0),
+    a = await photoArchive(),
+    b = await photoArchive();
+  await command("editOrder", photoEdit(o, [a, b]));
+  await assert.rejects(() => command("deleteImage", { id: o }), /السداد/);
+  await command("payment", { orderId: o, amount: 100 });
+  await command("deleteImage", { id: o });
+  const row = (await visibleData()).orders.find((x) => x.id === o)!;
+  assert.equal(row.items!.length, 2);
+  assert.ok(row.items!.every((i) => !i.image));
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query("select path from media_gc where path=any($1::text[])", [
+        [a, b],
+      ])
+    ).rows.length,
+    2,
+  );
+});
+
+test("deleted staff usernames can be reused case-insensitively without reviving old identities or reassigning history", async () => {
+  const oldId = "00000000-0000-4000-8000-000000000088";
+  const newId = crypto.randomUUID(),
+    laterId = crypto.randomUUID(),
+    blockedId = crypto.randomUUID();
+  await db.exec("reset role");
+  const before = (
+    await db.query<{ name: string; deleted_at: string; active: boolean }>(
+      "select name,deleted_at,active from profiles where id=$1",
+      [oldId],
+    )
+  ).rows[0];
+  assert.ok(before.deleted_at);
+  assert.equal(before.active, false);
+  await db.query("insert into auth.users(id) values($1),($2),($3)", [
+    newId,
+    laterId,
+    blockedId,
+  ]);
+  await db.query(
+    "insert into profiles(id,name,username,permissions) values($1,'موظفة جديدة','REMOVED','{\"add\":true}')",
+    [newId],
+  );
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into profiles(id,name,username) values($1,'تعارض','removed')",
+        [blockedId],
+      ),
+    /unique/i,
+  );
+  // Disabling does not release a username.
+  await db.query("update profiles set active=false where id=$1", [newId]);
+  await assert.rejects(
+    () =>
+      db.query(
+        "insert into profiles(id,name,username) values($1,'تعارض','Removed')",
+        [blockedId],
+      ),
+    /unique/i,
+  );
+  await act(admin);
+  await db.query("select delete_staff($1)", [newId]);
+  await db.exec("reset role");
+  await db.query(
+    "insert into profiles(id,name,username,permissions) values($1,'موظفة ثالثة','removed','{\"add\":true}')",
+    [laterId],
+  );
+  const history = (
+    await db.query<{ name: string; deleted_at: string; active: boolean }>(
+      "select name,deleted_at,active from profiles where id=$1",
+      [oldId],
+    )
+  ).rows[0];
+  assert.deepEqual(history, before);
+  assert.equal(
+    (
+      await db.query<{ created_by: string }>(
+        "select created_by from orders where id='00000000-0000-4000-8000-000000000089'",
+      )
+    ).rows[0].created_by,
+    oldId,
+  );
+  assert.equal(
+    (
+      await db.query("select id from auth.users where id=any($1::uuid[])", [
+        [oldId, newId, laterId],
+      ])
+    ).rows.length,
+    3,
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select id from profiles where lower(username)='removed' and deleted_at is null",
+      )
+    ).rows,
+    [{ id: laterId }],
+  );
+  for (const id of [oldId, newId]) {
+    await act(id);
+    await assert.rejects(() => db.query("select load_app()"));
+  }
+  await act(laterId);
+  const loaded = (
+    await db.query<{ data: import("../src/lib/domain").AppData }>(
+      "select load_app()->'data' data",
+    )
+  ).rows[0].data;
+  assert.ok(loaded.profiles.some((p) => p.id === laterId));
+  assert.ok(!loaded.profiles.some((p) => p.id === oldId || p.id === newId));
+  assert.equal(
+    loaded.orders.find((o) => o.id === "00000000-0000-4000-8000-000000000089")!
+      .createdBy,
+    "موظفة محفوظة",
   );
 });
