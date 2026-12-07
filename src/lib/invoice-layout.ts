@@ -1,7 +1,7 @@
 import type { Order } from "./domain";
 import type { OrderItem } from "./order-items";
 
-export const INVOICE_ITEMS_PER_PAGE = 8;
+export const INVOICE_ITEMS_PER_PAGE = 4;
 /** Presentation only: never change persisted items, totals, quantities or pricing. */
 export function invoicePages(order: Order): OrderItem[][] {
   const items = order.items?.length

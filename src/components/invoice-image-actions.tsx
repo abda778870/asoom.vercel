@@ -1,6 +1,6 @@
 "use client";
 import { type RefObject, useEffect, useState } from "react";
-import { toBlob } from "html-to-image";
+import { renderInvoiceImage } from "@/lib/invoice-image";
 import { Download, LoaderCircle, MessageCircle, Share2 } from "lucide-react";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { invoiceGreeting } from "@/lib/invoice-message";
@@ -76,6 +76,7 @@ export default function InvoiceImageActions({
   const preview = file && previewData?.file === file ? previewData.url : "";
   useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
     setRendered(null);
     setError(false);
     setFallback(false);
@@ -84,17 +85,7 @@ export default function InvoiceImageActions({
         await document.fonts.ready;
         const element = target.current;
         if (!element) throw new Error("missing invoice");
-        await Promise.all(
-          Array.from(element.querySelectorAll("img")).map((image) =>
-            image.decode(),
-          ),
-        );
-        const blob = await toBlob(element, {
-          pixelRatio: 2,
-          cacheBust: false,
-          backgroundColor: "#fff",
-        });
-        if (!blob) throw new Error("empty image");
+        const blob = await renderInvoiceImage(element, controller.signal);
         if (alive)
           setRendered({
             file: new File([blob], fileName, { type: "image/png" }),
@@ -107,6 +98,7 @@ export default function InvoiceImageActions({
     void render();
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [target, fileName, revision, attempt]);
   useEffect(() => {
@@ -201,7 +193,9 @@ export default function InvoiceImageActions({
         <p className="form-note">
           اختاري الصورة المنزّلة من 📎 داخل المحادثة ثم أرسليها. إن لم يُكمل جهازك
           التنزيل أثناء فتح واتساب، استخدمي زر «حفظ الفاتورة كصورة» أدناه أولاً.
-          لا نرسل الرسالة أو الصورة تلقائياً.
+          للحفاظ على الوضوح اختاري «مستند / ملف» عند إرفاق PNG، بدلاً من إرساله
+          كصورة عادية يضغطها واتساب. وإذا أرسلتيها كصورة فاختاري HD إن ظهر. لا
+          نرسل الرسالة أو الصورة تلقائياً.
         </p>
       </div>
       <div className="invoice-action-grid">

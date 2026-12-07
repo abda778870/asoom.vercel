@@ -1460,10 +1460,10 @@ try {
       .getByRole("button", { name: "عرض الطلب 1001", exact: true })
       .click();
     await page
-      .locator(".invoice-line")
+      .locator(".modal .invoice-line")
       .filter({ hasText: "ألماس 23" })
       .waitFor();
-    assert.equal(await page.locator(".invoice-line").count(), 2);
+    assert.equal(await page.locator(".modal .invoice-line").count(), 2);
     await checkDialogLayout(page.getByRole("dialog"), "invoice");
     await page.setViewportSize({ width: 1440, height: 1000 });
     const greeting = page.getByRole("link", {
@@ -1481,13 +1481,19 @@ try {
     const greetingWindow = await greetingPopup;
     await greetingWindow.waitForLoadState("domcontentloaded");
     await greetingWindow.close();
-    assert.equal(await page.locator(".invoice-item-image").count(), 2);
+    assert.equal(await page.locator(".modal .invoice-item-image").count(), 2);
     assert.equal(
-      await page.locator(".invoice-item-image").nth(0).getAttribute("src"),
+      await page
+        .locator(".modal .invoice-item-image")
+        .nth(0)
+        .getAttribute("src"),
       fixturePreviews[0],
     );
     assert.equal(
-      await page.locator(".invoice-item-image").nth(1).getAttribute("src"),
+      await page
+        .locator(".modal .invoice-item-image")
+        .nth(1)
+        .getAttribute("src"),
       fixturePreviews[1],
     );
     const imageStep = page.getByRole("link", {
@@ -1547,27 +1553,29 @@ try {
       await page
         .getByRole("button", { name: "عرض الطلب 1001", exact: true })
         .click();
-      await page.locator(".boutique-invoice").waitFor();
+      await page.locator(".modal .boutique-invoice").waitFor();
       if (variant === "many") {
-        assert.equal(await page.locator(".invoice-line").count(), 8);
+        assert.equal(await page.locator(".modal .invoice-line").count(), 4);
         const names = [];
-        for (let n = 1; n <= 7; n++) {
+        for (let n = 1; n <= 13; n++) {
           await page
             .getByLabel("صفحة الفاتورة", { exact: true })
             .selectOption(String(n));
           names.push(
             ...(await page
-              .locator(".boutique-product-info b")
+              .locator(".modal .boutique-product-info b")
               .allTextContents()),
           );
           assert.ok(
-            (await page.locator(".boutique-totals").textContent()).includes(
-              "1,225",
-            ),
+            (
+              await page.locator(".modal .boutique-totals").textContent()
+            ).includes("1,225"),
           );
           assert.ok(
             (
-              await page.locator(".boutique-totals-caption").textContent()
+              await page
+                .locator(".modal .boutique-totals-caption")
+                .textContent()
             ).includes("بالكامل"),
           );
         }
@@ -1575,7 +1583,7 @@ try {
           names,
           Array.from({ length: 50 }, (_, index) => `منتج ${index + 1}`),
         );
-        assert.equal(await page.locator(".invoice-line").count(), 2);
+        assert.equal(await page.locator(".modal .invoice-line").count(), 2);
         await page
           .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
           .waitFor();
@@ -1590,21 +1598,58 @@ try {
           .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
           .click();
         const lastPageFile = await downloadPage;
-        assert.equal(lastPageFile.suggestedFilename(), "AS-1001-7-of-7.png");
+        assert.equal(lastPageFile.suggestedFilename(), "AS-1001-13-of-13.png");
         const stream = await lastPageFile.createReadStream();
         const chunks = [];
         for await (const chunk of stream) chunks.push(chunk);
         const metadata = await sharp(Buffer.concat(chunks)).metadata();
         assert.equal(metadata.format, "png");
-        assert.ok(metadata.width > 500 && metadata.height > 500);
-        await page.locator(".boutique-invoice").screenshot({
+        assert.equal(metadata.width, 1280);
+        assert.ok(metadata.height > 500 && metadata.height < 1700);
+        // Re-export this same page at phone width: dimensions/layout must stay identical.
+        await page.setViewportSize({ width: 360, height: 740 });
+        await page
+          .locator(".invoice-pagination")
+          .getByRole("button", { name: "الصفحة السابقة", exact: true })
+          .click();
+        await page
+          .locator(".invoice-pagination")
+          .getByRole("button", { name: "الصفحة التالية", exact: true })
+          .click();
+        await page.waitForFunction(
+          () =>
+            !document.querySelector(
+              ".invoice-image-actions button.btn.whatsapp",
+            )?.disabled,
+        );
+        const phoneDownload = page.waitForEvent("download");
+        await page
+          .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
+          .click();
+        const phoneFile = await phoneDownload;
+        const phoneStream = await phoneFile.createReadStream();
+        const phoneChunks = [];
+        for await (const chunk of phoneStream) phoneChunks.push(chunk);
+        const phoneBuffer = Buffer.concat(phoneChunks);
+        const phoneMetadata = await sharp(phoneBuffer).metadata();
+        assert.equal(phoneMetadata.width, metadata.width);
+        assert.equal(phoneMetadata.height, metadata.height);
+        assert.ok(
+          await page
+            .locator(".invoice-send-steps")
+            .textContent()
+            .then((text) => text.includes("مستند / ملف")),
+        );
+        await phoneFile.saveAs(".arena/auth-review/invoice-phone-export.png");
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await page.locator(".modal .boutique-invoice").screenshot({
           path: ".arena/auth-review/boutique-invoice-laptop.png",
         });
         await checkDialogLayout(page.getByRole("dialog"), "invoice-paginated");
       } else {
         assert.equal(
           await page
-            .locator(".boutique-unit-price,.boutique-line-total")
+            .locator(".modal .boutique-unit-price,.modal .boutique-line-total")
             .count(),
           0,
         );
@@ -1614,11 +1659,20 @@ try {
             .count(),
           0,
         );
-        assert.equal(await page.locator(".boutique-pricing-note").count(), 1);
+        assert.equal(
+          await page.locator(".modal .boutique-pricing-note").count(),
+          1,
+        );
         if (variant === "legacy") {
-          assert.equal(await page.locator(".invoice-line").count(), 1);
-          assert.equal(await page.locator(".boutique-legacy img").count(), 1);
-          assert.equal(await page.locator(".invoice-item-image").count(), 0);
+          assert.equal(await page.locator(".modal .invoice-line").count(), 1);
+          assert.equal(
+            await page.locator(".modal .boutique-legacy img").count(),
+            1,
+          );
+          assert.equal(
+            await page.locator(".modal .invoice-item-image").count(),
+            0,
+          );
         }
       }
       await page.getByRole("button", { name: "إغلاق", exact: true }).click();
@@ -1632,7 +1686,7 @@ try {
       .getByRole("button", { name: "الطلبات", exact: false })
       .click();
     console.log(
-      "✓ Boutique invoice: all 50 products across 7 pages, full-order totals, numbered PNG export, manual pricing without invented prices, and legacy image retention pass (mocks)",
+      "✓ Boutique invoice: all 50 products across 13 pages, full-order totals, numbered PNG export, manual pricing without invented prices, and legacy image retention pass (mocks)",
     );
     // Create/edit workflows use the real form; only network/cloud persistence is mocked.
     await page.setViewportSize({ width: 360, height: 740 });
