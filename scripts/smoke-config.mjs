@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright";
 import Chromium, { inflate } from "@sparticuz/chromium";
 import path from "node:path";
@@ -143,6 +144,7 @@ const token = `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authen
 let delegatedRole = "staff";
 let invoiceCase = false;
 let invoiceVariant = "";
+let statementCase = false;
 const savedOrders = [];
 const trashRows = [];
 let activityInTrash = false;
@@ -421,125 +423,163 @@ await page.route("**/api/data", async (route) => {
     return;
   }
   assert.equal(route.request().headers().authorization, `Bearer ${token}`);
-  await route.fulfill({
-    status: allowLoad ? 200 : 403,
-    json: allowLoad
-      ? {
-          profile,
-          data: {
-            trash: trashRows,
-            customers: invoiceCase
+  const loadResponse = allowLoad
+    ? {
+        profile,
+        data: {
+          trash: trashRows,
+          customers: invoiceCase
+            ? [
+                {
+                  id: "c1",
+                  name: "عميلة الفاتورة",
+                  phone: "777123456",
+                  city: "عدن",
+                  tag: "trusted",
+                },
+              ]
+            : [],
+          itemImagesReady: true,
+          orders:
+            invoiceCase && !orderInTrash && !orderPurged
               ? [
                   {
-                    id: "c1",
-                    name: "عميلة الفاتورة",
-                    phone: "777123456",
-                    city: "عدن",
-                    tag: "trusted",
-                  },
-                ]
-              : [],
-            itemImagesReady: true,
-            orders:
-              invoiceCase && !orderInTrash && !orderPurged
-                ? [
-                    {
-                      id: "40000000-0000-4000-8000-000000000002",
-                      number: 1001,
-                      customerId: "c1",
-                      departmentId: "d1",
-                      product: "منتج الفاتورة",
-                      details: "",
-                      batch: "",
-                      items:
-                        invoiceVariant === "legacy"
-                          ? null
-                          : invoiceVariant === "many"
-                            ? Array.from({ length: 50 }, (_, index) => ({
-                                name: `منتج ${index + 1}`,
-                                details:
-                                  index === 0
-                                    ? "تفاصيل اختيارية للمنتج الأول"
-                                    : "",
+                    id: "40000000-0000-4000-8000-000000000002",
+                    number: 1001,
+                    customerId: "c1",
+                    departmentId: "d1",
+                    product: "منتج الفاتورة",
+                    details: "",
+                    batch: "",
+                    items:
+                      invoiceVariant === "legacy"
+                        ? null
+                        : invoiceVariant === "many"
+                          ? Array.from({ length: 50 }, (_, index) => ({
+                              name: `منتج ${index + 1}`,
+                              details:
+                                index === 0
+                                  ? "تفاصيل اختيارية للمنتج الأول"
+                                  : "",
+                              quantity: 1,
+                              unitPrice: index,
+                              image: fixtureItemImages[index % 2],
+                              imageUrl: fixturePreviews[index % 2],
+                            }))
+                          : [
+                              {
+                                name: "ألماس 23",
+                                image: fixtureItemImages[0],
+                                imageUrl: fixturePreviews[0],
+                                details: "تفاصيل حرة",
+                                quantity: 2,
+                                unitPrice: 25,
+                              },
+                              {
+                                name: "منتج ثان",
+                                image: fixtureItemImages[1],
+                                imageUrl: fixturePreviews[1],
+                                details: "",
                                 quantity: 1,
-                                unitPrice: index,
-                                image: fixtureItemImages[index % 2],
-                                imageUrl: fixturePreviews[index % 2],
-                              }))
-                            : [
-                                {
-                                  name: "ألماس 23",
-                                  image: fixtureItemImages[0],
-                                  imageUrl: fixturePreviews[0],
-                                  details: "تفاصيل حرة",
-                                  quantity: 2,
-                                  unitPrice: 25,
-                                },
-                                {
-                                  name: "منتج ثان",
-                                  image: fixtureItemImages[1],
-                                  imageUrl: fixturePreviews[1],
-                                  details: "",
-                                  quantity: 1,
-                                  unitPrice: 50,
-                                },
-                              ],
-                      pricingMode: ["manual", "legacy"].includes(invoiceVariant)
-                        ? "manual"
-                        : "per_item",
-                      quantity: invoiceVariant === "many" ? 50 : 3,
-                      total: invoiceVariant === "many" ? 1225 : 100,
-                      cost: 60,
-                      currency: "SAR",
-                      status: "pending",
-                      paymentMethod: "delivery",
-                      image:
-                        invoiceVariant === "legacy"
-                          ? fixturePreviews[0]
-                          : undefined,
-                      createdAt: "2026-11-28T10:00:00Z",
-                      createdBy: profile.name,
-                    },
-                  ]
-                : [],
-            payments: [],
-            expenses: [],
-            activities: invoiceCase
-              ? [
-                  ...(!activityInTrash
-                    ? [
-                        {
-                          id: "50000000-0000-4000-8000-000000000001",
-                          text: "نشاط قابل للحذف",
-                          user: profile.name,
-                          kind: "system",
-                          createdAt: "2026-11-28T10:00:00Z",
-                        },
-                      ]
-                    : []),
-                  {
-                    id: "50000000-0000-4000-8000-000000000002",
-                    text: "حدث حماية السلة",
-                    user: profile.name,
-                    kind: "system",
-                    protected: true,
+                                unitPrice: 50,
+                              },
+                            ],
+                    pricingMode: ["manual", "legacy"].includes(invoiceVariant)
+                      ? "manual"
+                      : "per_item",
+                    quantity: invoiceVariant === "many" ? 50 : 3,
+                    total: invoiceVariant === "many" ? 1225 : 100,
+                    cost: 60,
+                    currency: "SAR",
+                    status: "pending",
+                    paymentMethod: "delivery",
+                    image:
+                      invoiceVariant === "legacy"
+                        ? fixturePreviews[0]
+                        : undefined,
                     createdAt: "2026-11-28T10:00:00Z",
+                    createdBy: profile.name,
                   },
                 ]
               : [],
-            departments: invoiceCase
-              ? [{ id: "d1", name: "قسم الفاتورة", kind: "other" }]
-              : [],
-            profiles: [
-              profile,
-              ...(removedColleague
-                ? []
-                : [{ ...colleague, role: delegatedRole }]),
-            ],
-          },
-        }
-      : { error: "الحساب غير مفعّل" },
-  });
+          payments: [],
+          expenses: [],
+          activities: invoiceCase
+            ? [
+                ...(!activityInTrash
+                  ? [
+                      {
+                        id: "50000000-0000-4000-8000-000000000001",
+                        text: "نشاط قابل للحذف",
+                        user: profile.name,
+                        kind: "system",
+                        createdAt: "2026-11-28T10:00:00Z",
+                      },
+                    ]
+                  : []),
+                {
+                  id: "50000000-0000-4000-8000-000000000002",
+                  text: "حدث حماية السلة",
+                  user: profile.name,
+                  kind: "system",
+                  protected: true,
+                  createdAt: "2026-11-28T10:00:00Z",
+                },
+              ]
+            : [],
+          departments: invoiceCase
+            ? [{ id: "d1", name: "قسم الفاتورة", kind: "other" }]
+            : [],
+          profiles: [
+            profile,
+            ...(removedColleague
+              ? []
+              : [{ ...colleague, role: delegatedRole }]),
+          ],
+        },
+      }
+    : { error: "الحساب غير مفعّل" };
+  if (allowLoad && statementCase) {
+    const app = loadResponse.data,
+      base = app.orders[0];
+    app.orders = Array.from({ length: 50 }, (_, index) => ({
+      ...base,
+      id: `60000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      number: 1001 + index,
+      product: `طلب ${index + 1}`,
+      items: null,
+      pricingMode: "manual",
+      total: 100,
+      quantity: 1,
+    }));
+    app.orders.push({
+      ...base,
+      id: "usd-order",
+      number: 2001,
+      currency: "USD",
+      total: 70,
+      items: null,
+      pricingMode: "manual",
+      quantity: 1,
+    });
+    app.orders.push({
+      ...base,
+      id: "cancel-order",
+      number: 3001,
+      status: "cancelled",
+      total: 1000,
+    });
+    app.payments = [
+      {
+        id: "statement-payment",
+        orderId: app.orders[0].id,
+        amount: 25,
+        createdAt: base.createdAt,
+        createdBy: profile.name,
+      },
+    ];
+  }
+  await route.fulfill({ status: allowLoad ? 200 : 403, json: loadResponse });
 });
 let smtpSaved = false,
   smtpFails = true;
@@ -1460,10 +1500,10 @@ try {
       .getByRole("button", { name: "عرض الطلب 1001", exact: true })
       .click();
     await page
-      .locator(".invoice-line")
+      .locator(".modal .invoice-line")
       .filter({ hasText: "ألماس 23" })
       .waitFor();
-    assert.equal(await page.locator(".invoice-line").count(), 2);
+    assert.equal(await page.locator(".modal .invoice-line").count(), 2);
     await checkDialogLayout(page.getByRole("dialog"), "invoice");
     await page.setViewportSize({ width: 1440, height: 1000 });
     const greeting = page.getByRole("link", {
@@ -1481,13 +1521,19 @@ try {
     const greetingWindow = await greetingPopup;
     await greetingWindow.waitForLoadState("domcontentloaded");
     await greetingWindow.close();
-    assert.equal(await page.locator(".invoice-item-image").count(), 2);
+    assert.equal(await page.locator(".modal .invoice-item-image").count(), 2);
     assert.equal(
-      await page.locator(".invoice-item-image").nth(0).getAttribute("src"),
+      await page
+        .locator(".modal .invoice-item-image")
+        .nth(0)
+        .getAttribute("src"),
       fixturePreviews[0],
     );
     assert.equal(
-      await page.locator(".invoice-item-image").nth(1).getAttribute("src"),
+      await page
+        .locator(".modal .invoice-item-image")
+        .nth(1)
+        .getAttribute("src"),
       fixturePreviews[1],
     );
     const imageStep = page.getByRole("link", {
@@ -1547,27 +1593,29 @@ try {
       await page
         .getByRole("button", { name: "عرض الطلب 1001", exact: true })
         .click();
-      await page.locator(".boutique-invoice").waitFor();
+      await page.locator(".modal .boutique-invoice").waitFor();
       if (variant === "many") {
-        assert.equal(await page.locator(".invoice-line").count(), 8);
+        assert.equal(await page.locator(".modal .invoice-line").count(), 10);
         const names = [];
-        for (let n = 1; n <= 7; n++) {
+        for (let n = 1; n <= 5; n++) {
           await page
             .getByLabel("صفحة الفاتورة", { exact: true })
             .selectOption(String(n));
           names.push(
             ...(await page
-              .locator(".boutique-product-info b")
+              .locator(".modal .boutique-product-info b")
               .allTextContents()),
           );
           assert.ok(
-            (await page.locator(".boutique-totals").textContent()).includes(
-              "1,225",
-            ),
+            (
+              await page.locator(".modal .boutique-totals").textContent()
+            ).includes("1,225"),
           );
           assert.ok(
             (
-              await page.locator(".boutique-totals-caption").textContent()
+              await page
+                .locator(".modal .boutique-totals-caption")
+                .textContent()
             ).includes("بالكامل"),
           );
         }
@@ -1575,7 +1623,7 @@ try {
           names,
           Array.from({ length: 50 }, (_, index) => `منتج ${index + 1}`),
         );
-        assert.equal(await page.locator(".invoice-line").count(), 2);
+        assert.equal(await page.locator(".modal .invoice-line").count(), 10);
         await page
           .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
           .waitFor();
@@ -1590,21 +1638,105 @@ try {
           .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
           .click();
         const lastPageFile = await downloadPage;
-        assert.equal(lastPageFile.suggestedFilename(), "AS-1001-7-of-7.png");
+        assert.equal(lastPageFile.suggestedFilename(), "AS-1001-5-of-5.png");
         const stream = await lastPageFile.createReadStream();
         const chunks = [];
         for await (const chunk of stream) chunks.push(chunk);
         const metadata = await sharp(Buffer.concat(chunks)).metadata();
         assert.equal(metadata.format, "png");
-        assert.ok(metadata.width > 500 && metadata.height > 500);
-        await page.locator(".boutique-invoice").screenshot({
+        assert.equal(metadata.width, 1280);
+        assert.ok(metadata.height > 500 && metadata.height < 2500);
+        // Re-export this same page at phone width: dimensions/layout must stay identical.
+        await page.setViewportSize({ width: 360, height: 740 });
+        await page
+          .locator(".invoice-pagination")
+          .getByRole("button", { name: "الصفحة السابقة", exact: true })
+          .click();
+        await page
+          .locator(".invoice-pagination")
+          .getByRole("button", { name: "الصفحة التالية", exact: true })
+          .click();
+        await page.waitForFunction(
+          () =>
+            !document.querySelector(
+              ".invoice-image-actions button.btn.whatsapp",
+            )?.disabled,
+        );
+        const phoneDownload = page.waitForEvent("download");
+        await page
+          .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
+          .click();
+        const phoneFile = await phoneDownload;
+        const phoneStream = await phoneFile.createReadStream();
+        const phoneChunks = [];
+        for await (const chunk of phoneStream) phoneChunks.push(chunk);
+        const phoneBuffer = Buffer.concat(phoneChunks);
+        const phoneMetadata = await sharp(phoneBuffer).metadata();
+        assert.equal(phoneMetadata.width, metadata.width);
+        assert.equal(phoneMetadata.height, metadata.height);
+        assert.ok(
+          await page
+            .locator(".invoice-send-steps")
+            .textContent()
+            .then((text) => text.includes("مستند / ملف")),
+        );
+        await phoneFile.saveAs(".arena/auth-review/invoice-phone-export.png");
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await page.locator(".modal .boutique-invoice").screenshot({
           path: ".arena/auth-review/boutique-invoice-laptop.png",
         });
         await checkDialogLayout(page.getByRole("dialog"), "invoice-paginated");
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await page.evaluate(() => {
+          window.savedDecode = HTMLImageElement.prototype.decode;
+          HTMLImageElement.prototype.decode = () =>
+            Promise.reject(new Error("test-only decode failure"));
+        });
+        await page
+          .getByRole("button", { name: "تنزيل PDF كامل", exact: true })
+          .click();
+        await page
+          .getByRole("alert")
+          .filter({ hasText: "تعذر تجهيز PDF كامل" })
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole("button", { name: "مشاركة PDF", exact: true })
+            .isDisabled(),
+          true,
+        );
+        await page.waitForFunction(
+          () => document.querySelectorAll(".invoice-export").length === 0,
+        );
+        await page.evaluate(() => {
+          HTMLImageElement.prototype.decode = window.savedDecode;
+        });
+        const pdfEvent = page.waitForEvent("download", { timeout: 120000 });
+        await page
+          .getByRole("button", { name: "تنزيل PDF كامل", exact: true })
+          .click();
+        const pdfFile = await pdfEvent;
+        assert.equal(pdfFile.suggestedFilename(), "AS-1001.pdf");
+        await pdfFile.saveAs(".arena/auth-review/invoice-50-products.pdf");
+        const pdfStream = await pdfFile.createReadStream(),
+          pdfChunks = [];
+        for await (const chunk of pdfStream) pdfChunks.push(chunk);
+        const pdf = await PDFDocument.load(Buffer.concat(pdfChunks));
+        assert.equal(pdf.getPageCount(), 5);
+        assert.ok(
+          Math.abs(pdf.getPage(0).getWidth() - 595.28) < 1 &&
+            Math.abs(pdf.getPage(0).getHeight() - 841.89) < 1,
+        );
+        assert.equal(
+          await page
+            .getByRole("button", { name: "مشاركة PDF", exact: true })
+            .isEnabled(),
+          true,
+        );
       } else {
         assert.equal(
           await page
-            .locator(".boutique-unit-price,.boutique-line-total")
+            .locator(".modal .boutique-unit-price,.modal .boutique-line-total")
             .count(),
           0,
         );
@@ -1614,15 +1746,105 @@ try {
             .count(),
           0,
         );
-        assert.equal(await page.locator(".boutique-pricing-note").count(), 1);
+        assert.equal(
+          await page.locator(".modal .boutique-pricing-note").count(),
+          1,
+        );
         if (variant === "legacy") {
-          assert.equal(await page.locator(".invoice-line").count(), 1);
-          assert.equal(await page.locator(".boutique-legacy img").count(), 1);
-          assert.equal(await page.locator(".invoice-item-image").count(), 0);
+          assert.equal(await page.locator(".modal .invoice-line").count(), 1);
+          assert.equal(
+            await page.locator(".modal .boutique-legacy img").count(),
+            1,
+          );
+          assert.equal(
+            await page.locator(".modal .invoice-item-image").count(),
+            0,
+          );
         }
       }
       await page.getByRole("button", { name: "إغلاق", exact: true }).click();
     }
+    // Separate customer orders use the same paper and full PDF, with explicit currency isolation.
+    statementCase = true;
+    invoiceVariant = "";
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator(".app-shell").waitFor();
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "العملاء", exact: false })
+      .click();
+    await page.getByRole("button", { name: "كشف حساب", exact: true }).click();
+    await page.locator(".modal .statement-paper").waitFor();
+    assert.equal(await page.locator(".modal .invoice-line").count(), 10);
+    assert.ok(
+      (await page.locator(".modal .boutique-totals").textContent()).includes(
+        "4,975",
+      ),
+    );
+    assert.ok(
+      (await page.locator(".modal .boutique-totals").textContent()).includes(
+        "5,000",
+      ),
+    );
+    assert.equal(
+      await page
+        .locator(".modal .boutique-columns")
+        .getByRole("columnheader")
+        .count(),
+      5,
+    );
+    await checkDialogLayout(page.getByRole("dialog"), "customer-statement");
+    const statementPdfEvent = page.waitForEvent("download", {
+      timeout: 120000,
+    });
+    await page
+      .getByRole("button", { name: "تنزيل PDF كامل", exact: true })
+      .click();
+    const statementFile = await statementPdfEvent;
+    assert.ok(statementFile.suggestedFilename().includes("Statement-c1-SAR"));
+    const statementStream = await statementFile.createReadStream(),
+      statementChunks = [];
+    for await (const chunk of statementStream) statementChunks.push(chunk);
+    assert.equal(
+      (await PDFDocument.load(Buffer.concat(statementChunks))).getPageCount(),
+      5,
+    );
+    await statementFile.saveAs(".arena/auth-review/customer-50-orders.pdf");
+    await page
+      .getByLabel("عملة كشف الحساب", { exact: true })
+      .selectOption("USD");
+    assert.equal(await page.locator(".modal .invoice-line").count(), 1);
+    assert.ok(
+      (await page.locator(".modal .boutique-totals").textContent()).includes(
+        "70",
+      ),
+    );
+    assert.ok(
+      !(await page.locator(".modal .boutique-totals").textContent()).includes(
+        "5,000",
+      ),
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "مشاركة PDF", exact: true })
+        .isDisabled(),
+      true,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "أرشفة صورة الفاتورة في تليجرام",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await page.getByRole("button", { name: "إغلاق", exact: true }).click();
+    statementCase = false;
+    console.log(
+      "✓ Same styled PNG/PDF for invoice and 50-order customer statement; five real A4 PDF pages, per-order payment totals, USD isolation and cached-file invalidation pass (mocks)",
+    );
     invoiceVariant = "";
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.reload({ waitUntil: "networkidle" });
@@ -1632,7 +1854,7 @@ try {
       .getByRole("button", { name: "الطلبات", exact: false })
       .click();
     console.log(
-      "✓ Boutique invoice: all 50 products across 7 pages, full-order totals, numbered PNG export, manual pricing without invented prices, and legacy image retention pass (mocks)",
+      "✓ Boutique invoice: all 50 products across 5 pages, full-order totals, numbered PNG export, manual pricing without invented prices, and legacy image retention pass (mocks)",
     );
     // Create/edit workflows use the real form; only network/cloud persistence is mocked.
     await page.setViewportSize({ width: 360, height: 740 });

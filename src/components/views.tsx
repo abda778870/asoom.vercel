@@ -452,6 +452,12 @@ export function CustomersView(props: ViewProps) {
               <div className="customer-card-actions">
                 <button
                   className="btn secondary"
+                  onClick={() => open({ type: "statement", id: c.id })}
+                >
+                  كشف حساب
+                </button>
+                <button
+                  className="btn secondary"
                   onClick={() => open({ type: "customer", id: c.id })}
                 >
                   تعديل البيانات
