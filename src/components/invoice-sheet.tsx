@@ -81,7 +81,7 @@ export default function InvoiceSheet({
         <div className="boutique-divider" aria-hidden="true">
           <span>❧</span>
         </div>
-        <h2>{doc.title}</h2>
+        {statement && <h2>{doc.title}</h2>}
       </header>
       <div className="boutique-customer-row">
         <div className="boutique-customer">

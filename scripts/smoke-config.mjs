@@ -73,7 +73,7 @@ async function checkDialogLayout(dialog, label, { centered = false } = {}) {
       false,
       `${label} no horizontal scrolling at ${width}`,
     );
-    const lastAction = dialog.locator("button:not([disabled])").last();
+    const lastAction = dialog.locator("button:not([disabled]):visible").last();
     await lastAction.scrollIntoViewIfNeeded();
     const actionBox = await lastAction.boundingBox();
     assert.ok(
@@ -157,18 +157,48 @@ let orderInTrash = false,
 const fixtureItemImages = [1, 2].map(
   (n) => `${profile.id}/00000000-0000-4000-8000-00000000000${n}.jpg`,
 );
-const fixturePreviews = await Promise.all(
-  ["red", "blue"].map(
-    async (background) =>
-      `data:image/png;base64,${(
-        await sharp({
-          create: { width: 64, height: 64, channels: 3, background },
-        })
-          .png()
-          .toBuffer()
-      ).toString("base64")}`,
+// Production-shaped URLs: same endpoint, different media tickets. Export must not cache by path alone.
+const fixtureColors = ["red", "blue"];
+const fixtureImageBytes = await Promise.all(
+  fixtureColors.map((background) =>
+    sharp({ create: { width: 64, height: 64, channels: 3, background } })
+      .png()
+      .toBuffer(),
   ),
 );
+const fixturePreviews = fixtureColors.map(
+  (color) => `/api/media?ticket=fixture-${color}`,
+);
+await page.route(/\/api\/media\?ticket=fixture-(red|blue)$/, async (route) => {
+  const color = new URL(route.request().url()).searchParams
+    .get("ticket")
+    .slice("fixture-".length);
+  await route.fulfill({
+    status: 200,
+    contentType: "image/png",
+    headers: { "Cache-Control": "no-store" },
+    body: fixtureImageBytes[fixtureColors.indexOf(color)],
+  });
+});
+async function assertDistinctExportImages(bytes) {
+  const { data, info } = await sharp(bytes)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let red = 0,
+    blue = 0;
+  for (let offset = 0; offset < data.length; offset += info.channels) {
+    if (data[offset] > 230 && data[offset + 1] < 30 && data[offset + 2] < 30)
+      red++;
+    if (data[offset] < 30 && data[offset + 1] < 30 && data[offset + 2] > 230)
+      blue++;
+  }
+  assert.ok(
+    red > 500 && blue > 500,
+    `export must contain distinct red AND blue product photos, got ${red}/${blue}`,
+  );
+}
+
 let uploadFails = false;
 let uploadFailAfter = 0;
 const uploadedPaths = [];
@@ -1506,8 +1536,27 @@ try {
     assert.equal(await page.locator(".modal .invoice-line").count(), 2);
     await checkDialogLayout(page.getByRole("dialog"), "invoice");
     await page.setViewportSize({ width: 1440, height: 1000 });
+    assert.equal(await page.locator(".modal .boutique-header h2").count(), 0);
+    assert.equal(
+      await page
+        .locator(".modal .document-delivery .document-pdf-actions")
+        .count(),
+      1,
+    );
+    assert.ok(
+      await page
+        .locator(".modal .boutique-invoice")
+        .evaluate((el) =>
+          Boolean(
+            el.compareDocumentPosition(
+              document.querySelector(".modal .document-delivery"),
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        ),
+    );
+    await page.locator(".document-extra-actions summary").click();
     const greeting = page.getByRole("link", {
-      name: "١. فتح رسالة الترحيب للعميل",
+      name: "فتح رسالة الترحيب للعميل",
       exact: true,
     });
     const greetingUrl = new URL(await greeting.getAttribute("href"));
@@ -1537,7 +1586,7 @@ try {
       fixturePreviews[1],
     );
     const imageStep = page.getByRole("link", {
-      name: "٢. تنزيل الصورة وفتح نفس المحادثة",
+      name: "تنزيل الصورة وفتح واتساب",
       exact: true,
     });
     await page.waitForFunction(
@@ -1560,9 +1609,15 @@ try {
     const imagePopup = await popupEvent;
     await imagePopup.waitForLoadState("domcontentloaded");
     await imagePopup.close();
+    const exportBox = await sharp(await imageDownload.path()).metadata();
+    assert.ok(
+      exportBox.height < 1500,
+      "two products should not include an empty A4-height spacer",
+    );
     const stream = await imageDownload.createReadStream();
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
+    await assertDistinctExportImages(Buffer.concat(chunks));
     assert.deepEqual(
       [...Buffer.concat(chunks).subarray(0, 8)],
       [137, 80, 78, 71, 13, 10, 26, 10],
@@ -1627,11 +1682,12 @@ try {
         await page
           .getByRole("button", { name: "حفظ الفاتورة كصورة", exact: true })
           .waitFor();
-        await page.waitForFunction(
-          () =>
-            !document.querySelector(
-              ".invoice-image-actions button.btn.whatsapp",
-            )?.disabled,
+        await page.waitForFunction(() =>
+          Boolean(
+            document.querySelector(
+              '.invoice-image-actions .invoice-send-steps a[aria-disabled="false"]',
+            ),
+          ),
         );
         const downloadPage = page.waitForEvent("download");
         await page
@@ -1656,11 +1712,12 @@ try {
           .locator(".invoice-pagination")
           .getByRole("button", { name: "الصفحة التالية", exact: true })
           .click();
-        await page.waitForFunction(
-          () =>
-            !document.querySelector(
-              ".invoice-image-actions button.btn.whatsapp",
-            )?.disabled,
+        await page.waitForFunction(() =>
+          Boolean(
+            document.querySelector(
+              '.invoice-image-actions .invoice-send-steps a[aria-disabled="false"]',
+            ),
+          ),
         );
         const phoneDownload = page.waitForEvent("download");
         await page
@@ -1676,9 +1733,9 @@ try {
         assert.equal(phoneMetadata.height, metadata.height);
         assert.ok(
           await page
-            .locator(".invoice-send-steps")
+            .locator(".document-delivery-note")
             .textContent()
-            .then((text) => text.includes("مستند / ملف")),
+            .then((text) => text.includes("كمستند")),
         );
         await phoneFile.saveAs(".arena/auth-review/invoice-phone-export.png");
         await page.setViewportSize({ width: 1440, height: 1000 });
