@@ -79,7 +79,7 @@ export function orderDocument(
     });
   return {
     kind: "invoice",
-    title: "فاتورة تفصيلية",
+    title: "فاتورة",
     reference: `AS-${order.number}`,
     fileBase: `AS-${order.number}`,
     customer,

@@ -28,6 +28,9 @@ export async function renderInvoiceImage(
     const blob = await toBlob(paper, {
       pixelRatio: INVOICE_EXPORT_SCALE,
       cacheBust: false,
+      // Media tickets identify DIFFERENT files at the same /api/media path.
+      // html-to-image otherwise drops the query from its resource cache key.
+      includeQueryParams: true,
       backgroundColor: "#fff",
     });
     if (!blob) throw new Error("empty invoice image");

@@ -113,41 +113,6 @@ export default function SalesDocumentViewer({
     );
   return (
     <>
-      <section className="document-pdf-actions" aria-label="ملف PDF كامل">
-        <div className="button-row">
-          <button
-            className="btn primary"
-            disabled={busy}
-            onClick={() => void preparePdf()}
-          >
-            {busy ? progress : "تنزيل PDF كامل"}
-          </button>
-          <button
-            className="btn secondary"
-            disabled={!pdfFile || busy}
-            onClick={() => void sharePdf()}
-          >
-            مشاركة PDF
-          </button>
-          {busy && (
-            <button
-              className="btn secondary"
-              onClick={() => active.current?.abort()}
-            >
-              إلغاء التجهيز
-            </button>
-          )}
-        </div>
-        <p className="form-note">
-          الصورة للصفحة المعروضة فقط. PDF يجمع جميع الصفحات بنفس الشكل في ملف
-          واحد A4؛ بعد تنزيله أرفقيه كمستند في واتساب. المشاركة تتطلب تأكيدك.
-        </p>
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
-      </section>
       {pages.length > 1 && (
         <div
           className="invoice-pagination"
@@ -211,6 +176,39 @@ export default function SalesDocumentViewer({
         fileBase={doc.fileBase}
         documentTitle={`${doc.title} ${doc.reference}`}
         greeting={doc.kind === "statement" ? documentGreeting(doc) : undefined}
+        exportControls={
+          <section className="document-pdf-actions" aria-label="ملف PDF كامل">
+            <div className="button-row">
+              <button
+                className="btn primary"
+                disabled={busy}
+                onClick={() => void preparePdf()}
+              >
+                {busy ? progress : "تنزيل PDF كامل"}
+              </button>
+              <button
+                className="btn secondary"
+                disabled={!pdfFile || busy}
+                onClick={() => void sharePdf()}
+              >
+                مشاركة PDF
+              </button>
+              {busy && (
+                <button
+                  className="btn secondary"
+                  onClick={() => active.current?.abort()}
+                >
+                  إلغاء التجهيز
+                </button>
+              )}
+            </div>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+          </section>
+        }
       />
     </>
   );
