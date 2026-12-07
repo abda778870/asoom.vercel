@@ -63,6 +63,7 @@ export type ModalState = {
     | "payment"
     | "expense"
     | "invoice"
+    | "statement"
     | "staff"
     | "department"
     | "help";

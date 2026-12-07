@@ -17,9 +17,12 @@ export default function InvoiceImageActions({
   page = 1,
   pageCount = 1,
   notify,
+  fileBase,
+  documentTitle,
+  greeting,
 }: {
   target: RefObject<HTMLDivElement | null>;
-  orderId: string;
+  orderId?: string;
   number: number;
   phone: string;
   customerName: string;
@@ -27,19 +30,27 @@ export default function InvoiceImageActions({
   page?: number;
   pageCount?: number;
   notify: (message: string) => void;
+  fileBase?: string;
+  documentTitle?: string;
+  greeting?: string;
 }) {
   const [rendered, setRendered] = useState<{
     file: File;
     revision: string;
   } | null>(null);
   const file = rendered?.revision === revision ? rendered.file : null;
-  const fileName = invoiceImageName(number, page, pageCount);
+  const fileName = fileBase
+    ? `${fileBase}${pageCount > 1 ? `-${page}-of-${pageCount}` : ""}.png`
+    : invoiceImageName(number, page, pageCount);
+  const title = documentTitle || `فاتورة AS-${number}`;
+  const greetingText = greeting || invoiceGreeting(customerName, number);
+  const noun = orderId ? "الفاتورة" : "الكشف";
   const [error, setError] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const archive = async () => {
-    if (!file) return;
+    if (!file || !orderId) return;
     setArchiving(true);
     try {
       if (file.size > 2097152)
@@ -116,7 +127,7 @@ export default function InvoiceImageActions({
     link.href = preview;
     link.download = fileName;
     link.click();
-    notify("تم طلب تنزيل صورة الفاتورة");
+    notify(`تم طلب تنزيل صورة ${noun}`);
   };
   const share = async () => {
     if (!file) return;
@@ -129,7 +140,7 @@ export default function InvoiceImageActions({
     try {
       await navigator.share({
         files: [file],
-        title: `ASOOM WORLDS · فاتورة AS-${number}`,
+        title: `ASOOM WORLDS · ${title}`,
       });
     } catch (e) {
       if ((e as Error).name !== "AbortError") setFallback(true);
@@ -145,7 +156,7 @@ export default function InvoiceImageActions({
           باقي المنتجات في الصفحات الأخرى؛ لم تُحذف أي تفاصيل.
         </p>
       )}
-      {isConfigured && (
+      {isConfigured && orderId && (
         <button
           className="btn secondary"
           disabled={!file || archiving}
@@ -155,23 +166,21 @@ export default function InvoiceImageActions({
         </button>
       )}
       <div className="invoice-send-steps">
-        <h4>إرسال الفاتورة للعميل — بدون ربط واتساب</h4>
+        <h4>إرسال {noun} للعميل — بدون ربط واتساب</h4>
         <p className="form-note">
           الخطوة الأولى: افتحي رسالة الترحيب الجاهزة واضغطي «إرسال» داخل واتساب.
           بعدها ارجعي هنا لتنزيل صورة الفاتورة وفتح نفس المحادثة.
         </p>
         <a
           className="btn whatsapp"
-          href={whatsappLink(phone, invoiceGreeting(customerName, number))}
+          href={whatsappLink(phone, greetingText)}
           target="_blank"
           rel="noreferrer"
         >
           <MessageCircle size={17} />
           ١. فتح رسالة الترحيب للعميل
         </a>
-        <p className="invoice-greeting-preview">
-          {invoiceGreeting(customerName, number)}
-        </p>
+        <p className="invoice-greeting-preview">{greetingText}</p>
         <a
           className={`btn secondary ${!preview ? "disabled" : ""}`}
           aria-disabled={!preview}
@@ -209,11 +218,11 @@ export default function InvoiceImageActions({
           ) : (
             <Share2 size={17} />
           )}{" "}
-          {sharing ? "جارٍ فتح المشاركة…" : "مشاركة الفاتورة كصورة"}
+          {sharing ? "جارٍ فتح المشاركة…" : `مشاركة ${noun} كصورة`}
         </button>
         <button className="btn secondary" disabled={!file} onClick={download}>
           <Download size={17} />
-          حفظ الفاتورة كصورة
+          حفظ {noun} كصورة
         </button>
       </div>
       <p className="form-note">
@@ -238,19 +247,13 @@ export default function InvoiceImageActions({
         <div
           className="invoice-share-fallback"
           role="region"
-          aria-label="بدائل مشاركة صورة الفاتورة"
+          aria-label={`بدائل مشاركة صورة ${noun}`}
         >
           <p>
             هذا المتصفح لا يتيح مشاركة ملف الصورة مباشرة. احفظي الصورة ثم
             أرفقيها في محادثة العميل؛ رابط واتساب لا يستطيع إرفاق ملف تلقائياً.
           </p>
-          {preview && (
-            <img
-              src={preview}
-              alt={`معاينة صورة الفاتورة AS-${number}`}
-              width={240}
-            />
-          )}
+          {preview && <img src={preview} alt={`معاينة ${title}`} width={240} />}
           <div className="button-row">
             <button className="btn primary" onClick={download}>
               <Download size={17} />

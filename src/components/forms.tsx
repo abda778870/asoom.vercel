@@ -1,7 +1,11 @@
 "use client";
 import ImagePicker from "./image-picker";
-import InvoiceSheet from "./invoice-sheet";
-import { invoicePages } from "@/lib/invoice-layout";
+import SalesDocumentViewer from "./sales-document-viewer";
+import {
+  orderDocument,
+  customerStatement,
+  statementCurrencies,
+} from "@/lib/sales-document";
 import { canManageWork } from "@/lib/domain";
 import OrderItemsEditor, { draftTotal } from "./order-items-editor";
 import {
@@ -26,7 +30,6 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import InvoiceImageActions from "./invoice-image-actions";
 import {
   Customer,
   currencyLabel,
@@ -172,6 +175,7 @@ export default function Forms(
     payment: "تسجيل دفعة",
     expense: "تسجيل مصروف",
     invoice: "تفاصيل الطلب والفاتورة",
+    statement: "كشف حساب العميل",
     staff: "إضافة موظفة",
     department: modal.id ? "تعديل القسم" : "إضافة قسم جديد",
     help: `مرحباً بك في ${BRAND_NAME} 💜`,
@@ -183,7 +187,11 @@ export default function Forms(
         modal.type === "order" ? "تفاصيل صغيرة، لتجربة بيع أجمل" : undefined
       }
       onClose={onClose}
-      wide={modal.type === "order" || modal.type === "invoice"}
+      wide={
+        modal.type === "order" ||
+        modal.type === "invoice" ||
+        modal.type === "statement"
+      }
     >
       {modal.type === "order" ? (
         modal.order ? (
@@ -199,6 +207,8 @@ export default function Forms(
         <ExpenseForm {...props} />
       ) : modal.type === "invoice" ? (
         <Invoice key={modal.order?.id} {...props} />
+      ) : modal.type === "statement" ? (
+        <CustomerStatement key={modal.id} {...props} />
       ) : modal.type === "staff" ? (
         <StaffForm {...props} />
       ) : modal.type === "department" ? (
@@ -866,70 +876,20 @@ function Invoice({
   notify,
   onClose,
 }: FormProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(1);
   const order = data.orders.find((o) => o.id === modal.order?.id);
   if (!order) return <p>الطلب غير موجود</p>;
   const customer = data.customers.find((c) => c.id === order.customerId)!;
   const paid = paidFor(order.id, data.payments),
     due = remaining(order, data.payments);
-  const pages = invoicePages(order);
-  const currentPage = Math.min(page, pages.length);
   const canEdit = canManageWork(profile) || profile.permissions.add,
     canPay = canManageWork(profile) || profile.permissions.payment;
   return (
     <>
-      {pages.length > 1 && (
-        <div
-          className="invoice-pagination"
-          role="navigation"
-          aria-label="صفحات الفاتورة"
-        >
-          <p>
-            الفاتورة موزعة على {pages.length} صفحات. نزّلي كل صفحة وأرفقي الصور
-            بالترتيب في محادثة العميل.
-          </p>
-          <div>
-            <button
-              className="btn secondary"
-              disabled={currentPage === 1}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              الصفحة السابقة
-            </button>
-            <label>
-              صفحة الفاتورة
-              <select
-                aria-label="صفحة الفاتورة"
-                value={currentPage}
-                onChange={(e) => setPage(Number(e.target.value))}
-              >
-                {pages.map((_, index) => (
-                  <option key={index} value={index + 1}>
-                    {index + 1} من {pages.length}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="btn secondary"
-              disabled={currentPage === pages.length}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              الصفحة التالية
-            </button>
-          </div>
-        </div>
-      )}
-      <InvoiceSheet
-        order={order}
-        customer={customer}
-        paid={paid}
-        due={due}
-        items={pages[currentPage - 1]}
-        page={currentPage}
-        pageCount={pages.length}
-        target={ref}
+      <SalesDocumentViewer
+        document={orderDocument(order, customer, data.payments)}
+        orderId={order.id}
+        number={order.number}
+        notify={notify}
       />
       <div className="invoice-meta">
         <span>
@@ -944,17 +904,6 @@ function Invoice({
           </span>
         )}
       </div>
-      <InvoiceImageActions
-        target={ref}
-        orderId={order.id}
-        number={order.number}
-        phone={customer.phone}
-        customerName={customer.name}
-        page={currentPage}
-        pageCount={pages.length}
-        revision={JSON.stringify([order, customer, paid, currentPage])}
-        notify={notify}
-      />
       <div className="invoice-action-grid">
         {canEdit && (
           <button
@@ -1184,5 +1133,45 @@ function EditOrderForm({
         </label>
       )}
     </FormShell>
+  );
+}
+
+function CustomerStatement({ data, modal, currency, notify }: FormProps) {
+  const available = statementCurrencies(data, modal.id || "");
+  const [selected, setSelected] = useState<Currency>(
+    available.includes(currency) ? currency : available[0] || currency,
+  );
+  const [issuedAt] = useState(() => new Date().toISOString());
+  const customer = data.customers.find((c) => c.id === modal.id);
+  if (!customer) return <p>العميل غير موجود</p>;
+  const current = available.includes(selected)
+    ? selected
+    : available[0] || selected;
+  return (
+    <>
+      <label className="statement-currency">
+        عملة كشف الحساب
+        <select
+          aria-label="عملة كشف الحساب"
+          value={current}
+          onChange={(e) => setSelected(e.target.value as Currency)}
+        >
+          {(available.length ? available : [current]).map((c) => (
+            <option key={c} value={c}>
+              {currencyLabel[c]} ({c})
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="form-note">
+        كل كشف لعملة واحدة فقط. يشمل جميع طلبات العميل غير الملغاة بهذه العملة،
+        وليس نتائج البحث الحالية. السلة غير مشمولة.
+      </p>
+      <SalesDocumentViewer
+        key={current}
+        document={customerStatement(data, customer, current, issuedAt)}
+        notify={notify}
+      />
+    </>
   );
 }

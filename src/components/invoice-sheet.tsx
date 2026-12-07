@@ -1,10 +1,8 @@
 "use client";
 import type { RefObject } from "react";
-import type { Customer, Order } from "@/lib/domain";
-import { currencyLabel, money, statusLabel } from "@/lib/domain";
+import type { DocumentRow, SalesDocument } from "@/lib/sales-document";
+import { currencyLabel, money } from "@/lib/domain";
 import { BRAND_MARK, BRAND_NAME } from "@/lib/brand";
-import type { OrderItem } from "@/lib/order-items";
-import { INVOICE_ITEMS_PER_PAGE } from "@/lib/invoice-layout";
 
 function Sprig({ className = "" }: { className?: string }) {
   return (
@@ -32,38 +30,40 @@ function Sprig({ className = "" }: { className?: string }) {
   );
 }
 export default function InvoiceSheet({
-  order,
-  customer,
-  paid,
-  due,
-  items,
+  document: doc,
+  rows,
   page,
   pageCount,
   target,
 }: {
-  order: Order;
-  customer: Customer;
-  paid: number;
-  due: number;
-  items: OrderItem[];
+  document: SalesDocument;
+  rows: DocumentRow[];
   page: number;
   pageCount: number;
-  target: RefObject<HTMLDivElement | null>;
+  target?: RefObject<HTMLDivElement | null>;
 }) {
-  const perItem = order.pricingMode === "per_item";
-  const currency = currencyLabel[order.currency];
+  const statement = doc.kind === "statement";
+  const currency = currencyLabel[doc.currency];
   const issuedDate = new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     timeZone: "Asia/Aden",
-  }).format(new Date(order.createdAt));
+  }).format(new Date(doc.issuedAt));
+  const amount = (value: number | undefined) =>
+    value === undefined ? (
+      "—"
+    ) : (
+      <>
+        {money(value)} <small>{currency}</small>
+      </>
+    );
   return (
     <div
-      className="invoice-sheet boutique-invoice"
+      className={`invoice-sheet boutique-invoice document-paper ${statement ? "statement-paper" : ""}`}
       ref={target}
       dir="rtl"
-      aria-label={`فاتورة AS-${order.number}، صفحة ${page} من ${pageCount}`}
+      aria-label={`${doc.title} ${doc.reference}، صفحة ${page} من ${pageCount}`}
     >
       <header className="boutique-header">
         <Sprig className="sprig-right" />
@@ -72,8 +72,8 @@ export default function InvoiceSheet({
           className="boutique-mark"
           src={BRAND_MARK}
           alt=""
-          width={74}
-          height={74}
+          width={60}
+          height={60}
         />
         <p className="boutique-wordmark" dir="ltr">
           {BRAND_NAME}
@@ -81,50 +81,49 @@ export default function InvoiceSheet({
         <div className="boutique-divider" aria-hidden="true">
           <span>❧</span>
         </div>
-        <h2>فاتورة</h2>
+        <h2>{doc.title}</h2>
       </header>
       <div className="boutique-customer-row">
         <div className="boutique-customer">
           <p>
             <span>العميل</span>
-            <strong>{customer.name}</strong>
+            <strong>{doc.customer.name}</strong>
           </p>
           <p>
             <span>الهاتف</span>
-            <bdi>{customer.phone}</bdi>
+            <bdi>{doc.customer.phone}</bdi>
           </p>
-          {customer.city && (
+          {doc.customer.city && (
             <p>
               <span>المدينة</span>
-              <span>{customer.city}</span>
+              <span>{doc.customer.city}</span>
             </p>
           )}
         </div>
         <dl className="boutique-reference">
           <div>
-            <dt>رقم الفاتورة</dt>
-            <dd dir="ltr">AS-{order.number}</dd>
+            <dt>{statement ? "رقم الكشف" : "رقم الفاتورة"}</dt>
+            <dd dir="ltr">{doc.reference}</dd>
           </div>
           <div>
             <dt>التاريخ</dt>
             <dd>
-              <time dateTime={order.createdAt}>{issuedDate}</time>
+              <time dateTime={doc.issuedAt}>{issuedDate}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>العملة</dt>
+            <dd>
+              {currency} <bdi>({doc.currency})</bdi>
             </dd>
           </div>
         </dl>
       </div>
-      <div className="boutique-order-note">
-        <span>{statusLabel[order.status]}</span>
-        <span>عدد القطع: {order.quantity}</span>
-        {order.batch && <span>الدفعة: {order.batch}</span>}
-      </div>
-      {order.items?.length && order.details ? (
-        <p className="boutique-note">ملاحظات الطلب: {order.details}</p>
-      ) : null}
-      {order.image && (
+      <div className="boutique-order-note">{doc.note}</div>
+      {doc.legacyImage && page === 1 && (
         <div className="boutique-legacy">
           <img
-            src={order.image}
+            src={doc.legacyImage}
             alt="صورة الطلب السابقة"
             crossOrigin="anonymous"
           />
@@ -132,110 +131,114 @@ export default function InvoiceSheet({
         </div>
       )}
       <div
-        className={`boutique-products ${perItem ? "with-prices" : "manual-prices"}`}
+        className={`boutique-products ${statement ? "statement-columns" : doc.perItem ? "with-prices" : "manual-prices"}`}
         role="table"
-        aria-label="منتجات الفاتورة"
+        aria-label={statement ? "طلبات الكشف" : "منتجات الفاتورة"}
       >
         <div className="boutique-columns" role="row">
-          <span role="columnheader">المنتج</span>
-          <span role="columnheader">الكمية</span>
-          {perItem && (
+          {statement && <span role="columnheader">رقم الطلب</span>}
+          <span role="columnheader">{statement ? "الوصف" : "المنتج"}</span>
+          {!statement && <span role="columnheader">الكمية</span>}
+          {(statement || doc.perItem) && (
             <>
-              <span role="columnheader">سعر الوحدة</span>
-              <span role="columnheader">المبلغ</span>
+              <span role="columnheader">
+                {statement ? "الإجمالي" : "سعر الوحدة"}
+              </span>
+              <span role="columnheader">
+                {statement ? "المدفوع" : "المبلغ"}
+              </span>
             </>
           )}
+          {statement && <span role="columnheader">المتبقي</span>}
         </div>
-        {items.map((item, index) => (
+        {rows.map((row) => (
           <div
             className="invoice-line boutique-product-row"
-            key={(page - 1) * INVOICE_ITEMS_PER_PAGE + index}
+            key={row.key}
             role="row"
           >
+            {statement && (
+              <div className="statement-reference" role="cell">
+                <bdi>{row.reference}</bdi>
+              </div>
+            )}
             <div className="boutique-product-info" role="cell">
-              {item.imageUrl ? (
+              {row.imageUrl ? (
                 <img
                   className="invoice-item-image"
-                  src={item.imageUrl}
-                  alt={`صورة ${item.name}`}
+                  src={row.imageUrl}
+                  alt={`صورة ${row.name}`}
                   crossOrigin="anonymous"
                 />
               ) : (
-                <span
-                  className="boutique-item-number"
-                  aria-label={`المنتج ${(page - 1) * INVOICE_ITEMS_PER_PAGE + index + 1}`}
-                >
-                  {(page - 1) * INVOICE_ITEMS_PER_PAGE + index + 1}
-                </span>
+                !statement && (
+                  <span className="boutique-item-number">
+                    {row.index || "•"}
+                  </span>
+                )
               )}
               <div>
-                <b>{item.name}</b>
-                {item.details && <p>{item.details}</p>}
+                <b>
+                  {row.name}
+                  {row.continuation && <small> — تابع</small>}
+                </b>
+                {row.details && <p>{row.details}</p>}
               </div>
             </div>
-            <div className="boutique-quantity" role="cell">
-              <span className="boutique-mobile-label">الكمية: </span>
-              {item.quantity}
-            </div>
-            {perItem && (
+            {!statement && (
+              <div className="boutique-quantity" role="cell">
+                <span className="boutique-mobile-label">الكمية: </span>
+                {row.quantity ?? "—"}
+              </div>
+            )}
+            {(statement || doc.perItem) && (
               <>
                 <div className="boutique-unit-price" role="cell">
-                  <span className="boutique-mobile-label">سعر الوحدة: </span>
-                  {item.unitPrice === null ? (
-                    "—"
-                  ) : (
-                    <>
-                      {money(item.unitPrice)} <small>{currency}</small>
-                    </>
+                  <span className="boutique-mobile-label">
+                    {statement ? "الإجمالي: " : "سعر الوحدة: "}
+                  </span>
+                  {amount(
+                    statement ? row.amount : (row.unitPrice ?? undefined),
                   )}
                 </div>
                 <div className="boutique-line-total" role="cell">
-                  <span className="boutique-mobile-label">المبلغ: </span>
-                  {item.unitPrice === null ? (
-                    "—"
-                  ) : (
-                    <>
-                      {money(
-                        (Math.round(item.unitPrice * 100) * item.quantity) /
-                          100,
-                      )}{" "}
-                      <small>{currency}</small>
-                    </>
-                  )}
+                  <span className="boutique-mobile-label">
+                    {statement ? "المدفوع: " : "المبلغ: "}
+                  </span>
+                  {amount(statement ? row.paid : row.amount)}
                 </div>
               </>
+            )}
+            {statement && (
+              <div className="statement-due" role="cell">
+                <span className="boutique-mobile-label">المتبقي: </span>
+                {amount(row.due)}
+              </div>
             )}
           </div>
         ))}
       </div>
-      {!perItem && (
+      {!statement && !doc.perItem && (
         <p className="boutique-pricing-note">
           التسعير بإجمالي الطلب؛ لا توجد أسعار منفصلة للمنتجات.
         </p>
       )}
       <div className="invoice-totals boutique-totals">
-        {pageCount > 1 && (
-          <p className="boutique-totals-caption">
-            ملخص الطلب بالكامل — وليس مجموع هذه الصفحة فقط
-          </p>
-        )}
+        <p className="boutique-totals-caption">
+          {statement ? "ملخص الكشف بالكامل" : "ملخص الطلب بالكامل"}
+          {pageCount > 1 && " — وليس مجموع هذه الصفحة فقط"}
+        </p>
         <div>
           <span>الإجمالي</span>
-          <strong>
-            {money(order.total)} <small>{currency}</small>
-          </strong>
+          <strong>{amount(doc.total)}</strong>
         </div>
         <div>
           <span>المدفوع</span>
-          <strong>
-            {money(paid)} <small>{currency}</small>
-          </strong>
+          <strong>{amount(doc.paid)}</strong>
         </div>
         <div className="invoice-due">
           <span>المتبقي</span>
-          <strong>
-            {money(due)} <small>{currency}</small>
-          </strong>
+          <strong>{amount(doc.due)}</strong>
         </div>
       </div>
       <footer className="boutique-footer">

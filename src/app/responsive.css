@@ -1511,3 +1511,283 @@ form label small,
   height: 32px;
   width: 32px;
 }
+
+/* Shared compact document paper: the approved table appears identically in PNG and PDF. */
+.document-pdf-actions {
+  margin-bottom: 16px;
+  border: 1px solid var(--brand-line);
+  padding: 14px;
+  border-radius: 12px;
+  background: #faf7fc;
+}
+.document-pdf-actions .button-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.statement-currency {
+  display: block;
+  max-width: 300px;
+  margin-bottom: 10px;
+}
+.statement-currency select {
+  font-size: 16px;
+}
+.document-paper .boutique-header h2 {
+  font-size: 26px;
+}
+.document-paper .boutique-mark {
+  width: 44px;
+  height: 44px;
+}
+.document-paper .boutique-header {
+  padding-bottom: 6px;
+}
+.document-paper .boutique-wordmark {
+  font-size: 23px;
+}
+.document-paper .boutique-divider {
+  height: 16px;
+  margin: 0 auto;
+}
+.document-paper .boutique-customer-row {
+  padding: 4px 0 8px;
+}
+.document-paper .boutique-customer {
+  padding: 8px 12px;
+}
+.document-paper .boutique-customer strong {
+  font-size: 16px;
+}
+.document-paper .boutique-customer p {
+  margin: 1px 0;
+}
+.document-paper .boutique-reference > div + div {
+  margin-top: 3px;
+}
+.document-paper .boutique-products {
+  margin-top: 8px;
+}
+.document-paper .boutique-order-note {
+  font-size: 12px;
+  line-height: 1.4;
+  padding-bottom: 7px;
+}
+.document-paper .boutique-product-info {
+  gap: 7px;
+}
+.document-paper .boutique-product-info b {
+  font-size: 14px;
+  line-height: 1.3;
+  display: block;
+}
+.document-paper .boutique-product-info p {
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.document-paper .boutique-product-row {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.document-paper .boutique-footer {
+  padding-top: 6px;
+}
+.document-paper .boutique-footer p {
+  font-size: 18px;
+}
+.document-paper .boutique-footer .invoice-sprig {
+  height: 28px;
+  width: 28px;
+}
+.document-paper .boutique-legacy {
+  margin: 6px 0;
+}
+.document-paper .boutique-legacy img {
+  width: 34px;
+  height: 34px;
+}
+.document-paper .boutique-quantity,
+.document-paper .boutique-unit-price,
+.document-paper .boutique-line-total,
+.statement-due,
+.statement-reference {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.document-paper .statement-columns .boutique-columns,
+.document-paper .statement-columns .boutique-product-row {
+  grid-template-columns: 72px minmax(0, 1fr) 68px 68px 68px;
+  gap: 8px;
+}
+.statement-reference {
+  text-align: center;
+  color: #684872;
+}
+.statement-due {
+  text-align: center;
+  color: #532356;
+  font-weight: 700;
+}
+.invoice-export.document-paper {
+  min-height: 905px;
+  display: flex;
+  flex-direction: column;
+}
+.invoice-export.document-paper .boutique-header {
+  padding: 0 48px 4px;
+}
+.invoice-export.document-paper .boutique-header h2 {
+  font-size: 26px;
+}
+.invoice-export.document-paper .boutique-mark {
+  width: 44px;
+  height: 44px;
+}
+.invoice-export.document-paper .boutique-wordmark {
+  font-size: 23px;
+}
+.invoice-export.document-paper .boutique-customer-row {
+  padding: 4px 0 8px;
+}
+.invoice-export.document-paper .boutique-customer p {
+  font-size: 14px;
+}
+.invoice-export.document-paper .boutique-customer strong {
+  font-size: 16px;
+}
+.invoice-export.document-paper .boutique-customer p > :first-child {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-reference dt,
+.invoice-export.document-paper .boutique-reference dd {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-product-row {
+  min-height: 44px;
+  padding: 5px 4px;
+}
+.invoice-export.document-paper .boutique-product-info b {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-product-info p {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.invoice-export.document-paper .invoice-item-image {
+  width: 34px;
+  height: 34px;
+}
+.invoice-export.document-paper .boutique-item-number {
+  width: 26px;
+  height: 28px;
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-order-note,
+.invoice-export.document-paper .boutique-columns {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-quantity,
+.invoice-export.document-paper .boutique-unit-price,
+.invoice-export.document-paper .boutique-line-total {
+  font-size: 13px;
+}
+.invoice-export.document-paper .boutique-columns {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.invoice-export.document-paper .boutique-totals {
+  margin-top: auto;
+  padding: 7px;
+}
+.invoice-export.document-paper .boutique-totals > div {
+  font-size: 14px;
+  padding: 3px 8px;
+}
+.invoice-export.document-paper .boutique-totals strong {
+  font-size: 16px;
+}
+.invoice-export.document-paper .boutique-totals .invoice-due {
+  padding: 7px 10px;
+}
+.invoice-export.document-paper .boutique-totals .invoice-due strong {
+  font-size: 20px;
+}
+.invoice-export.document-paper .boutique-totals-caption {
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .document-paper .statement-columns .boutique-product-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .statement-columns .statement-reference {
+    grid-column: 1 / -1;
+    text-align: right;
+  }
+  .statement-columns .boutique-product-info {
+    grid-column: 1 / -1;
+  }
+  .document-paper .statement-columns .boutique-unit-price,
+  .document-paper .statement-columns .boutique-line-total,
+  .document-paper .statement-columns .statement-due {
+    grid-row: auto;
+    grid-column: auto;
+    font-size: 12px;
+  }
+  .document-paper .statement-columns .boutique-columns {
+    display: none;
+  }
+  .invoice-export.document-paper .statement-columns .boutique-columns,
+  .invoice-export.document-paper .statement-columns .boutique-product-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 68px 68px 68px;
+    gap: 8px;
+  }
+  .invoice-export.document-paper .statement-columns .statement-reference,
+  .invoice-export.document-paper .statement-columns .boutique-product-info {
+    grid-column: auto;
+    text-align: center;
+  }
+  .invoice-export.document-paper .statement-columns .boutique-product-info {
+    text-align: right;
+  }
+}
+
+/* Ten short rows fit the A4 paper rather than shrinking a tall mobile receipt into it. */
+.invoice-export.document-paper .boutique-mark {
+  width: 36px;
+  height: 36px;
+}
+.invoice-export.document-paper .boutique-wordmark {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.invoice-export.document-paper .boutique-header h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.invoice-export.document-paper .boutique-divider {
+  height: 12px;
+}
+.invoice-export.document-paper .boutique-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 8px;
+}
+.invoice-export.document-paper .boutique-reference > div + div {
+  margin-top: 0;
+}
+.invoice-export.document-paper .boutique-reference > div:first-child {
+  grid-column: 1 / -1;
+}
+.invoice-export.document-paper .boutique-reference dt,
+.invoice-export.document-paper .boutique-reference dd {
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-totals {
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-footer {
+  line-height: 1.3;
+}

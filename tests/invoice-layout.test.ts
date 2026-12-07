@@ -33,7 +33,7 @@ test("invoice pages retain all 50 products once in stable order and never recalc
   const pages = invoicePages(input);
   assert.deepEqual(
     pages.map((p) => p.length),
-    [...Array(12).fill(4), 2],
+    [10, 10, 10, 10, 10],
   );
   assert.deepEqual(pages.flat(), items);
   assert.deepEqual(input, before);
@@ -72,13 +72,13 @@ test("invoice image names distinguish every page while keeping single-page filen
   assert.equal(invoiceImageName(25, 7, 7), "AS-25-7-of-7.png");
 });
 
-test("WhatsApp pages stop at four products without clipping long specifications", () => {
+test("WhatsApp pages keep complete products without clipping long specifications", () => {
   const detail = "مواصفات طويلة واختيارية ".repeat(120);
   for (const [count, lengths] of [
     [4, [4]],
-    [5, [4, 1]],
-    [8, [4, 4]],
-    [9, [4, 4, 1]],
+    [5, [5]],
+    [8, [8]],
+    [9, [9]],
   ] as const) {
     const items = Array.from({ length: count }, (_, index) => ({
       name: `منتج ${index + 1}`,
