@@ -1,0 +1,11 @@
+{
+  "zipCRC": "PASS",
+  "archiveSha256": "5a59527238ec44b74b74430ca93ab87433bbb449e9c1d4bc84fed22738bb98a7",
+  "sourceCommit": "17f6de820d3b977cf76bf899a0207861efd4fcc5",
+  "allSourceHashes": "PASS",
+  "sourceFiles": 343,
+  "historyBundleHash": "PASS",
+  "independentGitBundleVerify": "PASS",
+  "historyHeads": "The bundle contains this ref:\n17f6de820d3b977cf76bf899a0207861efd4fcc5 refs/heads/arena/df1be345-asoom-vercel\nThe bundle records a complete history.\nThe bundle uses this hash algorithm: sha1\n",
+  "dependencies": "Existing node_modules symlink reused for independent source build; fresh npm ci NOT RUN"
+}
