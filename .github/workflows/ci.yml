@@ -15,6 +15,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - name: Run npm test with actionable failure annotations
+        shell: bash
+        run: |
+          set +e
+          npm test > "$RUNNER_TEMP/asoom-tests.tap" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/asoom-tests.tap"
+          if [ "$result" -ne 0 ]; then
+            node -e 'const fs=require("fs"); const text=fs.readFileSync(process.env.RUNNER_TEMP+"/asoom-tests.tap","utf8"); for(const match of text.matchAll(/^\s*not ok \d+ - (.+)$/gm)){console.log("::error title=Application test failed::"+match[1].replaceAll("%","%25").replaceAll("\r","%0D").replaceAll("\n","%0A"));}'
+          fi
+          exit "$result"
       - run: npm run lint
       - run: npm run build
