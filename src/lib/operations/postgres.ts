@@ -1,3 +1,5 @@
+import { rootCertificates } from "node:tls";
+import { supabaseProductionCa } from "./supabase-ca";
 import type { OperationsDatabase, OperationsQuery } from "./database";
 
 export const ORIGINAL_SUPABASE_REF = "iehqujvrtdrcyjkzvtmz";
@@ -169,7 +171,10 @@ export async function connectProductionOperationsDatabase(
   const { Pool } = await import("pg");
   const pool = new Pool({
     ...config,
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      rejectUnauthorized: true,
+      ca: [...rootCertificates, ...supabaseProductionCa],
+    },
     max: 3,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10000,
