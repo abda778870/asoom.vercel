@@ -1,0 +1,62 @@
+{
+  "projectRef": "iehqujvrtdrcyjkzvtmz",
+  "migration": "operations_private_inert_preserve_original",
+  "connectorMigrationVersion": null,
+  "result": "APPLIED_AND_READ_BACK_VERIFIED",
+  "format": "ASOOM-ORIGINAL-OPERATIONS-INERT",
+  "runtimeVersion": 1,
+  "privateTables": 15,
+  "rlsTables": 15,
+  "metadataOnly": true,
+  "noPreviewAccounts": true,
+  "browserSchemaAccess": { "anon": false, "authenticated": false },
+  "preservationEqual": true,
+  "comparisonScope": "Full-row JSONB MD5 equality before/after in one transaction with shared lifecycle-table locks. MD5 here detects accidental modification; it is not the backup cryptographic integrity mechanism.",
+  "beforeAndAfter": {
+    "auth.users": {
+      "rows": 4,
+      "fingerprint": "df5b6b528d4da7203d3d61fb8114faa0"
+    },
+    "public.orders": {
+      "rows": 4,
+      "fingerprint": "3bdb0df63347aba797a8ee72c49e3ee1"
+    },
+    "public.expenses": {
+      "rows": 0,
+      "fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "public.payments": {
+      "rows": 4,
+      "fingerprint": "eb2fe0215d191c91941f1ebed421ede5"
+    },
+    "public.profiles": {
+      "rows": 4,
+      "fingerprint": "c3ed0604307a0642c83fee518f9dcc9e"
+    },
+    "public.customers": {
+      "rows": 6,
+      "fingerprint": "72a12d0470d271e0a09cff516a78ffdf"
+    },
+    "public.activities": {
+      "rows": 49,
+      "fingerprint": "5b4279f0e7c008d8268da78d3583b798"
+    },
+    "public.departments": {
+      "rows": 2,
+      "fingerprint": "94dbb36154230b8e36b60e2b70fbaca2"
+    },
+    "public.media_archive": {
+      "rows": 12,
+      "fingerprint": "6504705f25db993a2f150a493612502d"
+    },
+    "public.integration_settings": {
+      "rows": 1,
+      "fingerprint": "140f44b02a6c77b9f07e3117b0c8a0ff"
+    }
+  },
+  "originalPublicAuthStorageDdlModified": false,
+  "telegramCalls": 0,
+  "productionHttpActivation": false,
+  "vercelDeployment": false,
+  "notes": "New private metadata schema only. Existing orders, payments, accounts, permissions and Telegram configuration retained. Do not interpret schema provisioning as completed production wiring. Recovery snapshot/restore results accepted without repeating them."
+}

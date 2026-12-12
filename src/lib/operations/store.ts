@@ -35,6 +35,9 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  /** Original-table fingerprints, not a second authoritative copy of business records. */
+  originalSources?: Record<string, string>;
+  originalConflicts?: string[];
   advanced?: import("./advanced").AdvancedData;
   revision: number;
   data: AppData;

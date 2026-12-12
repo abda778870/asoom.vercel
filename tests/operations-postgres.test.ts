@@ -194,3 +194,34 @@ test("backup verifier rejects output outside new local recovery directory before
     );
   }
 });
+
+test("existing Vercel Postgres integration is reused while sslmode never overrides verified TLS", () => {
+  const env = {
+    NODE_ENV: "test",
+    NEXT_PUBLIC_SUPABASE_URL: `https://${ORIGINAL_SUPABASE_REF}.supabase.co`,
+    POSTGRES_URL: direct + "?sslmode=require",
+  } as NodeJS.ProcessEnv;
+  assert.equal(
+    validateOperationsPostgresConfig(env).connectionString.includes("sslmode"),
+    false,
+  );
+  assert.ok(
+    validateOperationsPostgresConfig({
+      ...env,
+      POSTGRES_URL: undefined,
+      SUPABASE_DB_URL: direct,
+    }),
+  );
+  assert.throws(() =>
+    validateOperationsPostgresConfig({
+      ...env,
+      POSTGRES_URL: direct + "?sslmode=disable",
+    }),
+  );
+  assert.throws(() =>
+    validateOperationsPostgresConfig({
+      ...env,
+      POSTGRES_URL: direct + "?sslmode=require&options=unsafe",
+    }),
+  );
+});

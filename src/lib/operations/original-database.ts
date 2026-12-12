@@ -1,0 +1,96 @@
+import type { Profile } from "../domain";
+import type { OperationsDatabase, OperationsQuery } from "./database";
+import type { State } from "./store";
+import {
+  canonicalOriginalJson,
+  hydrateOriginalState,
+  originalOrderFingerprint,
+  readOriginalAppData,
+  writeOriginalAppDeltas,
+} from "./original-data";
+
+/**
+ * Transactional canonical-table adapter. Still requires an explicitly provisioned sidecar schema;
+ * never creates schema, seeds accounts, or bootstraps from preview data at request time.
+ */
+export function originalTablesDatabase(
+  base: OperationsDatabase,
+  actor: () => Profile | undefined,
+): OperationsDatabase {
+  async function transaction<T>(
+    work: (tx: OperationsQuery) => Promise<T>,
+  ): Promise<T> {
+    return base.transaction(async (raw) => {
+      // Same global lifecycle lock used by original app_command/recycle_record. All reads of
+      // original tables and sidecar metadata, the row delta, audit and dedupe share this transaction.
+      await raw.query("select pg_advisory_xact_lock(731904822)");
+      let original: Awaited<ReturnType<typeof readOriginalAppData>> | undefined;
+      let hydrated: State | undefined;
+      const me = actor();
+      const tx: OperationsQuery = {
+        exec: (sql) => raw.exec(sql),
+        async query<R>(sql: string, params?: unknown[]) {
+          if (
+            /^select body from workspace where id=1(?: for update)?$/.test(sql)
+          ) {
+            const result = await raw.query<{ body: State }>(sql, params);
+            if (!result.rows[0])
+              throw Error("ORIGINAL_WORKSPACE_NOT_PROVISIONED");
+            original = await readOriginalAppData(raw);
+            if (me) {
+              const current = original.profiles.find(
+                (p) => p.id === me.id && p.active,
+              );
+              if (
+                !current ||
+                canonicalOriginalJson(current) !== canonicalOriginalJson(me)
+              )
+                throw Error("ORIGINAL_PROFILE_REFRESH_REQUIRED");
+            }
+            hydrated = hydrateOriginalState(result.rows[0].body, original);
+            return { rows: [{ body: structuredClone(hydrated) }] as R[] };
+          }
+          if (sql === "update workspace set body=$1 where id=1") {
+            if (!original || !hydrated || typeof params?.[0] !== "string")
+              throw Error("CANONICAL_STATE_MUST_BE_READ_FIRST");
+            const next = JSON.parse(params[0]) as State;
+            if (hydrated.originalConflicts?.length)
+              throw Error("ORIGINAL_ORDER_CHANGED_REVIEW_REQUIRED");
+            await writeOriginalAppDeltas(raw, original, next.data, me);
+            next.originalSources = Object.fromEntries(
+              next.data.orders.map((order) => [
+                order.id,
+                originalOrderFingerprint(order),
+              ]),
+            );
+            next.originalConflicts = [];
+            // Persist only engines' metadata. Original relational records are hydrated every time,
+            // never copied back over public tables from an old workspace snapshot.
+            const persisted = {
+              ...next,
+              data: {
+                orders: [],
+                customers: [],
+                departments: [],
+                payments: [],
+                expenses: [],
+                activities: [],
+                profiles: [],
+              },
+            };
+            await raw.query(sql, [JSON.stringify(persisted)]);
+            return { rows: [] as R[] };
+          }
+          return raw.query<R>(sql, params);
+        },
+      };
+      return work(tx);
+    });
+  }
+  return {
+    transaction,
+    query: (sql, params) => transaction((tx) => tx.query(sql, params)),
+    exec: (sql) => transaction((tx) => tx.exec(sql)),
+    close: () => base.close(),
+  };
+}

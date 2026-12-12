@@ -7,7 +7,25 @@ const SEARCH_PATH = "asoom_operations,pg_catalog";
 export function validateOperationsPostgresConfig(env: NodeJS.ProcessEnv) {
   try {
     const service = new URL(env.NEXT_PUBLIC_SUPABASE_URL || "");
-    const connection = new URL(env.ASOOM_OPERATIONS_DATABASE_URL || "");
+    // Reuse the original Vercel/Supabase integration; no new database secret is required.
+    const connection = new URL(
+      env.ASOOM_OPERATIONS_DATABASE_URL ||
+        env.POSTGRES_URL ||
+        env.SUPABASE_DB_URL ||
+        "",
+    );
+    const options = [...connection.searchParams.entries()];
+    if (
+      options.some(
+        ([key, value]) =>
+          key !== "sslmode" ||
+          !["require", "verify-ca", "verify-full"].includes(value),
+      ) ||
+      options.length > 1
+    )
+      throw Error();
+    // pg's sslmode parser can override Pool.ssl; remove it and enforce verified TLS explicitly below.
+    connection.search = "";
     const direct =
       connection.hostname === `db.${ORIGINAL_SUPABASE_REF}.supabase.co`;
     const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(

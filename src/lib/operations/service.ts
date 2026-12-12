@@ -82,11 +82,11 @@ export function getOrder(state: State, id: string) {
   if (!order || !flow) throw new Error("ORDER_NOT_FOUND");
   return { order, flow };
 }
-export function newFlow(order: Order): Flow {
+export function newFlow(order: Order, ids: () => string = randomUUID): Flow {
   const lines =
     order.pricingMode === "per_item" && order.items?.length
       ? order.items.map((item) => ({
-          lineId: randomUUID(),
+          lineId: ids(),
           name: item.name,
           feeClass: "product" as const,
           quantity: item.quantity,
@@ -98,7 +98,7 @@ export function newFlow(order: Order): Flow {
         }))
       : [
           {
-            lineId: randomUUID(),
+            lineId: ids(),
             name: order.product,
             feeClass: "product" as const,
             quantity: order.quantity,
@@ -116,17 +116,17 @@ export function newFlow(order: Order): Flow {
     approved: false,
     reservations: [],
     group: {
-      id: randomUUID(),
+      id: ids(),
       customerId: order.customerId,
       paymentStatus: "unpaid",
-      operationKey: randomUUID(),
+      operationKey: ids(),
       createdAt: now(),
     },
     parcels: [],
     returns: [],
     transfers: [],
     list: {
-      id: randomUUID(),
+      id: ids(),
       customerId: order.customerId,
       items: [],
       revision: 1,
