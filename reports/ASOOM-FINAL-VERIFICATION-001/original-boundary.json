@@ -1,0 +1,213 @@
+{
+  "strictStatus": "REVIEW_REQUIRED",
+  "baselineFiles": 150,
+  "findings": [
+    {
+      "path": "eslint.config.mjs",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "next.config.ts",
+      "group": "deployment-contract",
+      "state": "changed"
+    },
+    {
+      "path": "package.json",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/views.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    }
+  ],
+  "approvedOverlay": [
+    {
+      "path": "eslint.config.mjs",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "next.config.ts",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "package.json",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "src/app/page.tsx",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "actualHashMatchesApproval": true
+    },
+    {
+      "path": "src/components/views.tsx",
+      "actualHashMatchesApproval": true
+    }
+  ],
+  "authAndPermissionsFiles": [
+    {
+      "path": "scripts/create-recovery-backup.mjs",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/app/api/auth/recovery/route.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/app/api/auth/staff/route.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/app/api/cron/recovery-backup/route.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/app/auth-theme.css",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/components/auth-shell.tsx",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/components/legacy-local-recovery.tsx",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/components/password-recovery.tsx",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/components/recovery-settings.tsx",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/auth-feedback.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/recovery-auth.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/recovery-bundle.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/recovery-code.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/recovery-server.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/server.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/staff-login.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "src/lib/supabase.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/email-templates/recovery-code.html",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/001_asoom.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/002_telegram_settings.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/003_telegram_media_recovery.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/004_team_admin_access.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/005_work_access_and_email_onboarding.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/006_remove_staff_safely.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/007_email_settings.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/008_order_items_and_initial_receipt.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/009_recycle_bin.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/010_per_product_images.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "supabase/migrations/011_reuse_deleted_staff_usernames.sql",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/auth-flows.test.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/helpers/system-recovery-api.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/migrations.test.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/recovery-code.test.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/recovery.test.ts",
+      "matchesOriginal": true
+    },
+    {
+      "path": "tests/staff-login.test.ts",
+      "matchesOriginal": true
+    }
+  ]
+}

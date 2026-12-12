@@ -1,0 +1,604 @@
+{
+  "status": "PASS",
+  "scope": "Single fixture, actual local HTTP runtime and transactional database; no mocked business responses",
+  "orderId": "abb45d4c-908e-4660-ab22-ab3ef7b66ff1",
+  "requestId": "b820fa8d-6450-43fd-923f-eae0f275c921",
+  "customerCreated": true,
+  "whatsAppLinkGenerated": true,
+  "whatsAppMessageSent": "NOT RUN — manual external action",
+  "products": 3,
+  "photosOnlyLinksOnlyBoth": true,
+  "proofNotPayment": true,
+  "receiptCountForOrder": 1,
+  "invoiceTotal": 400,
+  "supplierCost": 200,
+  "recognizedRevenueMinor": "40000",
+  "profitMinor": "20000",
+  "walletLiability": "15.00 SAR",
+  "logoutReentryPersisted": true,
+  "scheduleDeduplicated": true,
+  "requests": [
+    {
+      "path": "login",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "command",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/invite",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/share",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/exchange",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/session",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 401,
+      "expected": 401
+    },
+    {
+      "path": "intake/customer/upload/init",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/upload/b2b41362-40bd-48cf-8da4-62bfb3ead2b8/chunk/0",
+      "method": "PUT",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/upload/complete",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/request",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/submit",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/request/b820fa8d-6450-43fd-923f-eae0f275c921",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/create-order",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/create-order",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 403,
+      "expected": 403
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "advanced",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules/create",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules/run",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules/run",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "schedules/toggle",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/request",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/logout",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/request",
+      "method": "GET",
+      "status": 401,
+      "expected": 401
+    },
+    {
+      "path": "logout",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 401,
+      "expected": 401
+    },
+    {
+      "path": "login",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    }
+  ]
+}

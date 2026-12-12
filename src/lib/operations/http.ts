@@ -294,6 +294,33 @@ export async function operationsHttp(
       );
       return reply(result);
     }
+    if (path === "recovery/download" && request.method === "GET") {
+      if (s.profile.role !== "admin") throw new Error("FORBIDDEN");
+      const { createReadStream } = await import("node:fs");
+      const { stat } = await import("node:fs/promises");
+      const { Readable } = await import("node:stream");
+      const { resolve } = await import("node:path");
+      const filename = "ASOOM-FINAL-VERIFICATION-001-restore.zip";
+      const file = resolve("recovery/final-verification-001", filename);
+      let size: number;
+      try {
+        size = (await stat(file)).size;
+      } catch {
+        return reply({ error: "RESTORE_ARCHIVE_NOT_READY" }, 503);
+      }
+      return new Response(
+        Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>,
+        {
+          headers: {
+            "Content-Type": "application/zip",
+            "Content-Length": String(size),
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Cache-Control": "no-store, private",
+            "X-Content-Type-Options": "nosniff",
+          },
+        },
+      );
+    }
     if (path === "recovery/export" && request.method === "POST")
       return reply(
         await (await import("./recovery")).exportWorkspace(s.profile),

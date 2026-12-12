@@ -1,0 +1,210 @@
+{
+  "status": "FAIL",
+  "error": "{\"error\":\"هذه العملية غير مصرح بها.\"}\n\n403 !== 409\n",
+  "requests": [
+    {
+      "path": "login",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "command",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/invite",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/share",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/exchange",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/session",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 401,
+      "expected": 401
+    },
+    {
+      "path": "intake/customer/upload/init",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/upload/9a2aa11a-ef19-418b-9576-d5a097601362/chunk/0",
+      "method": "PUT",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/upload/complete",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/item",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/request",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/customer/submit",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/request/1dcc7f40-605a-427f-9404-72dd4fe231b8",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/price",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/create-order",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "intake/admin/create-order",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "workspace",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "panel",
+      "method": "GET",
+      "status": 200,
+      "expected": 200
+    },
+    {
+      "path": "execute",
+      "method": "POST",
+      "status": 403,
+      "expected": 409
+    }
+  ]
+}

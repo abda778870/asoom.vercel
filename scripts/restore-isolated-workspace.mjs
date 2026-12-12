@@ -24,6 +24,8 @@ if (
   !/^restored-[A-Za-z0-9_-]+$/.test(relative(root, output))
 )
   throw Error("OUTPUT_MUST_BE_NEW_BACKUPS_RESTORED_DIRECTORY");
+// A fresh source restore has no ignored backups/ directory yet.
+await mkdir(root, { recursive: true });
 if ((await lstat(root)).isSymbolicLink())
   throw Error("BACKUPS_ROOT_MUST_NOT_BE_SYMLINK");
 try {
