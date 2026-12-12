@@ -46,14 +46,28 @@ function fixture() {
   return { root, path, manifest };
 }
 
-test("original compatibility: accepted150-file boundary has no new drift", () => {
+test("original compatibility: only the explicit functional overlay differs from immutable150-file boundary", () => {
   const manifest = JSON.parse(readFileSync(defaultManifestPath, "utf8"));
+  const overlay = JSON.parse(
+    readFileSync(
+      "reports/legacy-compatibility/current-functional-overlay.json",
+      "utf8",
+    ),
+  ) as { files: { path: string; sha256: string }[] };
   const result = checkOriginal(process.cwd(), manifest);
   assert.equal(manifest.files.length, 150);
   assert.equal(manifest.original_baseline_unchanged_files, 149);
-  assert.equal(result.status, "UNCHANGED");
-  assert.equal(result.matched, 150);
-  assert.deepEqual(result.findings, []);
+  assert.equal(result.status, "REVIEW_REQUIRED");
+  assert.equal(result.matched, 150 - overlay.files.length);
+  assert.deepEqual(
+    result.findings.map((entry: { path: string }) => entry.path).sort(),
+    overlay.files.map((entry) => entry.path).sort(),
+  );
+  for (const entry of overlay.files)
+    assert.equal(
+      createHash("sha256").update(readFileSync(entry.path)).digest("hex"),
+      entry.sha256,
+    );
 });
 
 test("original compatibility: same-size brand mutation is flagged by hash", () => {

@@ -1,0 +1,28 @@
+/* Extend the existing toolbar layout without changing brand colors or assets. */
+.orders-query-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding-top: 0;
+}
+.orders-query-toolbar > label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 155px;
+  min-width: 0;
+  max-width: 230px;
+  font-size: 11px;
+}
+.orders-query-toolbar input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 600px) {
+  .orders-query-toolbar > label {
+    max-width: none;
+  }
+  .orders-query-toolbar > select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

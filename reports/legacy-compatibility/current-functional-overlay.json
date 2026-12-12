@@ -1,0 +1,11 @@
+{
+  "purpose": "Explicit tested original-system feature overlay; original150-file manifest remains immutable and checker still reports REVIEW_REQUIRED for this path. Not evidence of compatibility with unseen V2 changes.",
+  "feature": "Arabic order search, date filters and stable pagination in original UI",
+  "files": [
+    {
+      "path": "src/components/views.tsx",
+      "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
+      "reason": "OrdersView search and filter controls only; all other legacy views retain their behavior."
+    }
+  ]
+}

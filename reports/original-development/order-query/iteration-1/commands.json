@@ -1,0 +1,35 @@
+[
+  {
+    "name": "feature-tests",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/order-query.test.ts",
+      "tests/order-query-browser.test.ts"
+    ],
+    "exit_code": 1,
+    "seconds": 9.77
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit_code": 0,
+    "seconds": 5.38
+  },
+  {
+    "name": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0,
+    "seconds": 5.1
+  }
+]

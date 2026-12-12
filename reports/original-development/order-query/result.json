@@ -1,0 +1,31 @@
+{
+  "feature": "Original ASOOM WORLDS OrdersView query tools",
+  "status": "LOCAL_ACCEPTANCE_PASS",
+  "unit_tests": 8,
+  "browser_tests": 2,
+  "regression_tests": 41,
+  "browser_widths": [
+    360,
+    1280
+  ],
+  "unexpected_browser_requests": 0,
+  "typecheck_exit": 0,
+  "lint_exit": 0,
+  "build_exit": 0,
+  "boundary": {
+    "unchanged_protected_files": 149,
+    "intentional_changed_protected_files": [
+      "src/components/views.tsx"
+    ],
+    "baseline_manifest_modified": false,
+    "outside_OrdersView_except_two_imports": "byte-identical to preserved675-file reference"
+  },
+  "production_deployed": false,
+  "pushed": false,
+  "provider_changes": false,
+  "limits": [
+    "Fixture browser tests; not a production-data acceptance test.",
+    "Other-session saved batch not accessible here; not merged or reimplemented.",
+    "Iteration-1 had a test-harness CSS import failure; corrected offline harness and acceptance rerun passed."
+  ]
+}

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "feature-tests",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/order-query.test.ts",
+      "tests/order-query-browser.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 7.44
+  },
+  {
+    "name": "legacy-regression",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/legacy-compatibility.test.ts",
+      "tests/branding.test.ts",
+      "tests/sales-document.test.ts",
+      "tests/invoice-layout.test.ts",
+      "tests/media-policy.test.ts",
+      "tests/supabase-config.test.ts",
+      "tests/telegram.test.ts",
+      "tests/deployment.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 1.57
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit_code": 0,
+    "seconds": 2.98
+  },
+  {
+    "name": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0,
+    "seconds": 4.99
+  },
+  {
+    "name": "build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit_code": 0,
+    "seconds": 42.67
+  }
+]
