@@ -1,0 +1,54 @@
+{
+  "task": "ASOOM-FINAL-DEPLOYMENT-001",
+  "status": "BLOCKED_ORIGINAL_DATABASE_IDENTITY_AND_DATA_BASELINE",
+  "branch": "arena/df1be345-asoom-vercel",
+  "sourceCheckpoint": "791ba73006ecb0b896042e6a5f16cfbb46b10487",
+  "supabase": {
+    "connected": true,
+    "accessibleProjectRef": "sqgnbqudcytycgnqjsnu",
+    "projectStatus": "ACTIVE_HEALTHY",
+    "sqlConnection": "PASS",
+    "queries": "Schema inventory and aggregate exact counts only, in read-only transactions. No personal records, credential values, or image bytes retrieved.",
+    "countsFromSingleRepeatableReadSnapshot": {
+      "public.profiles": 0,
+      "auth.users": 1,
+      "public.customers": 0,
+      "public.orders": 0,
+      "public.payments": 0,
+      "public.expenses": 0,
+      "public.departments": 2,
+      "public.activities": 0,
+      "public.integration_settings": 0,
+      "public.media_archive": 0,
+      "public.media_gc": 0,
+      "public.auth_limits": 0,
+      "public.email_onboarding_challenges": 0,
+      "storage.buckets": 1,
+      "storage.objects": 0
+    }
+  },
+  "vercel": {
+    "projectId": "prj_yQVQ8ZD9MlNRNb7g5NFfPZnxHLKd",
+    "projectName": "asoom-vercel",
+    "repository": "abda778870/asoom.vercel",
+    "productionBranch": "main",
+    "observedProductionAlias": "asoom-vercel.vercel.app",
+    "observedProductionCommit": "60f74cc8fbb3b80ee5c56627531b799af5dc0ea3",
+    "publicSupabaseUrlRetrieval": "Unavailable: NEXT_PUBLIC_SUPABASE_URL returned value=null and decrypted=false (sensitive variable). This is redaction, not evidence of an empty configured value.",
+    "databaseIdentityMatch": "UNVERIFIED"
+  },
+  "safety": {
+    "productionRowMutations": 0,
+    "schemaMutations": 0,
+    "resetTruncateDrop": "NONE",
+    "demoDataImport": "NONE",
+    "remoteGitChanges": "NONE",
+    "deploymentsCreated": 0,
+    "environmentChanges": "NONE",
+    "newProjectsCreated": 0,
+    "productionBackup": "NOT CREATED: original target identity and expected existing data are unresolved. Existing development source archive is not a live database backup.",
+    "backupRestoreVerification": "NOT RUN",
+    "productionAdapterImplementation": "NOT STARTED in this turn; source remains unchanged pending resolution of actual target/data baseline."
+  },
+  "requiredResolution": "Compare the actual public Supabase project reference used by the original production deployment with sqgnbqudcytycgnqjsnu. Connect the original project if different. If identical and existing business data is expected, locate that data or a verified backup before any migration/deployment. Do not initialize replacement users or import preview records. No passwords, private keys, or tokens are needed in chat."
+}

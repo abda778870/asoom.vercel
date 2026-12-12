@@ -1,0 +1,20 @@
+{
+  "src/lib/supabase.ts": "0f7ad610f7e06360f91c5ea72b04c995c2a152e797879ea06135ede597437247",
+  "src/lib/server.ts": "fdaaf09aa93dfdfe9f8eeb074554995e02b80706eb0789b9b23d10babcdbf6b1",
+  "src/lib/telegram-settings.ts": "e6c2f5af3ed2f9bbf624145e634b388324417153a800fb5b2dfdfadd958ed9d4",
+  "src/lib/telegram-crypto.ts": "9dff6de6ebcec80772f8be6b224b45cd5fa319c9d1876c1cf870b11a3d3ad8c8",
+  "src/lib/telegram-client.ts": "97baccf66e6234f22894955dc28be41f60a41ce1a806100a0e71195ad981b9ab",
+  "src/lib/archive.ts": "a87372f08041f133ab86a247d489a8b81e5e4d73839d49dc2a60fbb81efe183d",
+  "src/lib/recovery-server.ts": "f97ef0632972272592a98d182de43227a22a76ec11c34effa73b6995a7f7feb1",
+  "src/lib/recovery-bundle.ts": "f8c63ff2fc23df856d69e404a1b1d08c88b298d6ef13271b31a9c2785e1ce0dd",
+  "src/lib/v2/archive-bridge.ts": "d82b9307023a3805284d327e500eaaadd54cfb1c2c90979771b61ec755f478cc",
+  "src/lib/sales-document.ts": "9272d599e39e3a9ad39344c511746083b8cfc904465cb6680ff5cc42178a9970",
+  "src/components/invoice-image-actions.tsx": "87b83c9619c90f9a550737ecc72884d526687ff6f3e69a183f2c63f9da3836f5",
+  "src/components/invoice-sheet.tsx": "7a224d6205ad9f59474a45f4b670a13db8d58c5172302da415a959000d44effd",
+  "src/app/api/data/route.ts": "82bb2afafe470d0109d10629b53f244c9d36f4c44e597b98df5adfbba0d6bb43",
+  "src/app/api/upload/route.ts": "b82a67558d8efd81bc4d3af1d472905142ffdbaff7604c7ccf9cf6258de5b5bd",
+  "src/app/api/media/route.ts": "1addbfde93e0a0ffb60ee708d8cdb6dcdb5ab94c5d563c645d5e7fdd848e366f",
+  "src/app/api/backup/route.ts": "f2880416378a0c9f411306659a5a9abd54cb8b51abb0e559861798e80eaf6fd8",
+  "supabase/migrations/003_telegram_media_recovery.sql": "4a21a213222bca9e8e17c0169aaf764b23c77fea910e642fc5f41ebb4f3e7b56",
+  "supabase/migrations/010_per_product_images.sql": "91c74811993dc60674b560505329027d9022d2d3372bfd3f20c39f98632105b2"
+}

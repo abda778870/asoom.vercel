@@ -1,0 +1,54 @@
+{
+  "status": "BLOCKED_DATA_SOURCE_AND_ARCHIVE_INDEX_NOT_IDENTIFIED",
+  "sourceCheckpoint": "791ba73006ecb0b896042e6a5f16cfbb46b10487",
+  "correction": "Empty Supabase Storage is not evidence of lost images. The original code uploads attachments/invoice images to Telegram and stores retrieval references in PostgreSQL.",
+  "evidenceType": "Summarized actual connector read results and local source inspection, not a live backup or a Telegram retrieval test",
+  "supabaseProjectRef": "sqgnbqudcytycgnqjsnu",
+  "queryResult": {
+    "public.orders": {"totalIncludingTrash": 0, "trashed": 0, "withOrderImage": 0, "withItemImageField": 0},
+    "public.customers": {"totalIncludingTrash": 0, "trashed": 0},
+    "public.payments": {"total": 0, "withReceipt": 0},
+    "public.profiles": 0,
+    "auth.users": 1,
+    "public.media_archive": {"total": 0, "withFileId": 0, "withBotId": 0, "withMessageId": 0, "sent": 0, "storagePurged": 0},
+    "public.integration_settings.telegram": {"rows": 0, "withEncryptedValue": 0},
+    "liveLoadAppDefinition": "Observed public.load_app reads public.customers, orders, payments, expenses, activities and profiles; uses load_recycle_bin for trash. It does not read business records from Telegram.",
+    "tableInventory": "Inspected pg_stat_user_tables across schemas. Business-table inventory is the original public schema; no alternative operations/v2 business schema appeared. Inventory estimates are not exact count evidence; explicit table counts above are exact for their snapshot.",
+    "publicFunctionsPresent": ["export_business_snapshot", "load_app", "media_path_in_use", "media_record_available", "my_profile", "restore_business_snapshot"]
+  },
+  "vercel": {
+    "primaryProject": "asoom-vercel",
+    "primaryProjectId": "prj_yQVQ8ZD9MlNRNb7g5NFfPZnxHLKd",
+    "primaryCurrentProjectEnvMetadataComplete": true,
+    "telegramEnvNamesPresent": [],
+    "checkedEnvNames": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "INTEGRATIONS_ENCRYPTION_KEY"],
+    "secondaryExistingProject": "asoom-vercel-zues",
+    "secondaryExistingProjectId": "prj_Yp4hdBd9xwOKbD0DvhQhFpPOMtdf",
+    "secondaryCurrentProjectEnvCount": 0,
+    "limitations": "Current project environment metadata is not proof about the environment snapshot of an older running deployment. Supabase URL remains redacted, so project identity is still unverified. No secret values requested or decrypted in this turn."
+  },
+  "liveWebsite": {
+    "url": "https://asoom-vercel.vercel.app/",
+    "readOnlyFetch": "Original branded login page returned",
+    "authenticatedLogin": "NOT RUN",
+    "databaseIdentityFromPage": "UNVERIFIED"
+  },
+  "telegram": {
+    "botOrSettingsChanged": false,
+    "messagesSent": 0,
+    "getFileCalls": 0,
+    "getUpdatesCalls": 0,
+    "archiveRetrieval": "NOT RUN: no original media index/connection resolved; no inference that Telegram archive is missing.",
+    "preserve": ["Original bot identity and token", "Original chat/channel and messages", "media_archive.path, file_id, file_unique_id, bot_id, chat_id, message_id, mime_type, purpose, order_id", "orders.image and orders.items[].image", "payments.receipt", "Existing encryption key or existing service-role fallback used to encrypt stored settings"],
+    "connector": "No Telegram connector tool offered (unsupported). This is not evidence about the original app's Telegram API connection."
+  },
+  "safety": {
+    "productionDataOrSchemaWrites": 0,
+    "resetTruncateDrop": "NONE",
+    "archiveMediaFlushGarbageCronMigrateMediaExecuted": false,
+    "previewDataImported": false,
+    "deploymentsCreated": 0,
+    "productionBackup": "NOT CREATED; actual source and archive references unresolved. Existing development ZIP is not a production-data backup.",
+    "productionCodeChanges": "NONE"
+  }
+}
