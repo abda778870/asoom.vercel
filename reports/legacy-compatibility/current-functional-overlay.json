@@ -1,11 +1,16 @@
 {
-  "purpose": "Explicit tested original-system feature overlay; original150-file manifest remains immutable and checker still reports REVIEW_REQUIRED for this path. Not evidence of compatibility with unseen V2 changes.",
-  "feature": "Arabic order search, date filters and stable pagination in original UI",
+  "purpose": "Explicit original-system UI overlays. Immutable150-file manifest is unchanged; strict checker still reports REVIEW_REQUIRED. Does not certify unseen private engines.",
+  "feature": "Original order query improvements and operational workspace navigation",
   "files": [
     {
       "path": "src/components/views.tsx",
       "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
       "reason": "OrdersView search and filter controls only; all other legacy views retain their behavior."
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "sha256": "9ce0168a4513d3a1a43fdd137e3f22f8865231263e5e44d7d48ad93c38effc0e",
+      "reason": "Adds original-sidebar operational workspace entry, rendering and optional client adapter injection; existing auth, API, forms, navigation ordering and provider wiring unchanged."
     }
   ]
 }

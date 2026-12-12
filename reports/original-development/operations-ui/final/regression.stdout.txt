@@ -1,0 +1,316 @@
+TAP version 13
+# Subtest: the install name, theme and icon assets use ASOOM WORLDS directly
+ok 1 - the install name, theme and icon assets use ASOOM WORLDS directly
+  ---
+  duration_ms: 8.461409
+  type: 'test'
+  ...
+# Subtest: the floral A is a self-contained scalable mark, not the old shopping bag
+ok 2 - the floral A is a self-contained scalable mark, not the old shopping bag
+  ---
+  duration_ms: 0.578451
+  type: 'test'
+  ...
+# Subtest: WhatsApp invoices contain the new direct brand, never the former system title
+ok 3 - WhatsApp invoices contain the new direct brand, never the former system title
+  ---
+  duration_ms: 15.954789
+  type: 'test'
+  ...
+# Subtest: the rebrand never changes the owner's storage key or adds any business records
+ok 4 - the rebrand never changes the owner's storage key or adds any business records
+  ---
+  duration_ms: 0.291671
+  type: 'test'
+  ...
+# Subtest: offline branding is cached explicitly while financial API requests are not cached
+ok 5 - offline branding is cached explicitly while financial API requests are not cached
+  ---
+  duration_ms: 0.351677
+  type: 'test'
+  ...
+# Subtest: deployment is optional and never makes a request without configuration
+ok 6 - deployment is optional and never makes a request without configuration
+  ---
+  duration_ms: 1.302511
+  type: 'test'
+  ...
+# Subtest: deployment validates hook origin/path before sending a private POST without redirects
+ok 7 - deployment validates hook origin/path before sending a private POST without redirects
+  ---
+  duration_ms: 19.644678
+  type: 'test'
+  ...
+# Subtest: deployment failures are honest and never echo server responses or hook secrets
+ok 8 - deployment failures are honest and never echo server responses or hook secrets
+  ---
+  duration_ms: 1.63453
+  type: 'test'
+  ...
+# Subtest: deployment automation gates migrations and deployment on trusted main validation
+ok 9 - deployment automation gates migrations and deployment on trusted main validation
+  ---
+  duration_ms: 14.460689
+  type: 'test'
+  ...
+# Subtest: invoice pages retain all 50 products once in stable order and never recalculate financial data
+ok 10 - invoice pages retain all 50 products once in stable order and never recalculate financial data
+  ---
+  duration_ms: 4.191542
+  type: 'test'
+  ...
+# Subtest: manual and legacy invoices do not invent item prices or reassign legacy images
+ok 11 - manual and legacy invoices do not invent item prices or reassign legacy images
+  ---
+  duration_ms: 0.240836
+  type: 'test'
+  ...
+# Subtest: invoice image names distinguish every page while keeping single-page filenames compatible
+ok 12 - invoice image names distinguish every page while keeping single-page filenames compatible
+  ---
+  duration_ms: 0.141995
+  type: 'test'
+  ...
+# Subtest: WhatsApp pages keep complete products without clipping long specifications
+ok 13 - WhatsApp pages keep complete products without clipping long specifications
+  ---
+  duration_ms: 0.294254
+  type: 'test'
+  ...
+# Subtest: original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+ok 14 - original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+  ---
+  duration_ms: 20.589539
+  type: 'test'
+  ...
+# Subtest: original compatibility: same-size brand mutation is flagged by hash
+ok 15 - original compatibility: same-size brand mutation is flagged by hash
+  ---
+  duration_ms: 1.35324
+  type: 'test'
+  ...
+# Subtest: original compatibility: missing assets and directory replacements cannot pass
+ok 16 - original compatibility: missing assets and directory replacements cannot pass
+  ---
+  duration_ms: 0.639366
+  type: 'test'
+  ...
+# Subtest: original compatibility: symlink parents cannot read outside the candidate root
+ok 17 - original compatibility: symlink parents cannot read outside the candidate root
+  ---
+  duration_ms: 0.852008
+  type: 'test'
+  ...
+# Subtest: original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+ok 18 - original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+  ---
+  duration_ms: 0.933662
+  type: 'test'
+  ...
+# Subtest: original compatibility: additions remain unassessed; checker never seals them silently
+ok 19 - original compatibility: additions remain unassessed; checker never seals them silently
+  ---
+  duration_ms: 0.931134
+  type: 'test'
+  ...
+# Subtest: original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+ok 20 - original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+  ---
+  duration_ms: 38.888841
+  type: 'test'
+  ...
+# Subtest: original contract: legacy image, null cost, invoice reference and input bytes preserved
+ok 21 - original contract: legacy image, null cost, invoice reference and input bytes preserved
+  ---
+  duration_ms: 0.680284
+  type: 'test'
+  ...
+# Subtest: original contract: individual images and long descriptions survive pagination without double charging
+ok 22 - original contract: individual images and long descriptions survive pagination without double charging
+  ---
+  duration_ms: 13.542063
+  type: 'test'
+  ...
+# Subtest: original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+ok 23 - original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+  ---
+  duration_ms: 0.75531
+  type: 'test'
+  ...
+# Subtest: original contract: public connection remains fail-closed and media deletion requires archive confirmation
+ok 24 - original contract: public connection remains fail-closed and media deletion requires archive confirmation
+  ---
+  duration_ms: 0.435285
+  type: 'test'
+  ...
+# Subtest: media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+ok 25 - media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+  ---
+  duration_ms: 0.702006
+  type: 'test'
+  ...
+# Subtest: original orders Chromium360: search/date/reset/pagination work without backend calls
+ok 26 - original orders Chromium360: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 2854.77297
+  type: 'test'
+  ...
+# Subtest: original orders Chromium1280: search/date/reset/pagination work without backend calls
+ok 27 - original orders Chromium1280: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3140.507119
+  type: 'test'
+  ...
+# Subtest: order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+ok 28 - order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+  ---
+  duration_ms: 1.180906
+  type: 'test'
+  ...
+# Subtest: invoice reference, Arabic names, telephone and product details are searchable together
+ok 29 - invoice reference, Arabic names, telephone and product details are searchable together
+  ---
+  duration_ms: 2.884264
+  type: 'test'
+  ...
+# Subtest: matching does not index supplier cost or staff metadata
+ok 30 - matching does not index supplier cost or staff metadata
+  ---
+  duration_ms: 1.06994
+  type: 'test'
+  ...
+# Subtest: Aden calendar day boundaries are inclusive regardless of UTC day
+ok 31 - Aden calendar day boundaries are inclusive regardless of UTC day
+  ---
+  duration_ms: 15.990476
+  type: 'test'
+  ...
+# Subtest: invalid or reversed dates report an actionable error instead of showing unfiltered records
+ok 32 - invalid or reversed dates report an actionable error instead of showing unfiltered records
+  ---
+  duration_ms: 0.443743
+  type: 'test'
+  ...
+# Subtest: department, status and partial-payment filters compose without changing financial values
+ok 33 - department, status and partial-payment filters compose without changing financial values
+  ---
+  duration_ms: 0.443485
+  type: 'test'
+  ...
+# Subtest: date and number sorting use copies, retain all currencies and never mutate inputs
+ok 34 - date and number sorting use copies, retain all currencies and never mutate inputs
+  ---
+  duration_ms: 2.409985
+  type: 'test'
+  ...
+# Subtest: missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+ok 35 - missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+  ---
+  duration_ms: 0.827184
+  type: 'test'
+  ...
+# Subtest: 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+ok 36 - 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+  ---
+  duration_ms: 13.415958
+  type: 'test'
+  ...
+# Subtest: customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+ok 37 - customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+  ---
+  duration_ms: 2.967236
+  type: 'test'
+  ...
+# Subtest: statements separate currencies and customers and explicitly exclude cancelled orders
+ok 38 - statements separate currencies and customers and explicitly exclude cancelled orders
+  ---
+  duration_ms: 0.404875
+  type: 'test'
+  ...
+# Subtest: long free text becomes labelled continuation rows, preserving every character and charging each line once
+ok 39 - long free text becomes labelled continuation rows, preserving every character and charging each line once
+  ---
+  duration_ms: 5.377199
+  type: 'test'
+  ...
+# Subtest: optional order-level notes and the legacy image survive without assigning them to arbitrary products
+ok 40 - optional order-level notes and the legacy image survive without assigning them to arbitrary products
+  ---
+  duration_ms: 0.315526
+  type: 'test'
+  ...
+# Subtest: statement money is added in integer cents instead of accumulating fractional errors
+ok 41 - statement money is added in integer cents instead of accumulating fractional errors
+  ---
+  duration_ms: 0.328379
+  type: 'test'
+  ...
+# Subtest: continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+ok 42 - continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+  ---
+  duration_ms: 1.19968
+  type: 'test'
+  ...
+# Subtest: missing or partial connection always blocks the workspace; no local fallback
+ok 43 - missing or partial connection always blocks the workspace; no local fallback
+  ---
+  duration_ms: 1.282184
+  type: 'test'
+  ...
+# Subtest: HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+ok 44 - HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+  ---
+  duration_ms: 1.164469
+  type: 'test'
+  ...
+# Subtest: PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+ok 45 - PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+  ---
+  duration_ms: 0.427642
+  type: 'test'
+  ...
+# Subtest: privileged keys and pasted connection strings cannot activate the browser workspace
+ok 46 - privileged keys and pasted connection strings cannot activate the browser workspace
+  ---
+  duration_ms: 0.435212
+  type: 'test'
+  ...
+# Subtest: saved Telegram credentials are authenticated encrypted with randomized ciphertext
+ok 47 - saved Telegram credentials are authenticated encrypted with randomized ciphertext
+  ---
+  duration_ms: 3.892868
+  type: 'test'
+  ...
+# Subtest: bot tokens and destination IDs are validated without leaking their values
+ok 48 - bot tokens and destination IDs are validated without leaking their values
+  ---
+  duration_ms: 0.288255
+  type: 'test'
+  ...
+# Subtest: testing a bot requires both bot authentication and confirmed test-message delivery
+ok 49 - testing a bot requires both bot authentication and confirmed test-message delivery
+  ---
+  duration_ms: 22.061134
+  type: 'test'
+  ...
+# Subtest: Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+ok 50 - Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+  ---
+  duration_ms: 1.535708
+  type: 'test'
+  ...
+# Subtest: daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+ok 51 - daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+  ---
+  duration_ms: 2.160483
+  type: 'test'
+  ...
+1..51
+# tests 51
+# suites 0
+# pass 51
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8204.485666

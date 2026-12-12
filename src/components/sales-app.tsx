@@ -1,0 +1,761 @@
+"use client";
+import RecycleBin, { canRecycle } from "./recycle-bin";
+import AccountSecurity from "./account-security";
+import AuthShell from "./auth-shell";
+import PasswordRecovery from "./password-recovery";
+import { authFeedback } from "@/lib/auth-feedback";
+import PasswordInput from "@/components/password-input";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Bell,
+  Search,
+  Plus,
+  LayoutDashboard,
+  ShoppingBag,
+  Users,
+  Wallet,
+  Layers3,
+  ChartNoAxesCombined,
+  Settings,
+  LogOut,
+  ChevronDown,
+  Sparkles,
+  ArrowUpLeft,
+  Menu,
+  X,
+  CircleHelp,
+  Download,
+  History,
+  Trash2,
+  Hand,
+  WifiOff,
+  LoaderCircle,
+} from "lucide-react";
+import {
+  canManageWork,
+  AppData,
+  Currency,
+  emptyData,
+  Order,
+  Page,
+  Profile,
+} from "@/lib/domain";
+import type { Command } from "@/lib/commands";
+import { api, isConfigured, supabase, supabaseConfig } from "@/lib/supabase";
+import LegacyLocalRecovery from "./legacy-local-recovery";
+import { Brand, Avatar } from "./ui";
+import { BRAND_NAME, BRAND_MARK } from "@/lib/brand";
+import Dashboard from "./dashboard";
+import {
+  OrdersView,
+  CustomersView,
+  PaymentsView,
+  BatchesView,
+  ReportsView,
+  ActivityView,
+  SettingsView,
+} from "./views";
+import Forms from "./forms";
+import OperationsWorkspace from "./operations-workspace";
+import type { OperationsPort } from "@/lib/operations-ui";
+type WorkspacePage = Page | "operations";
+export type ModalState = {
+  type:
+    | "order"
+    | "customer"
+    | "payment"
+    | "expense"
+    | "invoice"
+    | "statement"
+    | "staff"
+    | "department"
+    | "help";
+  order?: Order;
+  id?: string;
+} | null;
+export interface ViewProps {
+  data: AppData;
+  profile: Profile;
+  currency: Currency;
+  setCurrency: (c: Currency) => void;
+  open: (m: NonNullable<ModalState>) => void;
+  navigate: (p: Page) => void;
+  mutate: (action: Command, payload: Record<string, unknown>) => Promise<void>;
+  notify: (text: string) => void;
+  search: string;
+}
+const navigation = [
+  { id: "dashboard", label: "لوحة التحكم", icon: LayoutDashboard },
+  { id: "orders", label: "الطلبات", icon: ShoppingBag },
+  { id: "customers", label: "العملاء", icon: Users },
+  { id: "payments", label: "المدفوعات", icon: Wallet },
+  { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
+  { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
+  { id: "operations", label: "مركز التشغيل", icon: Layers3 },
+] as const;
+const pageNames: Record<WorkspacePage, string> = {
+  operations: "مركز التشغيل",
+  dashboard: "لوحة التحكم",
+  orders: "إدارة الطلبات",
+  customers: "العملاء",
+  payments: "المدفوعات والمصاريف",
+  batches: "الدفعات والشحنات",
+  reports: "التقارير والإحصائيات",
+  activity: "سجل النشاط",
+  settings: "الإعدادات",
+  trash: "سلة المحذوفات",
+};
+type InstallPrompt = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: string }>;
+};
+export default function SalesApp({
+  operationsPort,
+}: { operationsPort?: OperationsPort } = {}) {
+  const [data, setData] = useState<AppData>(emptyData),
+    [profile, setProfile] = useState<Profile>({
+      id: "",
+      name: "",
+      username: "",
+      role: "staff",
+      active: false,
+      permissions: { add: false, payment: false, delete: false, profit: false },
+    }),
+    [page, setPage] = useState<WorkspacePage>("dashboard"),
+    [currency, setCurrency] = useState<Currency>("SAR"),
+    [modal, setModal] = useState<ModalState>(null),
+    [ready, setReady] = useState(false),
+    [authed, setAuthed] = useState(false),
+    [search, setSearch] = useState(""),
+    [toast, setToast] = useState(""),
+    [notifications, setNotifications] = useState(false),
+    [mobileMenu, setMobileMenu] = useState(false),
+    [clock, setClock] = useState<Date | null>(null),
+    [offline, setOffline] = useState(false),
+    [install, setInstall] = useState<InstallPrompt | null>(null),
+    [authError, setAuthError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const closeModal = useCallback(() => setModal(null), []);
+  const notify = useCallback((text: string) => setToast(text), []);
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => setToast(""), 4200);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+  const load = useCallback(async () => {
+    const result = await api<{ data: AppData; profile: Profile }>("load");
+    const currentSession = (await supabase!.auth.getSession()).data.session;
+    if (!currentSession || currentSession.user.id !== result.profile.id) return;
+    setData(result.data);
+    setProfile(result.profile);
+    setAuthed(true);
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    const init = async () => {
+      if (isConfigured) {
+        try {
+          const session = (await supabase!.auth.getSession()).data.session;
+          if (session) await load();
+        } catch (e) {
+          setAuthError((e as Error).message);
+        }
+      }
+      if (alive) setReady(true);
+    };
+    init();
+    setClock(new Date());
+    const interval = setInterval(() => setClock(new Date()), 1000);
+    const onOnline = () => setOffline(!navigator.onLine);
+    onOnline();
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOnline);
+    const onInstall = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallPrompt);
+    };
+    window.addEventListener("beforeinstallprompt", onInstall);
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    return () => {
+      alive = false;
+      clearInterval(interval);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOnline);
+      window.removeEventListener("beforeinstallprompt", onInstall);
+    };
+  }, [load]);
+  useEffect(() => {
+    if (!isConfigured || !ready || !authed) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible" && navigator.onLine)
+        load().catch(() => {});
+    };
+    const interval = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    const { data: listener } = supabase!.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setAuthed(false);
+        setData(emptyData);
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      listener.subscription.unsubscribe();
+    };
+  }, [ready, authed, load]);
+  const mutate = async (action: Command, payload: Record<string, unknown>) => {
+    if (!isConfigured)
+      throw new Error(
+        "الحفظ يتطلب إعداد Supabase وتسجيل الدخول؛ لا يوجد حفظ محلي بديل.",
+      );
+    if (!navigator.onLine)
+      throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت؛ لم تُحفظ محلياً.");
+    await api(action, payload);
+    try {
+      await load();
+    } catch (error) {
+      if (["trash", "restore", "purge", "deleteOrder"].includes(action))
+        throw new Error(
+          "تمت العملية على الخادم، لكن تعذر تحديث العرض. حدّثي الصفحة قبل إعادة المحاولة.",
+        );
+      throw error;
+    }
+  };
+  const navigate = (p: WorkspacePage) => {
+    setPage(p);
+    setSearch("");
+    setMobileMenu(false);
+    setNotifications(false);
+  };
+  const props: ViewProps = {
+    data,
+    profile,
+    currency,
+    setCurrency,
+    open: setModal,
+    navigate,
+    mutate,
+    notify,
+    search,
+  };
+  const logout = async () => {
+    if (!supabase || busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      setAuthed(false);
+      setData(emptyData);
+      setPage("dashboard");
+      setSearch("");
+      setModal(null);
+      setAuthError("");
+      setMobileMenu(false);
+      setNotifications(false);
+    } catch {
+      notify("تعذر تسجيل الخروج؛ لم تُحذف أي بيانات. حاولي مجدداً.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const login = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setAuthError("");
+    const f = new FormData(e.currentTarget);
+    let credentialsAccepted = false;
+    try {
+      const login = String(f.get("login")).trim();
+      const password = String(f.get("password"));
+      if (login.includes("@")) {
+        const { error } = await supabase!.auth.signInWithPassword({
+          email: login.toLowerCase(),
+          password,
+        });
+        if (error) throw error;
+      } else {
+        const res = await fetch("/api/auth/staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: login, password }),
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error);
+        const { error } = await supabase!.auth.setSession(result.session);
+        if (error) throw error;
+      }
+      credentialsAccepted = true;
+      await load();
+    } catch (error) {
+      setAuthError(
+        credentialsAccepted
+          ? `تعذر تسجيل الدخول إلى مساحة العمل بعد التحقق من الحساب: ${error instanceof Error ? error.message : "راجعي تجهيز الجداول وصلاحيات الحساب."}`
+          : authFeedback(error as { code?: string; status?: number }),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (supabaseConfig.error)
+    return (
+      <AuthShell variant="setup">
+        <div className="auth-intro">
+          <span className="auth-kicker">لنجهّز مساحتك أولاً</span>
+          <h1>راجعي إعدادات الربط</h1>
+        </div>
+        <p role="alert" className="auth-feedback">
+          {supabaseConfig.error}
+        </p>
+        <p>
+          لم نفتح مساحة محلية بديلة، ولم نغيّر أو نحذف أي بيانات. إعداد الاتصال
+          لا يعني أن الجداول وحساب المالك جُهّزا.
+        </p>
+        <details className="auth-setup-help">
+          <summary>إرشادات إعداد الاتصال</summary>
+          <p>
+            في Vercel تأكدي من وجود المتغيرين للبيئة المطلوبة ومن أنهما يخصّان
+            نفس مشروعك، ثم أعيدي النشر. لا تضعي مفاتيح الإدارة في المتغيرات
+            العامة.
+          </p>
+        </details>
+        <LegacyLocalRecovery />
+        <button className="btn primary full" onClick={() => location.reload()}>
+          إعادة المحاولة
+        </button>
+      </AuthShell>
+    );
+  if (!ready)
+    return (
+      <AuthShell variant="loading">
+        <div className="auth-loading" role="status">
+          <LoaderCircle size={28} className="auth-spinner" aria-hidden="true" />
+          <h1>لحظات ونفتح مساحتك</h1>
+          <p>جارٍ فتح مساحة العمل بأمان…</p>
+        </div>
+      </AuthShell>
+    );
+  if (!authed)
+    return (
+      <AuthShell variant="login" artwork>
+        <div className="auth-intro">
+          <span className="auth-kicker">كل تفاصيل تجارتك، في مكان واحد</span>
+          <h1>
+            أهلاً بعودتكِ<span className="auth-title-dot">.</span>
+          </h1>
+          <p>سجّلي الدخول، وابدئي يوماً مليئاً بالإنجاز.</p>
+        </div>
+        <form onSubmit={login} className="auth-form" aria-busy={busy}>
+          <label>
+            البريد الإلكتروني أو اسم المستخدم
+            <input
+              name="login"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="بريدك أو اسم المستخدم"
+              required
+              disabled={busy}
+            />
+          </label>
+          <label>
+            كلمة المرور
+            <PasswordInput
+              name="password"
+              autoComplete="current-password"
+              placeholder="أدخلي كلمة المرور"
+              required
+              minLength={6}
+              maxLength={128}
+              disabled={busy}
+            />
+          </label>
+          {authError && (
+            <p className="form-error auth-feedback" role="alert">
+              {authError}
+            </p>
+          )}
+          <button className="btn primary full auth-submit" disabled={busy}>
+            {busy ? (
+              <>
+                <LoaderCircle
+                  size={18}
+                  className="auth-spinner"
+                  aria-hidden="true"
+                />
+                جارٍ تسجيل الدخول…
+              </>
+            ) : (
+              <>
+                تسجيل الدخول
+                <ArrowUpLeft size={18} aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </form>
+        <PasswordRecovery />
+        {toast && (
+          <p role="status" className="auth-feedback">
+            {toast}
+          </p>
+        )}
+      </AuthShell>
+    );
+  return (
+    <div className="app-shell">
+      {mobileMenu && (
+        <div className="sidebar-overlay" onClick={() => setMobileMenu(false)} />
+      )}
+      <aside className={`sidebar ${mobileMenu ? "visible" : ""}`}>
+        <div className="sidebar-brand">
+          <button
+            className="brand-home"
+            aria-label="ASOOM WORLDS · الرئيسية"
+            onClick={() => navigate("dashboard")}
+          >
+            <Brand />
+          </button>
+          <button
+            className="icon-btn mobile-only"
+            onClick={() => setMobileMenu(false)}
+            aria-label="إغلاق القائمة"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="workspace">
+          <span className="workspace-icon">
+            <img src={BRAND_MARK} alt="" width={29} height={29} />
+          </span>
+          <div>
+            <strong>مساحتك الخاصة</strong>
+            <span>
+              <i /> {"مساحة حسابك"}
+            </span>
+          </div>
+          <ChevronDown size={15} />
+        </div>
+        <span className="nav-caption">القائمة الرئيسية</span>
+        <nav>
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              className={page === item.id ? "active" : ""}
+              onClick={() => navigate(item.id)}
+            >
+              <item.icon size={20} strokeWidth={1.8} />
+              <span>{item.label}</span>
+              {item.id === "orders" && (
+                <b>
+                  {
+                    data.orders.filter(
+                      (o) =>
+                        o.status !== "completed" && o.status !== "cancelled",
+                    ).length
+                  }
+                </b>
+              )}
+              {page === item.id && <i />}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-divider" />
+        <span className="nav-caption">إدارة المساحة</span>
+        <nav>
+          {canRecycle(profile) && (
+            <button
+              className={page === "trash" ? "active" : ""}
+              onClick={() => navigate("trash")}
+            >
+              <Trash2 size={20} />
+              <span>سلة المحذوفات</span>
+              {!!data.trash?.length && <b>{data.trash.length}</b>}
+            </button>
+          )}
+          <button
+            className={page === "activity" ? "active" : ""}
+            onClick={() => navigate("activity")}
+          >
+            <History size={20} />
+            <span>سجل النشاط</span>
+            <span className="new-dot" />
+          </button>
+          <button
+            className={page === "settings" ? "active" : ""}
+            onClick={() => navigate("settings")}
+          >
+            <Settings size={20} />
+            <span>الإعدادات</span>
+          </button>
+        </nav>
+        <div className="sidebar-bottom">
+          <button className="sidebar-logout" onClick={logout} disabled={busy}>
+            <LogOut size={19} />
+            <span>{busy ? "جارٍ الخروج…" : "تسجيل الخروج"}</span>
+          </button>
+          <div className="sidebar-tip">
+            <div className="tip-icon">
+              <Sparkles size={21} />
+            </div>
+            <h4>تفاصيل مرتبة، عالم أجمل</h4>
+            <p>
+              كل طلب، كل عميل، وكل التفاصيل
+              <br />
+              مرتّبة في مكان واحد.
+            </p>
+            <button
+              onClick={() =>
+                install ? install.prompt() : setModal({ type: "help" })
+              }
+            >
+              {install ? "تثبيت التطبيق" : "اكتشفي مساحتك"}
+              <ArrowUpLeft size={15} />
+            </button>
+            <span className="tip-star one">✦</span>
+            <span className="tip-star two">✧</span>
+          </div>
+          <button
+            className="profile-button"
+            onClick={() => navigate("settings")}
+          >
+            <Avatar name={profile.name} />
+            <div>
+              <strong>{profile.name}</strong>
+              <small>
+                {profile.role === "admin"
+                  ? "إدارة النظام"
+                  : profile.permissions.workAdmin
+                    ? "إدارة العمل"
+                    : "موظفة المبيعات"}
+              </small>
+            </div>
+            <Settings size={17} />
+          </button>
+        </div>
+      </aside>
+      <div className="main-shell">
+        <header className="topbar">
+          <div className="topbar-location">
+            <button
+              className="icon-btn mobile-only"
+              onClick={() => setMobileMenu(true)}
+              aria-label="فتح القائمة"
+            >
+              <Menu size={22} />
+            </button>
+            <div className="mobile-brand">
+              <Brand small />
+            </div>
+            <span>مساحة العمل</span>
+            <span className="slash">/</span>
+            <strong>{pageNames[page]}</strong>
+          </div>
+          <div className="topbar-end">
+            <div className="live-clock">
+              <strong dir="ltr">
+                {clock
+                  ? new Intl.DateTimeFormat("ar-YE", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: true,
+                      timeZone: "Asia/Aden",
+                    }).format(clock)
+                  : "--:--"}
+                <i />
+              </strong>
+              <span>
+                {clock
+                  ? new Intl.DateTimeFormat("ar", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Asia/Aden",
+                    }).format(clock)
+                  : "…"}
+              </span>
+              <span className="hijri">
+                {clock
+                  ? new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Asia/Aden",
+                    }).format(clock)
+                  : ""}
+              </span>
+            </div>
+            <div className="header-separator" />
+            <div className="notification-wrap">
+              <button
+                className={`icon-btn notification-btn ${notifications ? "selected" : ""}`}
+                aria-label="الإشعارات"
+                onClick={() => setNotifications(!notifications)}
+              >
+                <Bell size={21} />
+                {data.orders.some((o) => o.status === "pending") && <i />}
+              </button>
+              {notifications && (
+                <div className="notification-popover">
+                  <h3>
+                    متابعة سريعة <Bell size={17} />
+                  </h3>
+                  <p>
+                    لديك{" "}
+                    {data.orders.filter((o) => o.status === "pending").length}{" "}
+                    طلبات بانتظار التجهيز
+                  </p>
+                  <p>
+                    {data.orders.filter((o) => o.status === "shipping").length}{" "}
+                    طلبات في طريقها إلى العملاء
+                  </p>
+                  <button
+                    className="text-btn"
+                    onClick={() => navigate("orders")}
+                  >
+                    متابعة الطلبات <ArrowUpLeft size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              className="top-avatar"
+              aria-label="حسابي"
+              onClick={() => navigate("settings")}
+            >
+              <Avatar name={profile.name} />
+              <ChevronDown size={14} />
+            </button>
+          </div>
+        </header>
+        <main className="main-content">
+          {offline && (
+            <div className="offline-banner">
+              <WifiOff size={16} /> أنت غير متصل بالإنترنت.{" "}
+              {
+                "البيانات المعروضة آخر نسخة محملة في الذاكرة؛ لا يمكن حفظ عمليات دون اتصال."
+              }
+            </div>
+          )}
+          <div className="page-heading">
+            <div>
+              <div className="greeting-kicker">
+                <span />
+                {page === "dashboard"
+                  ? "مساحة صغيرة، لإنجازات كبيرة"
+                  : BRAND_NAME}
+              </div>
+              <h1>
+                {page === "dashboard" ? (
+                  <>
+                    أهلاً {profile.name}، يومك مليء بالإنجازات{" "}
+                    <span className="wave" aria-hidden="true">
+                      <Hand size={24} strokeWidth={1.7} />
+                    </span>
+                  </>
+                ) : (
+                  pageNames[page]
+                )}
+              </h1>
+              <p>
+                {page === "dashboard"
+                  ? "كل تفاصيل تجارتك بين يديك، خلّينا نبدأ يوماً مميزاً."
+                  : "تفاصيل مرتّبة، وقرارات أوضح. كل ما تحتاجينه في مكان واحد."}
+              </p>
+            </div>
+            <div className="heading-actions">
+              <button
+                className="btn secondary report-button"
+                onClick={() => navigate("reports")}
+              >
+                <Download size={16} />
+                تصدير تقرير
+              </button>
+              {(canManageWork(profile) || profile.permissions.add) && (
+                <button
+                  className="btn primary"
+                  onClick={() => setModal({ type: "order" })}
+                >
+                  <Plus size={19} />
+                  إضافة طلب جديد
+                </button>
+              )}
+            </div>
+          </div>
+          <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
+          <div key={page} className="workspace-view">
+            {page === "dashboard" ? (
+              <Dashboard {...props} />
+            ) : page === "operations" ? (
+              <OperationsWorkspace {...props} port={operationsPort} />
+            ) : page === "orders" ? (
+              <OrdersView {...props} />
+            ) : page === "customers" ? (
+              <CustomersView {...props} />
+            ) : page === "payments" ? (
+              <PaymentsView {...props} />
+            ) : page === "batches" ? (
+              <BatchesView {...props} />
+            ) : page === "reports" ? (
+              <ReportsView {...props} />
+            ) : page === "trash" ? (
+              <RecycleBin {...props} />
+            ) : page === "activity" ? (
+              <ActivityView {...props} />
+            ) : (
+              <SettingsView
+                {...props}
+                onInstall={async () => {
+                  if (install) await install.prompt();
+                  else setModal({ type: "help" });
+                }}
+              />
+            )}
+          </div>
+          <footer className="page-footer">
+            <span>
+              صُنع بحب، ليكبر شغفك <span>♡</span>
+            </span>
+            <span>
+              <bdi>{BRAND_NAME}</bdi> <i />{" "}
+              {"السجلات في Supabase · المرفقات في تليجرام"}
+            </span>
+            <button onClick={() => setModal({ type: "help" })}>
+              <CircleHelp size={14} />
+              مركز المساعدة
+            </button>
+          </footer>
+        </main>
+      </div>
+      <nav className="bottom-nav">
+        {[
+          { id: "dashboard", label: "الرئيسية", icon: LayoutDashboard },
+          { id: "orders", label: "الطلبات", icon: ShoppingBag },
+          { id: "customers", label: "العملاء", icon: Users },
+          { id: "settings", label: "الإعدادات", icon: Settings },
+        ].map((n) => (
+          <button
+            className={page === n.id ? "active" : ""}
+            key={n.id}
+            onClick={() => navigate(n.id as Page)}
+          >
+            <n.icon size={21} />
+            <span>{n.label}</span>
+          </button>
+        ))}
+      </nav>
+      {modal && <Forms {...props} modal={modal} onClose={closeModal} />}
+      {toast && (
+        <div role="status" className="toast">
+          <span>✓</span>
+          {toast}
+          <button onClick={() => setToast("")} aria-label="إغلاق التنبيه">
+            <X size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
