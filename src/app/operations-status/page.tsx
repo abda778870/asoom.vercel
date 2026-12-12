@@ -1,3 +1,4 @@
+import { operationsConnectionShapes } from "@/lib/operations/postgres";
 import Link from "next/link";
 import { GET as readiness } from "@/app/api/operations/health/route";
 import {
@@ -57,6 +58,11 @@ export default async function Page() {
         حالة قاعدة البيانات: <strong>{status.status}</strong>
       </p>
       {status.reason && <p>التشخيص الآمن: {status.reason}</p>}
+      {status.reason === "DATABASE_CONFIGURATION" && (
+        <pre dir="ltr">
+          {JSON.stringify(operationsConnectionShapes(process.env), null, 2)}
+        </pre>
+      )}
       <p>الإصدار: {status.release || "غير متاح"}</p>
       <p>الأرشيف الأصلي: {archive}</p>
       <p>

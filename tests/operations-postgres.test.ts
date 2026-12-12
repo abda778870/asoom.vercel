@@ -225,3 +225,42 @@ test("existing Vercel Postgres integration is reused while sslmode never overrid
     }),
   );
 });
+
+test("existing Supabase pooler tracking is discarded, TLS overrides remain forbidden and only validated original candidates are selected", () => {
+  const env = {
+    NODE_ENV: "test",
+    NEXT_PUBLIC_SUPABASE_URL: `https://${ORIGINAL_SUPABASE_REF}.supabase.co`,
+    POSTGRES_URL: direct + "?sslmode=require&supa=base-pooler.x",
+  } satisfies NodeJS.ProcessEnv;
+  assert.equal(validateOperationsPostgresConfig(env).connectionString, direct);
+  assert.equal(
+    validateOperationsPostgresConfig({
+      ...env,
+      POSTGRES_URL: direct.replace(ORIGINAL_SUPABASE_REF, "wrong-project"),
+      SUPABASE_DB_URL: direct,
+    }).connectionString,
+    direct,
+  );
+  assert.throws(() =>
+    validateOperationsPostgresConfig({
+      ...env,
+      ASOOM_OPERATIONS_DATABASE_URL: direct.replace(
+        ORIGINAL_SUPABASE_REF,
+        "wrong-project",
+      ),
+    }),
+  );
+  for (const query of [
+    "?supa=base-pooler.x&sslmode=disable",
+    "?supa=base-pooler.x&supa=base-pooler.x",
+    "?sslmode=require&sslmode=disable",
+    "?supa=unknown",
+    "?sslcert=evil",
+  ])
+    assert.throws(() =>
+      validateOperationsPostgresConfig({
+        ...env,
+        POSTGRES_URL: direct + query,
+      }),
+    );
+});

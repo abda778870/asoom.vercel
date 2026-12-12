@@ -4,24 +4,18 @@ export const ORIGINAL_SUPABASE_REF = "iehqujvrtdrcyjkzvtmz";
 const SEARCH_PATH = "asoom_operations,pg_catalog";
 
 /** Fail closed before opening a socket; never return connection details in an error. */
-export function validateOperationsPostgresConfig(env: NodeJS.ProcessEnv) {
+function validateCandidate(env: NodeJS.ProcessEnv, value: string) {
   try {
     const service = new URL(env.NEXT_PUBLIC_SUPABASE_URL || "");
-    // Reuse the original Vercel/Supabase integration; no new database secret is required.
-    const connection = new URL(
-      env.ASOOM_OPERATIONS_DATABASE_URL ||
-        env.POSTGRES_URL ||
-        env.SUPABASE_DB_URL ||
-        "",
-    );
+    const connection = new URL(value);
     const options = [...connection.searchParams.entries()];
     if (
-      options.some(
-        ([key, value]) =>
-          key !== "sslmode" ||
-          !["require", "verify-ca", "verify-full"].includes(value),
+      options.some(([key, value]) =>
+        key === "sslmode"
+          ? !["require", "verify-ca", "verify-full"].includes(value)
+          : key !== "supa" || value !== "base-pooler.x",
       ) ||
-      options.length > 1
+      new Set(options.map(([key]) => key)).size !== options.length
     )
       throw Error();
     // pg's sslmode parser can override Pool.ssl; remove it and enforce verified TLS explicitly below.
@@ -54,6 +48,58 @@ export function validateOperationsPostgresConfig(env: NodeJS.ProcessEnv) {
   } catch {
     throw new Error("OPERATIONS_DATABASE_CONFIGURATION_INVALID");
   }
+}
+
+/** Reuse only a strictly validated original-project candidate; explicit overrides never fall back. */
+export function validateOperationsPostgresConfig(env: NodeJS.ProcessEnv) {
+  const values = env.ASOOM_OPERATIONS_DATABASE_URL
+    ? [env.ASOOM_OPERATIONS_DATABASE_URL]
+    : [
+        env.POSTGRES_URL,
+        env.SUPABASE_DB_URL,
+        env.POSTGRES_URL_NON_POOLING,
+      ].filter((value): value is string => Boolean(value));
+  for (const value of values) {
+    try {
+      return validateCandidate(env, value);
+    } catch {
+      /* Try the next existing integration value, never another project. */
+    }
+  }
+  throw Error("OPERATIONS_DATABASE_CONFIGURATION_INVALID");
+}
+/** Shape-only diagnostics: never hostnames, usernames, passwords, query values, tokens or connection strings. */
+export function operationsConnectionShapes(env: NodeJS.ProcessEnv) {
+  return [
+    "ASOOM_OPERATIONS_DATABASE_URL",
+    "POSTGRES_URL",
+    "SUPABASE_DB_URL",
+    "POSTGRES_URL_NON_POOLING",
+  ].map((key) => {
+    if (!env[key]) return { key, present: false };
+    try {
+      const u = new URL(env[key]!);
+      const user = decodeURIComponent(u.username);
+      return {
+        key,
+        present: true,
+        parseable: true,
+        originalDirect:
+          u.hostname === `db.${ORIGINAL_SUPABASE_REF}.supabase.co`,
+        supabasePooler: /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(u.hostname),
+        originalUser:
+          user === "postgres" || user.endsWith(`.${ORIGINAL_SUPABASE_REF}`),
+        postgresDatabase: u.pathname === "/postgres",
+        standardPort: !u.port || ["5432", "6543"].includes(u.port),
+        passwordPresent: Boolean(u.password),
+        parameters: [...u.searchParams.keys()].map((k) =>
+          /^[a-z_]{1,30}$/.test(k) ? k : "other",
+        ),
+      };
+    } catch {
+      return { key, present: true, parseable: false };
+    }
+  });
 }
 
 // The structural pool port also permits deterministic offline tests without any credentials.
