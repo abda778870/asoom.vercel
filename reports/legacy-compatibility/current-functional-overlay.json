@@ -4,8 +4,8 @@
   "files": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "e3927e8188eb380863e7fa648f02ed6ea26923e3ce44f669b078b7e1ce5c1aac",
-      "reason": "Preserve npm test and its failure exit code; expose bounded fixture-test failure diagnostics as GitHub annotations so CI failures cannot be silently ignored."
+      "sha256": "94b8c527690502f3666fa7e97366371ab855a1a6e9a100a6ffc42e58f99b9d1a",
+      "reason": "Prepare the locked offline Chromium binary once to avoid parallel-worker ETXTBSY extraction races; preserve all tests/failure codes and expose bounded fixture diagnostics."
     },
     {
       "path": "eslint.config.mjs",
