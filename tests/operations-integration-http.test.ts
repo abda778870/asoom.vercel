@@ -89,7 +89,10 @@ test("imported engines + durable transactional HTTP: invoice, transfer, purchase
     credentials = { cookie, csrf },
   ) => {
     const form = new FormData();
-    form.set("file", new File([bytes], "private.jpg", { type: "image/jpeg" }));
+    form.set(
+      "file",
+      new File([new Uint8Array(bytes)], "private.jpg", { type: "image/jpeg" }),
+    );
     return operationsHttp(
       new Request("http://operations.invalid/api/operations/media", {
         method: "POST",
