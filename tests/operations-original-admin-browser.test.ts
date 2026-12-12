@@ -142,10 +142,7 @@ for (const width of [360, 1280]) {
           .locator("aside")
           .getByRole("button", { name: label, exact: true })
           .click();
-        await page.waitForFunction(
-          (id) => new URLSearchParams(location.search).get("workspace") === id,
-          id,
-        );
+        assert.equal(new URL(page.url()).searchParams.get("workspace"), id);
         await page
           .getByRole("heading", { name: label, exact: true, level: 1 })
           .waitFor();
@@ -175,17 +172,18 @@ for (const width of [360, 1280]) {
         if (["purchase", "shipping", "advisor", "extension"].includes(id)) {
           await page.locator(".ops-order-row").first().click();
           const section = id === "extension" ? "purchase" : id;
-          await page.waitForFunction(
-            (section) =>
-              performance
-                .getEntriesByType("resource")
-                .some(
-                  (r) =>
-                    r.name.includes("/api/operations/panel?") &&
-                    r.name.includes("section=" + section),
-                ),
-            section,
-          );
+          await page
+            .getByRole("heading", {
+              name: panelFor(
+                state,
+                profile,
+                data.orders[0].id,
+                section as EngineSection,
+              ).title,
+              exact: true,
+              level: 4,
+            })
+            .waitFor();
           assert.ok(
             calls.some(
               (c) =>
