@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "sourceMigrations": [
+    "001_asoom.sql",
+    "002_telegram_settings.sql",
+    "003_telegram_media_recovery.sql",
+    "004_team_admin_access.sql",
+    "005_work_access_and_email_onboarding.sql",
+    "006_remove_staff_safely.sql",
+    "007_email_settings.sql",
+    "008_order_items_and_initial_receipt.sql",
+    "009_recycle_bin.sql",
+    "010_per_product_images.sql",
+    "011_reuse_deleted_staff_usernames.sql"
+  ],
+  "local": {
+    "md5": "31543d4baf4e24b1466cbdabca10519b",
+    "tables": {
+      "orders": "1c3767493991dbc5f32cc487467d6ef1",
+      "expenses": "612812cbc37e158641ca65344c74a78c",
+      "media_gc": "190b12de24bff2b7332cb76c2e40b42d",
+      "payments": "60de13058fecf2db0919476ff4edac1b",
+      "profiles": "c05a1eeebd0baa03de143b0408f2dd1b",
+      "customers": "f28bb29f518467a1dcc0f798269eb81e",
+      "activities": "486187052e8f83272fdaa893616fc3f6",
+      "auth_limits": "bfa6c880050edb62a5c61f3dad5515ed",
+      "departments": "4ec01618492f178b6dbc54882e2406ba",
+      "media_archive": "34c0ce2935faeb601a40a2f5de7b49c5",
+      "integration_settings": "ed76c22c9bc41f53f7e03d546e11760a",
+      "email_onboarding_challenges": "46b89a23ee2f1e6001b3d01a1febf4f1"
+    },
+    "policies": "37a6259cc0c1dae299a7866489dff0bd",
+    "functions": {
+      "load_app()": "dfeef14612063f2f3334fe12b75b2016",
+      "my_profile()": "3b64ad24a8f8bc23963ff6c57a63fad6",
+      "load_recycle_bin()": "c74fe77d4a0ece20773d632b52c4dc89",
+      "item_images_ready()": "eea35b7a6a5c4bb8edab88478364e301",
+      "recycle_bin_ready()": "937529de0abd3d5998b07afc80cff4f7",
+      "email_settings_ready()": "26c70bd2e44a8674c241a75f2cf41975",
+      "staff_usernames_ready()": "4fc6d4943671cee9a300b9681fc6392e",
+      "export_business_snapshot()": "5e8e9bf129bb34cd517e4cfa7849a076",
+      "delete_staff(target_id uuid)": "315da314cd0427432af78692a8d9383f",
+      "media_path_in_use(media_path text)": "5b83e1e88ecb0d54b3deecf2dcb7a172",
+      "app_command(action text, payload jsonb)": "b35804c79af829adc00104618f7d42a7",
+      "normalize_order_items(rows jsonb, mode text)": "67f05fd29562ed82a31a00da62ad0c8c",
+      "set_team_role(target_id uuid, new_role text)": "703a60118a007066d78476813cd82a3f",
+      "media_record_available(media_path text, viewer uuid)": "2e3de7d0cec64145cffebb6750724376",
+      "restore_business_snapshot(snapshot jsonb, actor_id uuid)": "0e99d3fc27221bb659328fa4bc96d51e",
+      "consume_email_onboarding(uid uuid, challenge uuid, digest text)": "01cfd258a9b9e6a807c8e33b8d504858",
+      "check_rate_limit(rate_key text, max_hits integer, window_seconds integer)": "376e0e36c643b88e1b17cb85d8acc318",
+      "order_items_consistent(rows jsonb, mode text, qty integer, amount numeric)": "31a474680bb1a27b71c3050475697db5",
+      "start_email_onboarding(uid uuid, challenge uuid, address text, digest text)": "436fe20904fbef5687117517f9d26cda",
+      "recycle_record(operation text, record_kind text, record_id uuid, confirmation text)": "d06de2159444760090b0cfdc92058e0f"
+    }
+  },
+  "expectedMd5": "31543d4baf4e24b1466cbdabca10519b",
+  "differences": {
+    "tables": [],
+    "functions": [],
+    "policies": false
+  },
+  "scope": "Offline reconstruction/comparison of public application schema, not Supabase-managed Auth/Storage service configuration."
+}

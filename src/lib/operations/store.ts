@@ -1,5 +1,5 @@
 import type { Order, Customer } from "../domain";
-import type { PGlite } from "@electric-sql/pglite";
+import type { OperationsDatabase } from "./database";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -64,7 +64,7 @@ export function assertIsolatedOperations() {
   if (!isolatedOperationsEnabled()) throw new Error("OPERATIONS_NOT_ENABLED");
 }
 const root = globalThis as typeof globalThis & {
-  __asoomOperationsDb?: Promise<PGlite>;
+  __asoomOperationsDb?: Promise<OperationsDatabase>;
 };
 export const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -164,6 +164,12 @@ export async function transact<T>(
     throw new Error("INVALID_OPERATION");
   const db = await operationsDb();
   return db.transaction(async (tx) => {
+    // Lock before reading the dedupe key: unlike embedded single-session execution,
+    // concurrent PostgreSQL connections can otherwise both observe a missing key.
+    const row = await tx.query<{ body: State }>(
+      "select body from workspace where id=1 for update",
+    );
+    if (!row.rows[0]) throw new Error("WORKSPACE_NOT_INITIALIZED");
     const fingerprint = hash(JSON.stringify(command));
     const previous = await tx.query<{
       actor: string;
@@ -176,9 +182,6 @@ export async function transact<T>(
         throw new Error("OPERATION_REUSED");
       return p.result;
     }
-    const row = await tx.query<{ body: State }>(
-      "select body from workspace where id=1 for update",
-    );
     const state = row.rows[0].body;
     const result = change(state);
     state.revision++;
