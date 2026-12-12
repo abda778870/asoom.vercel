@@ -1,0 +1,20 @@
+{
+  "migration": "operations_net_invoice_confirmed_intake_contracts",
+  "projectRef": "iehqujvrtdrcyjkzvtmz",
+  "applied": true,
+  "originalTenTableRowFingerprintsPreserved": true,
+  "originalPositiveGrossAndItemSumChecksRetained": true,
+  "invoiceProjectionRowsAfterMigration": 0,
+  "browserPrivateSchemaAccess": false,
+  "newPrivateInvoiceTableRls": true,
+  "archiveColumns": ["original_archive_path", "archived_path"],
+  "productionFlag": "ASOOM_OPERATIONS_PRODUCTION=1",
+  "deploymentStatus": "not-yet-requested",
+  "tests": {
+    "canonicalContracts": "13/13 PASS, synthetic original SQL database",
+    "originalAuthBoundary": "3/3 PASS, synthetic/no live account login",
+    "targetedIntegrationAndDocuments": "26/26 PASS before added per-item test",
+    "gitIndexOnlyProductionBuild": "PASS",
+    "telegramOriginalDerivative": "Synthetic sendDocument transport PASS; live Telegram not yet exercised"
+  }
+}

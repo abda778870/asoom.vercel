@@ -37,6 +37,36 @@ export function originalOrderFingerprint(order: Order) {
     .update(canonicalOriginalJson(order))
     .digest("hex");
 }
+export function originalCommercialFingerprint(order: Order) {
+  const {
+    id,
+    customerId,
+    departmentId,
+    product,
+    details,
+    quantity,
+    total,
+    currency,
+    items,
+    pricingMode,
+  } = order;
+  return createHash("sha256")
+    .update(
+      canonicalOriginalJson({
+        id,
+        customerId,
+        departmentId,
+        product,
+        details,
+        quantity,
+        total,
+        currency,
+        items,
+        pricingMode,
+      }),
+    )
+    .digest("hex");
+}
 export async function readOriginalAppData(
   tx: OperationsQuery,
 ): Promise<AppData> {
@@ -132,11 +162,17 @@ export function hydrateOriginalState(metadata: State, data: AppData): State {
   const state = structuredClone(metadata);
   state.data = structuredClone(data);
   state.originalSources ??= {};
+  state.originalCommercialSources ??= {};
   state.originalConflicts = [];
   for (const order of state.data.orders) {
     const fingerprint = originalOrderFingerprint(order);
     const saved = state.flows[order.id];
-    if (saved && state.originalSources[order.id] !== fingerprint)
+    if (
+      saved &&
+      state.originalSources[order.id] !== fingerprint &&
+      state.originalCommercialSources[order.id] !==
+        originalCommercialFingerprint(order)
+    )
       state.originalConflicts.push(order.id);
     if (!saved) {
       let index = 0;
@@ -150,6 +186,8 @@ export function hydrateOriginalState(metadata: State, data: AppData): State {
       flow.group.createdAt = order.createdAt;
       state.flows[order.id] = flow;
       state.originalSources[order.id] = fingerprint;
+      state.originalCommercialSources[order.id] =
+        originalCommercialFingerprint(order);
     }
   }
   // Legacy writes alter the revision even when no sidecar transaction has occurred.

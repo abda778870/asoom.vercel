@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { OperationsDatabase } from "../src/lib/operations/database";
@@ -11,7 +11,8 @@ import {
   readOriginalAppData,
 } from "../src/lib/operations/original-data";
 import { originalTablesDatabase } from "../src/lib/operations/original-database";
-import { legacyCommand } from "../src/lib/operations/service";
+import { archiveIntakeUpload } from "../src/lib/operations/intake-archive";
+import { executeEngine, legacyCommand } from "../src/lib/operations/service";
 
 async function fixture() {
   const db = new PGlite();
@@ -228,7 +229,7 @@ test("incompatible financial projection rolls back earlier row changes and metad
             JSON.stringify(state),
           ]);
         }),
-      /ORIGINAL_FINANCIAL_PROJECTION_REQUIRES_COMPATIBLE_MIGRATION/,
+      /INVOICE_NET_VIEW_MISMATCH/,
     );
     assert.deepEqual(await readOriginalAppData(f.base), before);
     assert.deepEqual(
@@ -302,10 +303,9 @@ test("external original-table edits change revision and are flagged for review i
         "select body from workspace where id=1",
       )
     ).rows[0].body;
-    await f.db.query(
-      "update public.orders set batch='external original edit' where id=$1",
-      [f.order],
-    );
+    await f.db.query("update public.orders set total=101 where id=$1", [
+      f.order,
+    ]);
     const b = (
       await f.canonical.query<{ body: State }>(
         "select body from workspace where id=1",
@@ -482,6 +482,394 @@ test("unchanged original SQL schema rejects net discounts on gross per-item line
       ).rows[0].total,
       "20.00",
     );
+  } finally {
+    await f.db.close();
+  }
+});
+
+async function installNetContract(f: Awaited<ReturnType<typeof fixture>>) {
+  // Test-only no-op for the PostgreSQL advisory lock unavailable in embedded WASM.
+  await f.db.exec(
+    "create or replace function public.pg_advisory_xact_lock(bigint) returns void language sql as $$select$$;",
+  );
+  let sql = readFileSync(
+    "supabase/production/002_invoice_projection.sql",
+    "utf8",
+  );
+  sql = sql.replaceAll(
+    "pg_advisory_xact_lock(731904822)",
+    "public.pg_advisory_xact_lock(731904822)",
+  );
+  await f.db.exec(sql);
+}
+async function engine(
+  f: Awaited<ReturnType<typeof fixture>>,
+  actionId: string,
+  values: Record<string, string>,
+) {
+  return f.canonical.transaction(async (tx) => {
+    const state = (
+      await tx.query<{ body: State }>(
+        "select body from workspace where id=1 for update",
+      )
+    ).rows[0].body;
+    executeEngine(state, f.actor, {
+      orderId: f.order,
+      section: "invoices",
+      actionId,
+      values,
+      revision: String(state.revision),
+    });
+    await tx.query("update workspace set body=$1 where id=1", [
+      JSON.stringify(state),
+    ]);
+  });
+}
+test("approved net invoice preserves original gross checks, drives original load_app and caps original payments", async () => {
+  const f = await fixture();
+  try {
+    await installNetContract(f);
+    await engine(f, "invoice.price", { basisPoints: "1000" });
+    assert.equal(
+      (
+        await f.db.query<{ total: string }>(
+          "select total from public.orders where id=$1",
+          [f.order],
+        )
+      ).rows[0].total,
+      "100.00",
+    );
+    await engine(f, "invoice.approve", {
+      reason: "Reviewed ten percent discount",
+    });
+    await f.db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      f.actor.id,
+    ]);
+    const app = (
+      await f.db.query<{
+        body: { data: { orders: { id: string; total: number }[] } };
+      }>("select public.load_app() body")
+    ).rows[0].body;
+    assert.equal(app.data.orders.find((o) => o.id === f.order)?.total, 90);
+    assert.equal(
+      (
+        await f.db.query<{ reason: string }>(
+          "select reason from invoice_projection",
+        )
+      ).rows[0].reason,
+      "Reviewed ten percent discount",
+    );
+    await assert.rejects(
+      () =>
+        f.db.query(
+          "insert into public.payments(order_id,amount,created_by) values($1,71,$2)",
+          [f.order, f.actor.id],
+        ),
+      /PAYMENT_EXCEEDS_INVOICE_NET/,
+    );
+    await f.db.query(
+      "insert into public.payments(order_id,amount,created_by) values($1,70,$2)",
+      [f.order, f.actor.id],
+    );
+    await assert.rejects(
+      () =>
+        f.db.query("update public.orders set total=90 where id=$1", [f.order]),
+      /APPROVED_INVOICE_COMMERCIAL_FIELDS_LOCKED/,
+    );
+    await assert.rejects(
+      () => f.db.exec("update invoice_projection set reason='changed'"),
+      /Immutable/,
+    );
+    await assert.rejects(
+      () => f.db.exec("delete from invoice_projection"),
+      /Immutable/,
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+test("zero approval keeps positive original gross and item-sum constraints; existing receipts block discount below paid", async () => {
+  const f = await fixture();
+  try {
+    await installNetContract(f);
+    await engine(f, "invoice.price", { basisPoints: "10000" });
+    await assert.rejects(
+      () => engine(f, "invoice.approve", { reason: "No refund reviewed yet" }),
+      /PAID_EXCEEDS_NET/,
+    );
+    assert.equal(
+      (await f.db.query("select * from invoice_projection")).rows.length,
+      0,
+    );
+    // Synthetic test data only: remove the receipt before exercising a genuinely unpaid zero invoice.
+    await f.db.query("delete from public.payments where order_id=$1", [
+      f.order,
+    ]);
+    await assert.rejects(() => engine(f, "invoice.approve", { reason: "" }));
+    await engine(f, "invoice.approve", {
+      reason: "Admin approved complimentary invoice",
+    });
+    assert.equal(
+      Number(
+        (
+          await f.db.query<{ n: string }>(
+            "select asoom_operations.invoice_total($1) n",
+            [f.order],
+          )
+        ).rows[0].n,
+      ),
+      0,
+    );
+    await assert.rejects(
+      () =>
+        f.db.query(
+          "insert into public.payments(order_id,amount,created_by) values($1,1,$2)",
+          [f.order, f.actor.id],
+        ),
+      /PAYMENT_EXCEEDS_INVOICE_NET/,
+    );
+    assert.equal(
+      Number(
+        (
+          await f.db.query<{ total: string }>(
+            "select total from public.orders where id=$1",
+            [f.order],
+          )
+        ).rows[0].total,
+      ),
+      100,
+    );
+    await assert.rejects(
+      () =>
+        f.db.query("update public.orders set total=0 where id=$1", [f.trashed]),
+      (e) => (e as { code: string }).code === "23514",
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test("Telegram confirms exact original bytes and separate derivative before adoption; durable retries do not resend", async () => {
+  const f = await fixture();
+  try {
+    await f.db.exec(
+      readFileSync("supabase/production/003_intake_archive.sql", "utf8"),
+    );
+    const req = randomUUID(),
+      upload = randomUUID(),
+      original = Buffer.from([137, 80, 78, 71, 1, 2, 3, 4, 5]),
+      thumbnail = Buffer.from([255, 216, 255, 7, 8, 9]);
+    await f.db.query(
+      "insert into intake_requests(id,customer_id,state) values($1,$2,'submitted')",
+      [req, f.customer],
+    );
+    await f.db.query(
+      "insert into intake_uploads(id,request_id,fingerprint,total,mime,ready,original,thumbnail) values($1,$2,$3,$4,'image/png',true,$5,$6)",
+      [
+        upload,
+        req,
+        createHash("sha256").update(original).digest("hex"),
+        original.length,
+        original,
+        thumbnail,
+      ],
+    );
+    const sent: Buffer[] = [];
+    const connection = { token: "123456:" + "a".repeat(30), chatId: "-123456" };
+    let failDerivative = true;
+    const transport = (async (_url, init) => {
+      const doc = (init?.body as FormData).get("document") as File;
+      const bytes = Buffer.from(await doc.arrayBuffer());
+      sent.push(bytes);
+      if (sent.length === 2 && failDerivative)
+        return new Response(JSON.stringify({ ok: false }), { status: 502 });
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          result: {
+            message_id: sent.length,
+            document: {
+              file_id: "FILE_ID_" + sent.length,
+              file_unique_id: "UNIQUE_" + sent.length,
+              file_size: bytes.length,
+            },
+          },
+        }),
+      );
+    }) as typeof fetch;
+    await assert.rejects(() =>
+      archiveIntakeUpload(f.base, req, upload, f.actor, connection, transport),
+    );
+    const partial = (
+      await f.db.query<{
+        original_archive_path: string;
+        archived_path: string;
+      }>("select original_archive_path,archived_path from intake_uploads")
+    ).rows[0];
+    assert.ok(partial.original_archive_path);
+    assert.equal(partial.archived_path, null);
+    assert.deepEqual(sent[0], original);
+    assert.deepEqual(sent[1], thumbnail);
+    failDerivative = false;
+    const path = await archiveIntakeUpload(
+      f.base,
+      req,
+      upload,
+      f.actor,
+      connection,
+      transport,
+    );
+    assert.match(path, /\.jpg$/);
+    assert.deepEqual(sent[2], thumbnail);
+    assert.equal(
+      await archiveIntakeUpload(
+        f.base,
+        req,
+        upload,
+        f.actor,
+        connection,
+        transport,
+      ),
+      path,
+    );
+    assert.equal(sent.length, 3);
+    const rows = (
+      await f.db.query<{ mime_type: string; status: string }>(
+        "select mime_type,status from public.media_archive where path=any($1)",
+        [[partial.original_archive_path, path]],
+      )
+    ).rows;
+    assert.deepEqual(rows.map((r) => r.mime_type).sort(), [
+      "image/jpeg",
+      "image/png",
+    ]);
+    assert.ok(rows.every((r) => r.status === "sent"));
+    await f.db.query("update intake_uploads set original=$1", [
+      Buffer.from("corrupt"),
+    ]);
+    await assert.rejects(
+      () =>
+        archiveIntakeUpload(
+          f.base,
+          req,
+          upload,
+          f.actor,
+          connection,
+          transport,
+        ),
+      /CHECKSUM/,
+    );
+    assert.equal(sent.length, 3);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test("per-item discount freezes net line allocations without rewriting gross unit prices; excess is a separate liability", async () => {
+  const f = await fixture();
+  try {
+    await installNetContract(f);
+    await f.db.query(
+      "update public.orders set items=$2::jsonb,pricing_mode='per_item',quantity=3,total=100 where id=$1",
+      [
+        f.order,
+        JSON.stringify([
+          { name: "first", quantity: 1, unitPrice: 40, details: "" },
+          { name: "second", quantity: 2, unitPrice: 30, details: "" },
+        ]),
+      ],
+    );
+    await engine(f, "invoice.price", { basisPoints: "1000" });
+    await engine(f, "invoice.approve", { reason: "Reviewed net allocation" });
+    await f.canonical.transaction(async (tx) => {
+      const state = (
+        await tx.query<{ body: State }>(
+          "select body from workspace where id=1 for update",
+        )
+      ).rows[0].body;
+      legacyCommand(state, f.actor, "payment", {
+        orderId: f.order,
+        amount: 100,
+      });
+      await tx.query("update workspace set body=$1 where id=1", [
+        JSON.stringify(state),
+      ]);
+    });
+    const state = (
+      await f.canonical.query<{ body: State }>(
+        "select body from workspace where id=1",
+      )
+    ).rows[0].body;
+    assert.equal(
+      state.data.payments.reduce((sum, p) => sum + p.amount, 0),
+      90,
+    );
+    assert.equal(state.flows[f.order].excessMinor, "3000");
+    assert.equal(state.receiptApplications?.[0].receivedMinor, "10000");
+    assert.equal(state.receiptApplications?.[0].appliedMinor, "7000");
+    assert.equal(state.data.orders.find((o) => o.id === f.order)?.total, 90);
+    const original = (
+      await f.db.query<{ total: string; items: { unitPrice: number }[] }>(
+        "select total,items from public.orders where id=$1",
+        [f.order],
+      )
+    ).rows[0];
+    assert.equal(Number(original.total), 100);
+    assert.deepEqual(
+      original.items.map((i) => i.unitPrice),
+      [40, 30],
+    );
+    await assert.rejects(
+      () =>
+        f.db.query("update public.orders set total=99 where id=$1", [f.order]),
+      /LOCKED/,
+    );
+    await f.db.query(
+      "update public.orders set batch='safe operational update',status='shipping' where id=$1",
+      [f.order],
+    );
+    const refreshed = (
+      await f.canonical.query<{ body: State }>(
+        "select body from workspace where id=1",
+      )
+    ).rows[0].body;
+    assert.deepEqual(refreshed.originalConflicts, []);
+    assert.equal(
+      refreshed.data.orders.find((o) => o.id === f.order)?.status,
+      "shipping",
+    );
+    await f.canonical.transaction(async (tx) => {
+      const current = (
+        await tx.query<{ body: State }>(
+          "select body from workspace where id=1 for update",
+        )
+      ).rows[0].body;
+      await tx.query("update workspace set body=$1 where id=1", [
+        JSON.stringify(current),
+      ]);
+    });
+    await f.db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+      f.actor.id,
+    ]);
+    const loaded = (
+      await f.db.query<{ body: { data: import("../src/lib/domain").AppData } }>(
+        "select public.load_app() body",
+      )
+    ).rows[0].body;
+    const invoice = loaded.data.invoices?.[f.order];
+    assert.ok(invoice);
+    assert.equal(invoice.order.cost, undefined);
+    const { frozenInvoiceDocument } =
+      await import("../src/lib/frozen-invoice-document");
+    const doc = frozenInvoiceDocument(invoice, loaded.data.payments);
+    assert.equal(doc.total, 90);
+    assert.equal(doc.paid, 90);
+    assert.equal(doc.due, 0);
+    assert.equal(
+      doc.rows.reduce((n, r) => n + (r.amount || 0), 0),
+      90,
+    );
+    assert.equal(doc.rows[0].unitPrice, 40);
   } finally {
     await f.db.close();
   }

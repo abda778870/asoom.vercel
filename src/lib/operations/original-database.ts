@@ -1,10 +1,16 @@
+import { projectOriginalReceipts } from "./receipt-projection";
 import type { Profile } from "../domain";
 import type { OperationsDatabase, OperationsQuery } from "./database";
 import type { State } from "./store";
 import {
+  applyEngineInvoiceView,
+  projectInvoiceChanges,
+} from "./invoice-projection";
+import {
   canonicalOriginalJson,
   hydrateOriginalState,
   originalOrderFingerprint,
+  originalCommercialFingerprint,
   readOriginalAppData,
   writeOriginalAppDeltas,
 } from "./original-data";
@@ -47,7 +53,9 @@ export function originalTablesDatabase(
               )
                 throw Error("ORIGINAL_PROFILE_REFRESH_REQUIRED");
             }
-            hydrated = hydrateOriginalState(result.rows[0].body, original);
+            hydrated = applyEngineInvoiceView(
+              hydrateOriginalState(result.rows[0].body, original),
+            );
             return { rows: [{ body: structuredClone(hydrated) }] as R[] };
           }
           if (sql === "update workspace set body=$1 where id=1") {
@@ -56,11 +64,30 @@ export function originalTablesDatabase(
             const next = JSON.parse(params[0]) as State;
             if (hydrated.originalConflicts?.length)
               throw Error("ORIGINAL_ORDER_CHANGED_REVIEW_REQUIRED");
-            await writeOriginalAppDeltas(raw, original, next.data, me);
+            projectOriginalReceipts(original, hydrated, next, me);
+            const relational = await projectInvoiceChanges(
+              raw,
+              original,
+              hydrated,
+              next,
+              me,
+            );
+            await writeOriginalAppDeltas(raw, original, relational, me);
+            // INSERT assigns the original identity sequence, not the engine draft number.
+            for (const order of next.data.orders) {
+              const row = relational.orders.find((o) => o.id === order.id);
+              if (row) order.number = row.number;
+            }
             next.originalSources = Object.fromEntries(
-              next.data.orders.map((order) => [
+              relational.orders.map((order) => [
                 order.id,
                 originalOrderFingerprint(order),
+              ]),
+            );
+            next.originalCommercialSources = Object.fromEntries(
+              relational.orders.map((order) => [
+                order.id,
+                originalCommercialFingerprint(order),
               ]),
             );
             next.originalConflicts = [];

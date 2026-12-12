@@ -47,10 +47,12 @@ export default function IntegratedDesk({
   data,
   profile,
   reload,
+  production = false,
 }: {
   data: AppData;
   profile: Profile;
   reload: () => Promise<void>;
+  production?: boolean;
 }) {
   const [inbox, setInbox] = useState<Inbox>([]),
     [customer, setCustomer] = useState(data.customers[0]?.id || ""),
@@ -73,11 +75,13 @@ export default function IntegratedDesk({
     method = "GET",
     value?: unknown,
   ): Promise<T> {
+    const authorization = production ? await originalAuthorization() : {};
     const r = await fetch("/api/operations/" + path, {
       method,
       cache: "no-store",
       credentials: "same-origin",
       headers: {
+        ...authorization,
         "Content-Type": "application/json",
         "X-ASOOM-CSRF": csrf.current,
       },
@@ -88,8 +92,10 @@ export default function IntegratedDesk({
     return p;
   }
   async function refresh() {
-    const workspace = await api<{ csrf: string }>("workspace");
-    csrf.current = workspace.csrf;
+    if (!production) {
+      const workspace = await api<{ csrf: string }>("workspace");
+      csrf.current = workspace.csrf;
+    }
     setInbox(
       (await api<{ requests: Inbox }>("intake/admin/requests")).requests,
     );
@@ -112,7 +118,7 @@ export default function IntegratedDesk({
     setBusy(true);
     setMessage("");
     try {
-      if (!csrf.current)
+      if (!production && !csrf.current)
         csrf.current = (await api<{ csrf: string }>("workspace")).csrf;
       await fn();
     } catch (e) {
@@ -325,18 +331,10 @@ export default function IntegratedDesk({
               <article key={i.id} className="customer-request-summary">
                 {i.imageUrl && (
                   <>
-                    <img
-                      src={i.imageUrl}
-                      alt="صورة أصلها محفوظ من طلب العميلة"
-                      style={{ width: 150, maxWidth: "100%" }}
+                    <PrivateIntakeImage
+                      url={i.imageUrl}
+                      production={production}
                     />
-                    <a
-                      href={i.imageUrl + "/original"}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      تنزيل الأصل الخاص
-                    </a>
                   </>
                 )}
                 {i.url && (
@@ -433,6 +431,27 @@ export default function IntegratedDesk({
                   e.preventDefault();
                   const fd = new FormData(e.currentTarget);
                   void task(async () => {
+                    if (production) {
+                      for (let count = 0; count < 26; count++) {
+                        setMessage(
+                          `تأكيد أرشفة الصور الأصلية ومشتقات العرض في تليجرام: ${count}`,
+                        );
+                        const archived = await api<{
+                          confirmed: boolean;
+                          pending: boolean;
+                        }>("intake/admin/archive-next", "POST", {
+                          requestId: request.requestId,
+                          currency: String(fd.get("currency")),
+                        });
+                        if (archived.confirmed !== true)
+                          throw Error("لم يؤكد الخادم الأرشفة؛ لم يُنشأ طلب.");
+                        if (!archived.pending) break;
+                        if (count === 25)
+                          throw Error(
+                            "حُفظ تقدم الأرشفة؛ أعيدي المتابعة لإكمال الدفعة.",
+                          );
+                      }
+                    }
                     const result = await api<{
                       message: string;
                       orderId: string;
@@ -864,5 +883,70 @@ export default function IntegratedDesk({
         ))}
       </section>
     </section>
+  );
+}
+
+async function originalAuthorization(): Promise<Record<string, string>> {
+  const { supabase } = await import("@/lib/supabase");
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  if (!token) throw Error("يرجى تسجيل الدخول أولاً");
+  return { Authorization: `Bearer ${token}` };
+}
+function PrivateIntakeImage({
+  url,
+  production,
+}: {
+  url: string;
+  production: boolean;
+}) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    (async () => {
+      const headers = production ? await originalAuthorization() : {};
+      const response = await fetch(url, {
+        headers,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSrc(objectUrl);
+    })().catch(() => {});
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, production]);
+  async function download() {
+    const headers = production ? await originalAuthorization() : {};
+    const response = await fetch(url + "/original", {
+      headers,
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const object = URL.createObjectURL(await response.blob());
+    const a = document.createElement("a");
+    a.href = object;
+    a.download = "asoom-original";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(object), 60000);
+  }
+  return (
+    <>
+      {src && (
+        <img
+          src={src}
+          alt="صورة أصلها محفوظ من طلب العميلة"
+          style={{ width: 150, maxWidth: "100%" }}
+        />
+      )}
+      <button type="button" onClick={() => download().catch(() => {})}>
+        تنزيل الأصل الخاص
+      </button>
+    </>
   );
 }

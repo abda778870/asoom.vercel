@@ -1,0 +1,124 @@
+/** Original bytes and display derivative are separately confirmed in the EXISTING Telegram archive. */
+import { createHash, randomUUID } from "node:crypto";
+import type { OperationsDatabase } from "./database";
+import type { Profile } from "../domain";
+import type { TelegramConnection } from "../telegram-crypto";
+import { telegramRequest, confirmedDocument } from "../telegram-client";
+
+type Upload = {
+  original: Uint8Array;
+  thumbnail: Uint8Array;
+  mime: string;
+  fingerprint: string;
+  total: number;
+  original_archive_path?: string;
+  archived_path?: string;
+};
+export async function archiveIntakeUpload(
+  db: OperationsDatabase,
+  requestId: string,
+  uploadId: string,
+  actor: Profile,
+  connection: TelegramConnection,
+  transport: typeof fetch = fetch,
+): Promise<string> {
+  if (!actor.active || actor.role !== "admin") throw Error("FORBIDDEN");
+  // Each confirmed stage commits independently BEFORE adoption. Retrying a failed order reuses both refs.
+  for (const derivative of [false, true]) {
+    await db.transaction(async (tx) => {
+      const row = await tx.query<Upload>(
+        "select original,thumbnail,mime,fingerprint,total,original_archive_path,archived_path from intake_uploads where request_id=$1 and id=$2 and ready=true for update",
+        [requestId, uploadId],
+      );
+      const u = row.rows[0];
+      if (
+        !u ||
+        !u.original ||
+        !u.thumbnail ||
+        !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(
+          u.mime,
+        )
+      )
+        throw Error("MEDIA_NOT_FOUND");
+      const original = Buffer.from(u.original);
+      if (
+        original.length !== u.total ||
+        createHash("sha256").update(original).digest("hex") !== u.fingerprint
+      )
+        throw Error("ORIGINAL_MEDIA_CHECKSUM_MISMATCH");
+      const existing = derivative ? u.archived_path : u.original_archive_path;
+      if (existing) {
+        const ref = await tx.query(
+          "select 1 from public.media_archive where path=$1 and status='sent' and file_id is not null and file_unique_id is not null and message_id is not null and bot_id=$2",
+          [existing, connection.token.split(":")[0]],
+        );
+        if (!ref.rows.length) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
+        return;
+      }
+      if (derivative && !u.original_archive_path)
+        throw Error("ORIGINAL_ARCHIVE_REQUIRED");
+      const bytes = derivative ? Buffer.from(u.thumbnail) : original;
+      const mime = derivative ? "image/jpeg" : u.mime;
+      // Legacy item paths are opaque .jpg keys; the original is a separate archive document with its actual MIME/name.
+      const path =
+        actor.id + "/" + randomUUID() + (derivative ? ".jpg" : ".png");
+      const form = new FormData();
+      form.append("chat_id", connection.chatId);
+      const extension = derivative
+        ? "jpg"
+        : u.mime.split("/")[1].replace("jpeg", "jpg");
+      form.append(
+        "document",
+        new Blob([new Uint8Array(bytes)], { type: mime }),
+        `asoom-${derivative ? "display" : "original"}.${extension}`,
+      );
+      const caption = `ASOOM intake ${derivative ? "display derivative" : "original bytes"} · ${requestId}/${uploadId} · sha256 ${createHash("sha256").update(bytes).digest("hex")} · ref ${path}`;
+      form.append("caption", caption);
+      form.append("disable_notification", "true");
+      const result = confirmedDocument(
+        await telegramRequest(connection, "sendDocument", form, transport),
+      );
+      if (
+        result.document.file_size !== undefined &&
+        result.document.file_size !== bytes.length
+      )
+        throw Error("TELEGRAM_FILE_SIZE_MISMATCH");
+      await tx.query(
+        "insert into public.media_archive(path,caption,status,attempts,file_id,file_unique_id,message_id,chat_id,bot_id,storage_purged,mime_type,purpose) values($1,$2,'sent',1,$3,$4,$5,$6,$7,true,$8,'attachment')",
+        [
+          path,
+          caption,
+          result.document.file_id,
+          result.document.file_unique_id,
+          result.message_id,
+          connection.chatId,
+          connection.token.split(":")[0],
+          mime,
+        ],
+      );
+      await tx.query(
+        derivative
+          ? "update intake_uploads set archived_path=$1 where request_id=$2 and id=$3"
+          : "update intake_uploads set original_archive_path=$1 where request_id=$2 and id=$3",
+        [path, requestId, uploadId],
+      );
+      await tx.query(
+        "insert into audit(actor,action,target) values($1,$2,$3)",
+        [
+          actor.id,
+          derivative
+            ? "intake.archive.derivative.confirmed"
+            : "intake.archive.original.confirmed",
+          path,
+        ],
+      );
+    });
+  }
+  const result = await db.query<{ archived_path: string }>(
+    "select archived_path from intake_uploads where request_id=$1 and id=$2",
+    [requestId, uploadId],
+  );
+  if (!result.rows[0]?.archived_path)
+    throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
+  return result.rows[0].archived_path;
+}

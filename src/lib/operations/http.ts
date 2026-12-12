@@ -1,3 +1,10 @@
+import {
+  productionOperationsEnabled,
+  operationsContext,
+  withProductionOperations,
+  withOperationsActor,
+} from "./production-context";
+import { authenticateOriginalOperations } from "./production-auth";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import {
@@ -112,7 +119,45 @@ export async function operationsHttp(
   request: Request,
   segments: string[],
 ): Promise<Response> {
-  if (!isolatedOperationsEnabled()) return reply({ error: "NOT_FOUND" }, 404);
+  if (productionOperationsEnabled() && !operationsContext()) {
+    try {
+      const path = segments.join("/");
+      // Staff preview login, workspace snapshots, local media and recovery endpoints never exist in production.
+      if (
+        ["login", "logout", "workspace", "command", "media"].includes(path) ||
+        path.startsWith("media/") ||
+        path.startsWith("recovery/")
+      )
+        return reply({ error: "NOT_FOUND" }, 404);
+      const delegated =
+        path.startsWith("customer/") ||
+        path.startsWith("intake/customer/") ||
+        path === "extension/import";
+      if (
+        !delegated &&
+        !/^Bearer \S+$/.test(request.headers.get("authorization") || "")
+      )
+        return reply({ error: "UNAUTHORIZED" }, 401);
+      const actor = delegated
+        ? undefined
+        : await authenticateOriginalOperations(request);
+      return await withProductionOperations(actor, () =>
+        operationsHttp(request, segments),
+      );
+    } catch (error) {
+      if (
+        (error as { status?: number }).status === 401 ||
+        (error as Error).message === "UNAUTHORIZED"
+      )
+        return reply({ error: "UNAUTHORIZED" }, 401);
+      return reply(
+        { error: "تعذر التحقق من الجلسة أو الاتصال بقاعدة البيانات الأصلية." },
+        503,
+      );
+    }
+  }
+  if (!isolatedOperationsEnabled() && !operationsContext())
+    return reply({ error: "NOT_FOUND" }, 404);
   try {
     const path = segments.join("/");
     if (path.startsWith("intake/customer/"))
@@ -161,8 +206,12 @@ export async function operationsHttp(
         "Set-Cookie": `${COOKIE}=${token}; HttpOnly; Path=/; Max-Age=28800${secure}`,
       });
     }
-    const s = await session(request);
+    const originalActor = operationsContext()?.actor;
+    const s = originalActor
+      ? { profile: originalActor, csrf: "", token: "" }
+      : await session(request);
     if (
+      !originalActor &&
       request.method !== "GET" &&
       request.headers.get("x-asoom-csrf") !== s.csrf
     )
@@ -425,10 +474,7 @@ export async function operationsHttp(
   } catch (error) {
     const message = error instanceof Error ? error.message : "ERROR";
     if (message === "UNAUTHORIZED")
-      return reply(
-        { error: "جلسة غير صالحة؛ سجلي الدخول إلى المعاينة المعزولة." },
-        401,
-      );
+      return reply({ error: "جلسة غير صالحة؛ سجلي الدخول مجدداً." }, 401);
     if (
       message.includes("FORBIDDEN") ||
       message.includes("CSRF") ||
@@ -472,49 +518,51 @@ async function extensionImport(request: Request) {
       (p) => p.id === grant.actorId && p.active,
     );
     if (!actor) throw new Error("FORBIDDEN");
-    const result = await transact(
-      actor,
-      grant.grantId,
-      { origin, ...input },
-      "extension.import",
-      grant.orderId,
-      (current) => {
-        const g = current.grants.find((g) => g.grantId === grant.grantId);
-        if (!g || g.used) throw new Error("INVALID_GRANT");
-        assertGrantValid(g, Date.now());
-        const { order, flow } = getOrder(current, g.orderId);
-        if (payload.currency !== order.currency)
-          throw new Error("CURRENCY_MISMATCH");
-        if (
-          payload.unitPriceMinor !== undefined &&
-          (typeof payload.unitPriceMinor !== "string" ||
-            !/^(0|[1-9][0-9]{0,23})$/.test(payload.unitPriceMinor))
-        )
-          throw new Error("INVALID_PRICE");
-        addAssistantItem(flow, {
-          sku: text(payload.sku, 200),
-          title: text(payload.title, 200),
-          quantity: integer(payload.quantity),
-          currency: order.currency,
-          ...(payload.supplierOrderRef
-            ? {
-                note:
-                  "مرجع مورد يدوي غير مؤكد: " +
-                  text(payload.supplierOrderRef, 200),
-              }
-            : {}),
-          ...(payload.unitPriceMinor !== undefined
-            ? { unitPriceMinor: text(payload.unitPriceMinor, 24) }
-            : {}),
-        });
-        g.used = true;
-        g.chromeOrigin = origin;
-        return {
-          confirmed: true,
-          message:
-            "حُفظ العنصر في قائمة المساعد على الخادم؛ ليس شراءً أو فاتورة.",
-        };
-      },
+    const result = await withOperationsActor(actor, () =>
+      transact(
+        actor,
+        grant.grantId,
+        { origin, ...input },
+        "extension.import",
+        grant.orderId,
+        (current) => {
+          const g = current.grants.find((g) => g.grantId === grant.grantId);
+          if (!g || g.used) throw new Error("INVALID_GRANT");
+          assertGrantValid(g, Date.now());
+          const { order, flow } = getOrder(current, g.orderId);
+          if (payload.currency !== order.currency)
+            throw new Error("CURRENCY_MISMATCH");
+          if (
+            payload.unitPriceMinor !== undefined &&
+            (typeof payload.unitPriceMinor !== "string" ||
+              !/^(0|[1-9][0-9]{0,23})$/.test(payload.unitPriceMinor))
+          )
+            throw new Error("INVALID_PRICE");
+          addAssistantItem(flow, {
+            sku: text(payload.sku, 200),
+            title: text(payload.title, 200),
+            quantity: integer(payload.quantity),
+            currency: order.currency,
+            ...(payload.supplierOrderRef
+              ? {
+                  note:
+                    "مرجع مورد يدوي غير مؤكد: " +
+                    text(payload.supplierOrderRef, 200),
+                }
+              : {}),
+            ...(payload.unitPriceMinor !== undefined
+              ? { unitPriceMinor: text(payload.unitPriceMinor, 24) }
+              : {}),
+          });
+          g.used = true;
+          g.chromeOrigin = origin;
+          return {
+            confirmed: true,
+            message:
+              "حُفظ العنصر في قائمة المساعد على الخادم؛ ليس شراءً أو فاتورة.",
+          };
+        },
+      ),
     );
     return reply(result, 200, cors);
   } catch {

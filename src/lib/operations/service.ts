@@ -715,7 +715,7 @@ export function executeEngine(
   const { order, flow } = getOrder(state, input.orderId);
   const v = input.values;
   const [action, id] = input.actionId.split(":");
-  let message = "أكد الخادم حفظ العملية في قاعدة التطوير المعزولة.";
+  let message = "أكد الخادم حفظ العملية في قاعدة البيانات.";
   if (action === "invoice.price") {
     admin(actor);
     if (flow.approved) throw new Error("IMMUTABLE");
@@ -731,7 +731,7 @@ export function executeEngine(
     );
   } else if (action === "invoice.approve") {
     admin(actor);
-    text(v.reason);
+    flow.approvalReason = text(v.reason, 1000);
     if (units(flow.price.netTotal.minor) === BigInt(0))
       validateZeroValueAuthorization({
         reason: v.reason,

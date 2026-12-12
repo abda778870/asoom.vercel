@@ -1,3 +1,7 @@
+import {
+  operationsContext,
+  productionOperationsEnabled,
+} from "./production-context";
 import type { Order, Customer } from "../domain";
 import type { OperationsDatabase } from "./database";
 import { mkdir } from "node:fs/promises";
@@ -18,6 +22,7 @@ export type Flow = {
   approved: boolean;
   approvedBy?: string;
   approvedAt?: string;
+  approvalReason?: string;
   reservations: (Reservation & { lineId: string; supplierRef?: string })[];
   group: PurchaseGroup;
   parcels: (Parcel & { lineId: string; reservationId: string })[];
@@ -35,8 +40,19 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  receiptApplications?: {
+    id: string;
+    orderId: string;
+    currency: string;
+    receivedMinor: string;
+    appliedMinor: string;
+    excessMinor: string;
+    actorId: string;
+    at: string;
+  }[];
   /** Original-table fingerprints, not a second authoritative copy of business records. */
   originalSources?: Record<string, string>;
+  originalCommercialSources?: Record<string, string>;
   originalConflicts?: string[];
   advanced?: import("./advanced").AdvancedData;
   revision: number;
@@ -72,6 +88,10 @@ const root = globalThis as typeof globalThis & {
 export const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 export async function operationsDb() {
+  const context = operationsContext();
+  if (context) return context.database;
+  if (productionOperationsEnabled())
+    throw Error("OPERATIONS_REQUEST_CONTEXT_REQUIRED");
   assertIsolatedOperations();
   if (!root.__asoomOperationsDb)
     root.__asoomOperationsDb = (async () => {

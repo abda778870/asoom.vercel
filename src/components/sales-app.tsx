@@ -1,4 +1,6 @@
 "use client";
+import { frozenInvoiceDocument } from "@/lib/frozen-invoice-document";
+import { createProductionOperationsPort } from "@/lib/operations/production-client";
 import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
@@ -114,9 +116,20 @@ type InstallPrompt = Event & {
   userChoice: Promise<{ outcome: string }>;
 };
 export default function SalesApp({
-  operationsPort,
+  operationsPort: suppliedOperationsPort,
+  productionOperations = false,
   workspace,
-}: { operationsPort?: OperationsPort; workspace?: WorkspaceConnection } = {}) {
+}: {
+  operationsPort?: OperationsPort;
+  productionOperations?: boolean;
+  workspace?: WorkspaceConnection;
+} = {}) {
+  const operationsPort = useMemo(
+    () =>
+      suppliedOperationsPort ||
+      (productionOperations ? createProductionOperationsPort() : undefined),
+    [suppliedOperationsPort, productionOperations],
+  );
   const [data, setData] = useState<AppData>(emptyData),
     [profile, setProfile] = useState<Profile>({
       id: "",
@@ -254,7 +267,12 @@ export default function SalesApp({
     setNotifications(false);
   };
   const props: ViewProps = {
-    invoiceDocument: workspace?.invoiceDocument,
+    invoiceDocument:
+      workspace?.invoiceDocument ||
+      ((id: string) =>
+        data.invoices?.[id]
+          ? frozenInvoiceDocument(data.invoices[id], data.payments)
+          : undefined),
     uploadImage: workspace?.uploadImage,
     data,
     profile,
@@ -750,8 +768,13 @@ export default function SalesApp({
                   {...props}
                   port={connectedOperationsPort}
                 />
-                {workspace && (
-                  <IntegratedDesk data={data} profile={profile} reload={load} />
+                {(workspace || productionOperations) && (
+                  <IntegratedDesk
+                    data={data}
+                    profile={profile}
+                    reload={load}
+                    production={productionOperations}
+                  />
                 )}
               </>
             ) : page === "orders" ? (

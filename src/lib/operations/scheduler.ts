@@ -1,3 +1,4 @@
+import { operationsContext } from "./production-context";
 /** Durable local scheduler. Internal artifacts only; provider delivery remains separately gated. */
 import { randomUUID } from "node:crypto";
 import { operationsDb, readState, isolatedOperationsEnabled } from "./store";
@@ -9,13 +10,14 @@ import { createOutboxEvent } from "../v2/notifications";
 import type { Profile } from "../domain";
 export async function scheduleSchema() {
   const db = await operationsDb();
+  if (operationsContext()) return db;
   await db.exec(`
 create table if not exists operation_jobs(id text primary key, order_id text not null, next_at bigint not null, interval_minutes integer not null, timezone text not null, enabled boolean not null default true, by_actor text not null);
 create table if not exists operation_runs(id text primary key, job_id text not null, due_at bigint not null, artifact jsonb not null, outbox jsonb not null, created_at timestamptz default now(), unique(job_id,due_at));`);
   return db;
 }
 export async function runScheduled(now = Date.now()) {
-  if (!isolatedOperationsEnabled()) return 0;
+  if (!isolatedOperationsEnabled() && !operationsContext()) return 0;
   const db = await scheduleSchema();
   let done = 0;
   // Bounded work per tick; overdue intervals coalesce into one factual report, never financial side effects.

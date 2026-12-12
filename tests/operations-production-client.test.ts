@@ -83,3 +83,41 @@ test("production companion rejects no-session, unconfirmed, and failed responses
   }
   assert.equal(calls, 3);
 });
+
+test("production routes never accept preview sessions or expose preview workspace, recovery, uploads and staff credentials", async () => {
+  const saved = { ...process.env };
+  try {
+    process.env.ASOOM_OPERATIONS_PRODUCTION = "1";
+    process.env.VERCEL_ENV = "production";
+    process.env.NEXT_PUBLIC_SUPABASE_URL =
+      "https://iehqujvrtdrcyjkzvtmz.supabase.co";
+    const { operationsHttp } = await import("../src/lib/operations/http");
+    for (const path of [
+      "login",
+      "workspace",
+      "command",
+      "media",
+      "media/anything",
+      "recovery/export",
+    ]) {
+      const r = await operationsHttp(
+        new Request("https://asoom.invalid/api/operations/" + path, {
+          headers: { cookie: "asoom_local_operations=" + "a".repeat(64) },
+        }),
+        path.split("/"),
+      );
+      assert.equal(r.status, 404);
+    }
+    const r = await operationsHttp(
+      new Request("https://asoom.invalid/api/operations/panel", {
+        headers: { cookie: "asoom_local_operations=" + "a".repeat(64) },
+      }),
+      ["panel"],
+    );
+    assert.equal(r.status, 401);
+  } finally {
+    for (const key of Object.keys(process.env))
+      if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});

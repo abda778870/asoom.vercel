@@ -1,3 +1,5 @@
+import { operationsContext } from "./production-context";
+import { archiveIntakeUpload } from "./intake-archive";
 /** Customer-only intake: paged rows and resumable byte chunks, never the staff workspace. */
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
@@ -13,6 +15,7 @@ const CHUNK = 512 * 1024,
   FILE_LIMIT = 20 * 1024 * 1024;
 export async function intakeSchema() {
   const db = await operationsDb();
+  if (operationsContext()) return db;
   await db.exec(`
 create table if not exists intake_requests(id text primary key, customer_id text not null, state text not null default 'draft', created_at timestamptz default now(), submitted_at timestamptz);
 create table if not exists intake_invites(token_hash text primary key, request_id text not null references intake_requests, used boolean not null default false, expires_at bigint not null);
@@ -144,6 +147,32 @@ export async function intakeAdmin(
     });
     return reply({ confirmed: true });
   }
+  if (
+    path === "archive-next" &&
+    request.method === "POST" &&
+    operationsContext()
+  ) {
+    const p = await body(request),
+      requestId = identifier(p.requestId),
+      currency = text(p.currency, 3);
+    const uploads = await db.query<{ upload_id: string }>(
+      "select distinct i.body->>'uploadId' upload_id from (select body from intake_items where request_id=$1 and processed_quantity < (body->>'quantity')::int and pricing->>'currency'=$2 order by seq limit 25) i join intake_uploads u on u.request_id=$1 and u.id=i.body->>'uploadId' where u.archived_path is null order by upload_id limit 1",
+      [requestId, currency],
+    );
+    if (!uploads.rows.length) return reply({ confirmed: true, pending: false });
+    const { connection } = await (
+      await import("../telegram-settings")
+    ).readTelegramSettings();
+    if (!connection) throw Error("ORIGINAL_TELEGRAM_ARCHIVE_REQUIRED");
+    await archiveIntakeUpload(
+      db,
+      requestId,
+      uploads.rows[0].upload_id,
+      actor,
+      connection,
+    );
+    return reply({ confirmed: true, pending: true });
+  }
   if (path === "create-order" && request.method === "POST") {
     const p = await body(request),
       requestId = identifier(p.requestId),
@@ -192,16 +221,25 @@ export async function intakeAdmin(
       for (const item of selected.rows) {
         let image: string | undefined;
         if (item.body.uploadId) {
-          const original = await tx.query<{ thumbnail: Uint8Array }>(
-            "select thumbnail from intake_uploads where request_id=$1 and id=$2 and ready=true",
-            [requestId, item.body.uploadId],
-          );
-          if (!original.rows[0]) throw Error("MEDIA_NOT_FOUND");
-          image = actor.id + "/" + randomUUID() + ".jpg";
-          await tx.query(
-            "insert into private_media(path,actor,bytes) values($1,$2,$3)",
-            [image, actor.id, original.rows[0].thumbnail],
-          );
+          if (operationsContext()) {
+            const ref = await tx.query<{ archived_path: string }>(
+              "select u.archived_path from intake_uploads u join public.media_archive m on m.path=u.archived_path join public.media_archive o on o.path=u.original_archive_path where u.request_id=$1 and u.id=$2 and u.ready=true and m.status='sent' and m.file_id is not null and o.status='sent' and o.file_id is not null",
+              [requestId, item.body.uploadId],
+            );
+            if (!ref.rows[0]) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
+            image = ref.rows[0].archived_path;
+          } else {
+            const original = await tx.query<{ thumbnail: Uint8Array }>(
+              "select thumbnail from intake_uploads where request_id=$1 and id=$2 and ready=true",
+              [requestId, item.body.uploadId],
+            );
+            if (!original.rows[0]) throw Error("MEDIA_NOT_FOUND");
+            image = actor.id + "/" + randomUUID() + ".jpg";
+            await tx.query(
+              "insert into private_media(path,actor,bytes) values($1,$2,$3)",
+              [image, actor.id, original.rows[0].thumbnail],
+            );
+          }
         }
         const quantity = Math.min(
           10000,

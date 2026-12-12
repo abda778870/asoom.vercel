@@ -1,3 +1,4 @@
+import { productionOperationsEnabled } from "@/lib/operations/production-context";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isolatedOperationsEnabled } from "@/lib/operations/store";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 export default function Page() {
-  if (!isolatedOperationsEnabled()) notFound();
+  if (!isolatedOperationsEnabled() && !productionOperationsEnabled())
+    notFound();
   return <IntegratedCustomer />;
 }
