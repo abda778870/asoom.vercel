@@ -49,7 +49,7 @@
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "817e5b217b60918b2cad7a387cb0f4c9b79fb58179597274233f2e5fce61cbe8",
+      "sha256": "458cd3c10b23b7ca60adf4478395d0bee5489fd80355855eefe84e5904c3207b",
       "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign."
     },
     {

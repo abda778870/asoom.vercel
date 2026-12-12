@@ -835,7 +835,7 @@ export default function SalesApp({
                 )}
                 {!["intake", "wallets"].includes(page) && (
                   <OperationsWorkspace
-                    key={page}
+                    key={`order-${page}`}
                     {...props}
                     initialSection={entrySection(operationEntry(page)!)}
                     port={connectedOperationsPort}
@@ -846,7 +846,7 @@ export default function SalesApp({
                     page,
                   ) && (
                     <IntegratedDesk
-                      key={page}
+                      key={`desk-${page}`}
                       view={
                         page === "intake"
                           ? "intake"

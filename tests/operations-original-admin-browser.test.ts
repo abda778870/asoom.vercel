@@ -170,7 +170,10 @@ for (const width of [360, 1280]) {
             .click();
         }
         if (["purchase", "shipping", "advisor", "extension"].includes(id)) {
-          await page.locator(".ops-order-row").first().click();
+          const row = page.locator(".ops-order-row").first();
+          await row.focus();
+          await row.press("Enter");
+          await page.locator('.ops-order-row[aria-pressed="true"]').waitFor();
           const section = id === "extension" ? "purchase" : id;
           await page
             .getByRole("heading", {
