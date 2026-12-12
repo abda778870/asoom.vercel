@@ -1,0 +1,32 @@
+[
+  {
+    "name": "transport-typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit_code": 0,
+    "seconds": 3.68
+  },
+  {
+    "name": "transport-lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0,
+    "seconds": 5.94
+  },
+  {
+    "name": "transport-build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit_code": 0,
+    "seconds": 32.27
+  }
+]

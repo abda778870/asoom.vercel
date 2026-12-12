@@ -1,16 +1,41 @@
 {
   "purpose": "Explicit original-system UI overlays. Immutable150-file manifest is unchanged; strict checker still reports REVIEW_REQUIRED. Does not certify unseen private engines.",
-  "feature": "Original order query improvements and operational workspace navigation",
+  "feature": "Approved original UI plus opt-in local server integration of imported engines",
   "files": [
     {
-      "path": "src/components/views.tsx",
-      "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
-      "reason": "OrdersView search and filter controls only; all other legacy views retain their behavior."
+      "path": "eslint.config.mjs",
+      "sha256": "fc24070085e91f54ac8384c81a528219976038bc3dc07b31838870e4bb535d0b",
+      "reason": "Ignore extracted incoming review snapshot under .cache, not application source."
+    },
+    {
+      "path": "next.config.ts",
+      "sha256": "bd6a0d534e6c464f7874435ab3ac4659ea7f576b11d4a6dab5b7b7acef871754",
+      "reason": "Externalize PGlite server dependency for the explicitly gated local integration runtime."
+    },
+    {
+      "path": "package.json",
+      "sha256": "32f18b6f5f5742d5ec3bd1c008f0f44126576e8b549f08c5f65786590e981c8b",
+      "reason": "Include imported advisor subdirectory tests; no dependency or build/deploy script change."
+    },
+    {
+      "path": "src/app/page.tsx",
+      "sha256": "812acbee201d1b11ea4ac855ae494dd42842e9446693aab37c8f59b733deb6f9",
+      "reason": "Explicit server-only isolated preview switch; default original SalesApp remains unchanged when off."
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "sha256": "1305f0eed89b81518a6f8b31ca54281d795160d7b7b731a923b05b4a427ab065",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged."
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "9ce0168a4513d3a1a43fdd137e3f22f8865231263e5e44d7d48ad93c38effc0e",
-      "reason": "Adds original-sidebar operational workspace entry, rendering and optional client adapter injection; existing auth, API, forms, navigation ordering and provider wiring unchanged."
+      "sha256": "846591a8ec2e700e8913815b0d57a1361bb1041bb05979974c3ca325e0dd0a88",
+      "reason": "Explicit workspace transport injection reuses original shell, login, forms and logout; cloud connections untouched by default."
+    },
+    {
+      "path": "src/components/views.tsx",
+      "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
+      "reason": "Previously approved original order-query UI changes."
     }
   ]
 }

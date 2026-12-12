@@ -710,6 +710,18 @@ function EnginePanelContent({
         <p role="status" className="ops-note">
           <Check size={16} />
           {message}
+          {message.match(/\/development\/request#token=[a-f0-9-]+/) && (
+            <a
+              className="btn secondary"
+              href={
+                message.match(/\/development\/request#token=[a-f0-9-]+/)![0]
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              فتح مساحة العميل الخاصة
+            </a>
+          )}
         </p>
       )}
       <div className="ops-facts">

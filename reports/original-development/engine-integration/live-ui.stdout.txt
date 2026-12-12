@@ -1,0 +1,1 @@
+PASS: original UI -> frozen invoice -> transfer approval -> paid purchase -> parcel -> partial/full delivery -> reviewed return -> advisor -> isolated customer view; persisted after reload; no browser errors.

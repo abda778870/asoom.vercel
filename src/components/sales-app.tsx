@@ -5,7 +5,7 @@ import AuthShell from "./auth-shell";
 import PasswordRecovery from "./password-recovery";
 import { authFeedback } from "@/lib/auth-feedback";
 import PasswordInput from "@/components/password-input";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   Search,
@@ -58,6 +58,7 @@ import {
 import Forms from "./forms";
 import OperationsWorkspace from "./operations-workspace";
 import type { OperationsPort } from "@/lib/operations-ui";
+import type { WorkspaceConnection } from "@/lib/operations/client";
 type WorkspacePage = Page | "operations";
 export type ModalState = {
   type:
@@ -74,6 +75,8 @@ export type ModalState = {
   id?: string;
 } | null;
 export interface ViewProps {
+  invoiceDocument?: WorkspaceConnection["invoiceDocument"];
+  uploadImage?: (image: string, caption: string) => Promise<string>;
   data: AppData;
   profile: Profile;
   currency: Currency;
@@ -111,7 +114,8 @@ type InstallPrompt = Event & {
 };
 export default function SalesApp({
   operationsPort,
-}: { operationsPort?: OperationsPort } = {}) {
+  workspace,
+}: { operationsPort?: OperationsPort; workspace?: WorkspaceConnection } = {}) {
   const [data, setData] = useState<AppData>(emptyData),
     [profile, setProfile] = useState<Profile>({
       id: "",
@@ -144,17 +148,30 @@ export default function SalesApp({
     }
   }, [toast]);
   const load = useCallback(async () => {
+    if (workspace) {
+      const result = await workspace.load();
+      setData(result.data);
+      setProfile(result.profile);
+      setAuthed(true);
+      return;
+    }
     const result = await api<{ data: AppData; profile: Profile }>("load");
     const currentSession = (await supabase!.auth.getSession()).data.session;
     if (!currentSession || currentSession.user.id !== result.profile.id) return;
     setData(result.data);
     setProfile(result.profile);
     setAuthed(true);
-  }, []);
+  }, [workspace]);
   useEffect(() => {
     let alive = true;
     const init = async () => {
-      if (isConfigured) {
+      if (workspace) {
+        try {
+          await load();
+        } catch {
+          /* isolated session may not exist yet */
+        }
+      } else if (isConfigured) {
         try {
           const session = (await supabase!.auth.getSession()).data.session;
           if (session) await load();
@@ -176,7 +193,11 @@ export default function SalesApp({
       setInstall(e as InstallPrompt);
     };
     window.addEventListener("beforeinstallprompt", onInstall);
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+    if (
+      !workspace &&
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production"
+    )
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     return () => {
       alive = false;
@@ -185,9 +206,9 @@ export default function SalesApp({
       window.removeEventListener("offline", onOnline);
       window.removeEventListener("beforeinstallprompt", onInstall);
     };
-  }, [load]);
+  }, [load, workspace]);
   useEffect(() => {
-    if (!isConfigured || !ready || !authed) return;
+    if (workspace || !isConfigured || !ready || !authed) return;
     const refresh = () => {
       if (document.visibilityState === "visible" && navigator.onLine)
         load().catch(() => {});
@@ -205,15 +226,16 @@ export default function SalesApp({
       document.removeEventListener("visibilitychange", refresh);
       listener.subscription.unsubscribe();
     };
-  }, [ready, authed, load]);
+  }, [ready, authed, load, workspace]);
   const mutate = async (action: Command, payload: Record<string, unknown>) => {
-    if (!isConfigured)
+    if (!workspace && !isConfigured)
       throw new Error(
         "الحفظ يتطلب إعداد Supabase وتسجيل الدخول؛ لا يوجد حفظ محلي بديل.",
       );
     if (!navigator.onLine)
       throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت؛ لم تُحفظ محلياً.");
-    await api(action, payload);
+    if (workspace) await workspace.mutate(action, payload);
+    else await api(action, payload);
     try {
       await load();
     } catch (error) {
@@ -231,6 +253,8 @@ export default function SalesApp({
     setNotifications(false);
   };
   const props: ViewProps = {
+    invoiceDocument: workspace?.invoiceDocument,
+    uploadImage: workspace?.uploadImage,
     data,
     profile,
     currency,
@@ -241,12 +265,38 @@ export default function SalesApp({
     notify,
     search,
   };
+  const connectedOperationsPort = useMemo(
+    () =>
+      operationsPort
+        ? {
+            ...operationsPort,
+            async execute(input: Parameters<OperationsPort["execute"]>[0]) {
+              const result = await operationsPort.execute(input);
+              try {
+                await load();
+              } catch {
+                return {
+                  ...result,
+                  message:
+                    result.message +
+                    " تعذر تحديث بيانات النظام؛ أعيدي تحميلها قبل إجراء جديد.",
+                };
+              }
+              return result;
+            },
+          }
+        : undefined,
+    [operationsPort, load],
+  );
   const logout = async () => {
-    if (!supabase || busy) return;
+    if ((!workspace && !supabase) || busy) return;
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) throw error;
+      if (workspace) await workspace.logout();
+      else {
+        const { error } = await supabase!.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      }
       setAuthed(false);
       setData(emptyData);
       setPage("dashboard");
@@ -271,7 +321,8 @@ export default function SalesApp({
     try {
       const login = String(f.get("login")).trim();
       const password = String(f.get("password"));
-      if (login.includes("@")) {
+      if (workspace) await workspace.login(login, password);
+      else if (login.includes("@")) {
         const { error } = await supabase!.auth.signInWithPassword({
           email: login.toLowerCase(),
           password,
@@ -294,13 +345,15 @@ export default function SalesApp({
       setAuthError(
         credentialsAccepted
           ? `تعذر تسجيل الدخول إلى مساحة العمل بعد التحقق من الحساب: ${error instanceof Error ? error.message : "راجعي تجهيز الجداول وصلاحيات الحساب."}`
-          : authFeedback(error as { code?: string; status?: number }),
+          : workspace && error instanceof Error
+            ? error.message
+            : authFeedback(error as { code?: string; status?: number }),
       );
     } finally {
       setBusy(false);
     }
   };
-  if (supabaseConfig.error)
+  if (!workspace && supabaseConfig.error)
     return (
       <AuthShell variant="setup">
         <div className="auth-intro">
@@ -396,7 +449,7 @@ export default function SalesApp({
             )}
           </button>
         </form>
-        <PasswordRecovery />
+        {!workspace && <PasswordRecovery />}
         {toast && (
           <p role="status" className="auth-feedback">
             {toast}
@@ -684,12 +737,14 @@ export default function SalesApp({
               )}
             </div>
           </div>
-          <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
+          {!workspace && (
+            <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
+          )}
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
               <Dashboard {...props} />
             ) : page === "operations" ? (
-              <OperationsWorkspace {...props} port={operationsPort} />
+              <OperationsWorkspace {...props} port={connectedOperationsPort} />
             ) : page === "orders" ? (
               <OrdersView {...props} />
             ) : page === "customers" ? (
@@ -704,6 +759,11 @@ export default function SalesApp({
               <RecycleBin {...props} />
             ) : page === "activity" ? (
               <ActivityView {...props} />
+            ) : workspace ? (
+              <section className="panel" style={{ padding: 24 }}>
+                إعدادات المزودين والنسخ الخارجية معزولة عن هذه المعاينة. لم يتم
+                تعديل أي اتصال أصلي.
+              </section>
             ) : (
               <SettingsView
                 {...props}
@@ -720,7 +780,9 @@ export default function SalesApp({
             </span>
             <span>
               <bdi>{BRAND_NAME}</bdi> <i />{" "}
-              {"السجلات في Supabase · المرفقات في تليجرام"}
+              {workspace
+                ? "قاعدة PostgreSQL ومرفقات محلية معزولة — ليست الإنتاج"
+                : "السجلات في Supabase · المرفقات في تليجرام"}
             </span>
             <button onClick={() => setModal({ type: "help" })}>
               <CircleHelp size={14} />
