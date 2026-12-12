@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "source_checkpoint": "32ae53316b876cbed7bdfa716cda1ec08c21b858",
+  "all_339_source_hashes_verified": true,
+  "independent_extracted_source_build_exit": 0,
+  "dependency_mode": "existing locked node_modules reused via local symlink; no npm install/remote download in restore test",
+  "seconds": 58.17,
+  "old_database_mutated": false
+}

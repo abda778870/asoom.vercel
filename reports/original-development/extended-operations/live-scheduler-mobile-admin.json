@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "compiledServerAutonomousDueReportGenerated": true,
+  "manualRunEndpointUsed": false,
+  "schedulePausedAfterTest": true,
+  "admin360pxOverflow": false,
+  "physicalPhone": false
+}
