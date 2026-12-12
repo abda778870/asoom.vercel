@@ -3,6 +3,11 @@
   "feature": "Approved original UI plus original-project/auth/table engine integration; immutable baseline remains unchanged",
   "files": [
     {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "e3927e8188eb380863e7fa648f02ed6ea26923e3ce44f669b078b7e1ce5c1aac",
+      "reason": "Preserve npm test and its failure exit code; expose bounded fixture-test failure diagnostics as GitHub annotations so CI failures cannot be silently ignored."
+    },
+    {
       "path": "eslint.config.mjs",
       "sha256": "fc24070085e91f54ac8384c81a528219976038bc3dc07b31838870e4bb535d0b",
       "reason": "Ignore extracted incoming review snapshot under .cache, not application source."

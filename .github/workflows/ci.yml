@@ -23,7 +23,7 @@ jobs:
           result=$?
           cat "$RUNNER_TEMP/asoom-tests.tap"
           if [ "$result" -ne 0 ]; then
-            node -e 'const fs=require("fs"); const text=fs.readFileSync(process.env.RUNNER_TEMP+"/asoom-tests.tap","utf8"); for(const match of text.matchAll(/^\s*not ok \d+ - (.+)$/gm)){console.log("::error title=Application test failed::"+match[1].replaceAll("%","%25").replaceAll("\r","%0D").replaceAll("\n","%0A"));}'
+            node -e 'const fs=require("fs"); const text=fs.readFileSync(process.env.RUNNER_TEMP+"/asoom-tests.tap","utf8"); for(const block of text.split(/(?=^\s*not ok \d+ - )/m).filter(s=>/^\s*not ok \d+ - /.test(s))){const detail=block.split(/^\s*stack:|^\s*\.\.\./m)[0].slice(0,1800);console.log("::error title=Application test failed::"+detail.replaceAll("%","%25").replaceAll("\r","%0D").replaceAll("\n","%0A"));}'
           fi
           exit "$result"
       - run: npm run lint
