@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: the install name, theme and icon assets use ASOOM WORLDS directly
+ok 1 - the install name, theme and icon assets use ASOOM WORLDS directly
+  ---
+  duration_ms: 15.469194
+  type: 'test'
+  ...
+# Subtest: the floral A is a self-contained scalable mark, not the old shopping bag
+ok 2 - the floral A is a self-contained scalable mark, not the old shopping bag
+  ---
+  duration_ms: 0.408459
+  type: 'test'
+  ...
+# Subtest: WhatsApp invoices contain the new direct brand, never the former system title
+ok 3 - WhatsApp invoices contain the new direct brand, never the former system title
+  ---
+  duration_ms: 66.150523
+  type: 'test'
+  ...
+# Subtest: the rebrand never changes the owner's storage key or adds any business records
+ok 4 - the rebrand never changes the owner's storage key or adds any business records
+  ---
+  duration_ms: 0.333573
+  type: 'test'
+  ...
+# Subtest: offline branding is cached explicitly while financial API requests are not cached
+ok 5 - offline branding is cached explicitly while financial API requests are not cached
+  ---
+  duration_ms: 0.44961
+  type: 'test'
+  ...
+# Subtest: deployment is optional and never makes a request without configuration
+ok 6 - deployment is optional and never makes a request without configuration
+  ---
+  duration_ms: 1.401537
+  type: 'test'
+  ...
+# Subtest: deployment validates hook origin/path before sending a private POST without redirects
+ok 7 - deployment validates hook origin/path before sending a private POST without redirects
+  ---
+  duration_ms: 24.704452
+  type: 'test'
+  ...
+# Subtest: deployment failures are honest and never echo server responses or hook secrets
+ok 8 - deployment failures are honest and never echo server responses or hook secrets
+  ---
+  duration_ms: 1.682365
+  type: 'test'
+  ...
+# Subtest: deployment automation gates migrations and deployment on trusted main validation
+ok 9 - deployment automation gates migrations and deployment on trusted main validation
+  ---
+  duration_ms: 13.972394
+  type: 'test'
+  ...
+# Subtest: invoice pages retain all 50 products once in stable order and never recalculate financial data
+ok 10 - invoice pages retain all 50 products once in stable order and never recalculate financial data
+  ---
+  duration_ms: 2.297624
+  type: 'test'
+  ...
+# Subtest: manual and legacy invoices do not invent item prices or reassign legacy images
+ok 11 - manual and legacy invoices do not invent item prices or reassign legacy images
+  ---
+  duration_ms: 0.421701
+  type: 'test'
+  ...
+# Subtest: invoice image names distinguish every page while keeping single-page filenames compatible
+ok 12 - invoice image names distinguish every page while keeping single-page filenames compatible
+  ---
+  duration_ms: 0.171138
+  type: 'test'
+  ...
+# Subtest: WhatsApp pages keep complete products without clipping long specifications
+ok 13 - WhatsApp pages keep complete products without clipping long specifications
+  ---
+  duration_ms: 0.335905
+  type: 'test'
+  ...
+# Subtest: media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+ok 14 - media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+  ---
+  duration_ms: 0.881976
+  type: 'test'
+  ...
+# Subtest: 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+ok 15 - 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+  ---
+  duration_ms: 25.583611
+  type: 'test'
+  ...
+# Subtest: customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+ok 16 - customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+  ---
+  duration_ms: 3.113926
+  type: 'test'
+  ...
+# Subtest: statements separate currencies and customers and explicitly exclude cancelled orders
+ok 17 - statements separate currencies and customers and explicitly exclude cancelled orders
+  ---
+  duration_ms: 0.445713
+  type: 'test'
+  ...
+# Subtest: long free text becomes labelled continuation rows, preserving every character and charging each line once
+ok 18 - long free text becomes labelled continuation rows, preserving every character and charging each line once
+  ---
+  duration_ms: 6.41186
+  type: 'test'
+  ...
+# Subtest: optional order-level notes and the legacy image survive without assigning them to arbitrary products
+ok 19 - optional order-level notes and the legacy image survive without assigning them to arbitrary products
+  ---
+  duration_ms: 0.42208
+  type: 'test'
+  ...
+# Subtest: statement money is added in integer cents instead of accumulating fractional errors
+ok 20 - statement money is added in integer cents instead of accumulating fractional errors
+  ---
+  duration_ms: 0.303109
+  type: 'test'
+  ...
+# Subtest: continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+ok 21 - continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+  ---
+  duration_ms: 1.398306
+  type: 'test'
+  ...
+# Subtest: missing or partial connection always blocks the workspace; no local fallback
+ok 22 - missing or partial connection always blocks the workspace; no local fallback
+  ---
+  duration_ms: 0.934824
+  type: 'test'
+  ...
+# Subtest: HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+ok 23 - HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+  ---
+  duration_ms: 0.992726
+  type: 'test'
+  ...
+# Subtest: PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+ok 24 - PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+  ---
+  duration_ms: 0.446366
+  type: 'test'
+  ...
+# Subtest: privileged keys and pasted connection strings cannot activate the browser workspace
+ok 25 - privileged keys and pasted connection strings cannot activate the browser workspace
+  ---
+  duration_ms: 0.35711
+  type: 'test'
+  ...
+# Subtest: saved Telegram credentials are authenticated encrypted with randomized ciphertext
+ok 26 - saved Telegram credentials are authenticated encrypted with randomized ciphertext
+  ---
+  duration_ms: 5.173839
+  type: 'test'
+  ...
+# Subtest: bot tokens and destination IDs are validated without leaking their values
+ok 27 - bot tokens and destination IDs are validated without leaking their values
+  ---
+  duration_ms: 0.349819
+  type: 'test'
+  ...
+# Subtest: testing a bot requires both bot authentication and confirmed test-message delivery
+ok 28 - testing a bot requires both bot authentication and confirmed test-message delivery
+  ---
+  duration_ms: 21.343527
+  type: 'test'
+  ...
+# Subtest: Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+ok 29 - Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+  ---
+  duration_ms: 2.01917
+  type: 'test'
+  ...
+# Subtest: daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+ok 30 - daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+  ---
+  duration_ms: 2.629381
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1843.009181

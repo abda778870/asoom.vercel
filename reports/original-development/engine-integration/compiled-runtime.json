@@ -1,0 +1,9 @@
+{
+  "compiled_server_root": 200,
+  "legacy_api_firewall": 503,
+  "authenticated_workspace": 200,
+  "persisted_orders": 2,
+  "completed_orders": 1,
+  "extension_zip_bytes": 4486,
+  "legacy_provider_routes_blocked": true
+}

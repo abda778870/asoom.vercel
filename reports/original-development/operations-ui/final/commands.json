@@ -1,0 +1,79 @@
+[
+  {
+    "name": "ui-tests",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/operations-workspace-browser.test.ts",
+      "tests/customer-request-summary.test.ts",
+      "tests/v2-portal-browser.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 50.71
+  },
+  {
+    "name": "regression",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/legacy-compatibility.test.ts",
+      "tests/order-query.test.ts",
+      "tests/order-query-browser.test.ts",
+      "tests/branding.test.ts",
+      "tests/sales-document.test.ts",
+      "tests/invoice-layout.test.ts",
+      "tests/media-policy.test.ts",
+      "tests/supabase-config.test.ts",
+      "tests/telegram.test.ts",
+      "tests/deployment.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 8.25
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit_code": 0,
+    "seconds": 2.73
+  },
+  {
+    "name": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0,
+    "seconds": 5.01
+  },
+  {
+    "name": "build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit_code": 0,
+    "seconds": 31.18
+  },
+  {
+    "name": "browser-readonly-fixture-final",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/operations-workspace-browser.test.ts"
+    ],
+    "exit_code": 0,
+    "reason": "Read-only preview adapter now returns no advanced action capabilities; four browser tests passed again."
+  }
+]

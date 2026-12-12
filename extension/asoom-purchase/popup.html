@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>ASOOM WORLDS</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>ASOOM WORLDS</h1>
+      <p>مساعد الشراء اليدوي</p>
+    </header>
+    <p class="note">
+      لا نقرأ صفحة المورد أو كلمات المرور أو ملفات الارتباط، ولا ننفذ شراءً. يضاف
+      العنصر إلى القائمة الداخلية فقط.
+    </p>
+    <form id="form">
+      <label
+        >عنوان نظام ASOOM (دون مسار)<input
+          id="server"
+          type="url"
+          placeholder="https://your-development-host"
+          required /></label
+      ><label
+        >رمز الإقران من الطلب — صالح لخمس دقائق<input
+          id="grant"
+          type="password"
+          autocomplete="off"
+          maxlength="100"
+          required /></label
+      ><label>SKU<input id="sku" maxlength="200" required /></label
+      ><label>اسم المنتج<input id="title" maxlength="200" required /></label>
+      <div class="row">
+        <label
+          >الكمية<input
+            id="quantity"
+            type="number"
+            min="1"
+            max="10000"
+            value="1"
+            required /></label
+        ><label
+          >عملة الطلب<select id="currency">
+            <option>SAR</option>
+            <option>YER</option>
+            <option>USD</option>
+          </select></label
+        >
+      </div>
+      <label
+        >سعر الوحدة بأصغر وحدة نقدية (اختياري)<input
+          id="price"
+          inputmode="numeric"
+          pattern="[0-9]+"
+          placeholder="10000 = 100.00 SAR" /></label
+      ><label
+        >مرجع المورد (اختياري — ليس تأكيد شراء)<input
+          id="reference"
+          maxlength="200" /></label
+      ><label class="confirm"
+        ><input id="consent" type="checkbox" required />راجعت البيانات، وأسمح
+        بإرسال هذه الحقول فقط إلى نظامي.</label
+      ><button id="send" type="submit">إقران وإرسال إلى القائمة</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,11 +1,13 @@
 "use client";
+import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
+import { createProductionOperationsPort } from "@/lib/operations/production-client";
 import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
 import PasswordRecovery from "./password-recovery";
 import { authFeedback } from "@/lib/auth-feedback";
 import PasswordInput from "@/components/password-input";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   Search,
@@ -56,6 +58,16 @@ import {
   SettingsView,
 } from "./views";
 import Forms from "./forms";
+import OperationsWorkspace from "./operations-workspace";
+import IntegratedDesk from "./integrated-desk";
+import type { OperationsPort } from "@/lib/operations-ui";
+import type { WorkspaceConnection } from "@/lib/operations/client";
+import {
+  operationEntries,
+  operationEntry,
+  entrySection,
+  type WorkspacePage,
+} from "@/lib/workspace-navigation";
 export type ModalState = {
   type:
     | "order"
@@ -71,6 +83,8 @@ export type ModalState = {
   id?: string;
 } | null;
 export interface ViewProps {
+  invoiceDocument?: WorkspaceConnection["invoiceDocument"];
+  uploadImage?: (image: string, caption: string) => Promise<string>;
   data: AppData;
   profile: Profile;
   currency: Currency;
@@ -88,8 +102,17 @@ const navigation = [
   { id: "payments", label: "المدفوعات", icon: Wallet },
   { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
   { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
+  ...operationEntries.map(([id, label]) => ({ id, label, icon: Layers3 })),
 ] as const;
-const pageNames: Record<Page, string> = {
+const pageNames: Record<WorkspacePage, string> = {
+  ...Object.fromEntries(operationEntries),
+  operations: "مركز العمليات",
+  intake: "استقبال طلبات العميلات",
+  advisor: "المستشار التجاري",
+  wallets: "المحافظ والتسويات",
+  purchase: "الشراء",
+  shipping: "الشحن والتسليم",
+  extension: "إضافة Chrome",
   dashboard: "لوحة التحكم",
   orders: "إدارة الطلبات",
   customers: "العملاء",
@@ -104,7 +127,25 @@ type InstallPrompt = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
 };
-export default function SalesApp() {
+export default function SalesApp({
+  operationsPort: suppliedOperationsPort,
+  productionOperations = false,
+  initialPage = "dashboard",
+  release,
+  workspace,
+}: {
+  operationsPort?: OperationsPort;
+  productionOperations?: boolean;
+  initialPage?: WorkspacePage;
+  release?: string;
+  workspace?: WorkspaceConnection;
+} = {}) {
+  const operationsPort = useMemo(
+    () =>
+      suppliedOperationsPort ||
+      (productionOperations ? createProductionOperationsPort() : undefined),
+    [suppliedOperationsPort, productionOperations],
+  );
   const [data, setData] = useState<AppData>(emptyData),
     [profile, setProfile] = useState<Profile>({
       id: "",
@@ -114,7 +155,7 @@ export default function SalesApp() {
       active: false,
       permissions: { add: false, payment: false, delete: false, profit: false },
     }),
-    [page, setPage] = useState<Page>("dashboard"),
+    [page, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
     [ready, setReady] = useState(false),
@@ -137,17 +178,30 @@ export default function SalesApp() {
     }
   }, [toast]);
   const load = useCallback(async () => {
+    if (workspace) {
+      const result = await workspace.load();
+      setData(result.data);
+      setProfile(result.profile);
+      setAuthed(true);
+      return;
+    }
     const result = await api<{ data: AppData; profile: Profile }>("load");
     const currentSession = (await supabase!.auth.getSession()).data.session;
     if (!currentSession || currentSession.user.id !== result.profile.id) return;
     setData(result.data);
     setProfile(result.profile);
     setAuthed(true);
-  }, []);
+  }, [workspace]);
   useEffect(() => {
     let alive = true;
     const init = async () => {
-      if (isConfigured) {
+      if (workspace) {
+        try {
+          await load();
+        } catch {
+          /* isolated session may not exist yet */
+        }
+      } else if (isConfigured) {
         try {
           const session = (await supabase!.auth.getSession()).data.session;
           if (session) await load();
@@ -169,7 +223,11 @@ export default function SalesApp() {
       setInstall(e as InstallPrompt);
     };
     window.addEventListener("beforeinstallprompt", onInstall);
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+    if (
+      !workspace &&
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production"
+    )
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     return () => {
       alive = false;
@@ -178,9 +236,9 @@ export default function SalesApp() {
       window.removeEventListener("offline", onOnline);
       window.removeEventListener("beforeinstallprompt", onInstall);
     };
-  }, [load]);
+  }, [load, workspace]);
   useEffect(() => {
-    if (!isConfigured || !ready || !authed) return;
+    if (workspace || !isConfigured || !ready || !authed) return;
     const refresh = () => {
       if (document.visibilityState === "visible" && navigator.onLine)
         load().catch(() => {});
@@ -198,15 +256,16 @@ export default function SalesApp() {
       document.removeEventListener("visibilitychange", refresh);
       listener.subscription.unsubscribe();
     };
-  }, [ready, authed, load]);
+  }, [ready, authed, load, workspace]);
   const mutate = async (action: Command, payload: Record<string, unknown>) => {
-    if (!isConfigured)
+    if (!workspace && !isConfigured)
       throw new Error(
         "الحفظ يتطلب إعداد Supabase وتسجيل الدخول؛ لا يوجد حفظ محلي بديل.",
       );
     if (!navigator.onLine)
       throw new Error("تحتاج هذه العملية اتصالاً بالإنترنت؛ لم تُحفظ محلياً.");
-    await api(action, payload);
+    if (workspace) await workspace.mutate(action, payload);
+    else await api(action, payload);
     try {
       await load();
     } catch (error) {
@@ -217,13 +276,30 @@ export default function SalesApp() {
       throw error;
     }
   };
-  const navigate = (p: Page) => {
+  useEffect(() => {
+    const entry = operationEntry(
+      new URLSearchParams(location.search).get("workspace"),
+    );
+    if (entry) setPage(entry);
+  }, []);
+  const navigate = (p: WorkspacePage) => {
+    const url = new URL(location.href);
+    if (operationEntry(p)) url.searchParams.set("workspace", p);
+    else url.searchParams.delete("workspace");
+    history.replaceState(null, "", url);
     setPage(p);
     setSearch("");
     setMobileMenu(false);
     setNotifications(false);
   };
   const props: ViewProps = {
+    invoiceDocument:
+      workspace?.invoiceDocument ||
+      ((id: string) =>
+        data.invoices?.[id]
+          ? frozenInvoiceDocument(data.invoices[id], data.payments)
+          : undefined),
+    uploadImage: workspace?.uploadImage,
     data,
     profile,
     currency,
@@ -234,12 +310,38 @@ export default function SalesApp() {
     notify,
     search,
   };
+  const connectedOperationsPort = useMemo(
+    () =>
+      operationsPort
+        ? {
+            ...operationsPort,
+            async execute(input: Parameters<OperationsPort["execute"]>[0]) {
+              const result = await operationsPort.execute(input);
+              try {
+                await load();
+              } catch {
+                return {
+                  ...result,
+                  message:
+                    result.message +
+                    " تعذر تحديث بيانات النظام؛ أعيدي تحميلها قبل إجراء جديد.",
+                };
+              }
+              return result;
+            },
+          }
+        : undefined,
+    [operationsPort, load],
+  );
   const logout = async () => {
-    if (!supabase || busy) return;
+    if ((!workspace && !supabase) || busy) return;
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) throw error;
+      if (workspace) await workspace.logout();
+      else {
+        const { error } = await supabase!.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      }
       setAuthed(false);
       setData(emptyData);
       setPage("dashboard");
@@ -264,7 +366,8 @@ export default function SalesApp() {
     try {
       const login = String(f.get("login")).trim();
       const password = String(f.get("password"));
-      if (login.includes("@")) {
+      if (workspace) await workspace.login(login, password);
+      else if (login.includes("@")) {
         const { error } = await supabase!.auth.signInWithPassword({
           email: login.toLowerCase(),
           password,
@@ -287,13 +390,15 @@ export default function SalesApp() {
       setAuthError(
         credentialsAccepted
           ? `تعذر تسجيل الدخول إلى مساحة العمل بعد التحقق من الحساب: ${error instanceof Error ? error.message : "راجعي تجهيز الجداول وصلاحيات الحساب."}`
-          : authFeedback(error as { code?: string; status?: number }),
+          : workspace && error instanceof Error
+            ? error.message
+            : authFeedback(error as { code?: string; status?: number }),
       );
     } finally {
       setBusy(false);
     }
   };
-  if (supabaseConfig.error)
+  if (!workspace && supabaseConfig.error)
     return (
       <AuthShell variant="setup">
         <div className="auth-intro">
@@ -389,7 +494,7 @@ export default function SalesApp() {
             )}
           </button>
         </form>
-        <PasswordRecovery />
+        {!workspace && <PasswordRecovery />}
         {toast && (
           <p role="status" className="auth-feedback">
             {toast}
@@ -398,7 +503,7 @@ export default function SalesApp() {
       </AuthShell>
     );
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-app-release={release}>
       {mobileMenu && (
         <div className="sidebar-overlay" onClick={() => setMobileMenu(false)} />
       )}
@@ -485,6 +590,7 @@ export default function SalesApp() {
           </button>
         </nav>
         <div className="sidebar-bottom">
+          {release && <small dir="ltr">ASOOM · {release.slice(0, 7)}</small>}
           <button className="sidebar-logout" onClick={logout} disabled={busy}>
             <LogOut size={19} />
             <span>{busy ? "جارٍ الخروج…" : "تسجيل الخروج"}</span>
@@ -677,10 +783,86 @@ export default function SalesApp() {
               )}
             </div>
           </div>
-          <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
+          {!workspace && (
+            <AccountSecurity key={profile.id} profile={profile} onlyTechnical />
+          )}
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
-              <Dashboard {...props} />
+              <>
+                {(productionOperations || workspace) && (
+                  <section
+                    className="panel"
+                    aria-label="واجهات التشغيل الجديدة"
+                  >
+                    <h2>مركز العمليات والواجهات الجديدة</h2>
+                    <div className="ops-actions">
+                      {operationEntries.map(([id, label]) => (
+                        <button
+                          key={id}
+                          className="btn secondary"
+                          onClick={() => navigate(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                <Dashboard {...props} />
+              </>
+            ) : operationEntry(page) ? (
+              <>
+                {page === "extension" && (
+                  <section className="panel" aria-label="تثبيت إضافة Chrome">
+                    <h2>إضافة Chrome — مساعد الشراء اليدوي</h2>
+                    <a
+                      className="btn primary"
+                      href="/downloads/asoom-purchase-extension.zip"
+                      download
+                    >
+                      تنزيل إضافة Chrome
+                    </a>
+                    <p>
+                      فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
+                      واختاري «تحميل إضافة غير مضغوطة».
+                    </p>
+                    <p>
+                      اختاري الطلب أدناه ثم «الشراء» لإنشاء إقران مؤقت. أدخلي
+                      عنوان هذا الموقع في الإضافة. لا تقرأ الإضافة كلمات المرور
+                      أو ملفات الارتباط، ولا تنفذ شراءً تلقائيًا.
+                    </p>
+                  </section>
+                )}
+                {!["intake", "wallets"].includes(page) && (
+                  <OperationsWorkspace
+                    key={`order-${page}`}
+                    {...props}
+                    initialSection={entrySection(operationEntry(page)!)}
+                    port={connectedOperationsPort}
+                  />
+                )}
+                {(workspace || productionOperations) &&
+                  ["operations", "intake", "wallets", "advisor"].includes(
+                    page,
+                  ) && (
+                    <IntegratedDesk
+                      key={`desk-${page}`}
+                      view={
+                        page === "intake"
+                          ? "intake"
+                          : page === "wallets"
+                            ? "finance"
+                            : page === "advisor"
+                              ? "advisor"
+                              : "all"
+                      }
+                      data={data}
+                      profile={profile}
+                      reload={load}
+                      production={productionOperations}
+                    />
+                  )}
+              </>
             ) : page === "orders" ? (
               <OrdersView {...props} />
             ) : page === "customers" ? (
@@ -695,6 +877,11 @@ export default function SalesApp() {
               <RecycleBin {...props} />
             ) : page === "activity" ? (
               <ActivityView {...props} />
+            ) : workspace ? (
+              <section className="panel" style={{ padding: 24 }}>
+                إعدادات المزودين والنسخ الخارجية معزولة عن هذه المعاينة. لم يتم
+                تعديل أي اتصال أصلي.
+              </section>
             ) : (
               <SettingsView
                 {...props}
@@ -711,7 +898,9 @@ export default function SalesApp() {
             </span>
             <span>
               <bdi>{BRAND_NAME}</bdi> <i />{" "}
-              {"السجلات في Supabase · المرفقات في تليجرام"}
+              {workspace
+                ? "قاعدة PostgreSQL ومرفقات محلية معزولة — ليست الإنتاج"
+                : "السجلات في Supabase · المرفقات في تليجرام"}
             </span>
             <button onClick={() => setModal({ type: "help" })}>
               <CircleHelp size={14} />

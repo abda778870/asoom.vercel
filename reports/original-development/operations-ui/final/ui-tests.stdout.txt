@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: customer summary uses the existing safe DTO and distinguishes unconfirmed edits from server-loaded content
+ok 1 - customer summary uses the existing safe DTO and distinguishes unconfirmed edits from server-loaded content
+  ---
+  duration_ms: 9.524
+  type: 'test'
+  ...
+# Subtest: customer summary does not infer purchase or delivery from unrecognized status and escapes intake text
+ok 2 - customer summary does not infer purchase or delivery from unrecognized status and escapes intake text
+  ---
+  duration_ms: 0.921972
+  type: 'test'
+  ...
+# Subtest: operations 360px: original actions, order sections, customer directory and responsive navigation
+ok 3 - operations 360px: original actions, order sections, customer directory and responsive navigation
+  ---
+  duration_ms: 10504.218527
+  type: 'test'
+  ...
+# Subtest: operations 1280px: original actions, order sections, customer directory and responsive navigation
+ok 4 - operations 1280px: original actions, order sections, customer directory and responsive navigation
+  ---
+  duration_ms: 15958.33369
+  type: 'test'
+  ...
+# Subtest: operations: confirmed adapter actions, safe retry key, frozen fields after uncertain response and read-only advisor
+ok 5 - operations: confirmed adapter actions, safe retry key, frozen fields after uncertain response and read-only advisor
+  ---
+  duration_ms: 8529.316883
+  type: 'test'
+  ...
+# Subtest: operations: load errors, stale section responses and existing permission-gated entry points
+ok 6 - operations: load errors, stale section responses and existing permission-gated entry points
+  ---
+  duration_ms: 6813.445766
+  type: 'test'
+  ...
+# Subtest: P03 browser 1280px: fragment exchange, HttpOnly cookie, save retry, submit, private DTO and logout
+ok 7 - P03 browser 1280px: fragment exchange, HttpOnly cookie, save retry, submit, private DTO and logout
+  ---
+  duration_ms: 3453.236678
+  type: 'test'
+  ...
+# Subtest: P03 browser 360px: fragment exchange, HttpOnly cookie, save retry, submit, private DTO and logout
+ok 8 - P03 browser 360px: fragment exchange, HttpOnly cookie, save retry, submit, private DTO and logout
+  ---
+  duration_ms: 2800.778087
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 50671.78781

@@ -1,3 +1,7 @@
+import {
+  productionOperationsEnabled,
+  withProductionOperations,
+} from "@/lib/operations/production-context";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { archiveMedia, flushGarbage } from "@/lib/archive";
@@ -27,7 +31,22 @@ export async function GET(request: Request) {
     for (const job of data || [])
       if (await archiveMedia(job.path, job.caption)) sent++;
     const removed = await flushGarbage();
-    return NextResponse.json({ queued: data?.length || 0, sent, removed });
+    let reports: number | null = 0;
+    if (productionOperationsEnabled()) {
+      try {
+        reports = await withProductionOperations(undefined, async () =>
+          (await import("@/lib/operations/scheduler")).runScheduled(),
+        );
+      } catch {
+        reports = null;
+      } // Retain due jobs; never undo successful original archival or expose provider details.
+    }
+    return NextResponse.json({
+      queued: data?.length || 0,
+      sent,
+      removed,
+      reports,
+    });
   } catch (error) {
     return errorResponse(error);
   }

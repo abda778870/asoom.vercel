@@ -56,6 +56,13 @@ export async function POST(request: Request) {
             imageUrl: mediaUrl(item.image),
           })) ?? order.items,
       }));
+      for (const invoice of Object.values(app.invoices || {})) {
+        invoice.order.image = mediaUrl(invoice.order.image);
+        invoice.order.items = invoice.order.items?.map((item) => ({
+          ...item,
+          imageUrl: mediaUrl(item.image),
+        }));
+      }
       app.payments = app.payments.map((payment) => ({
         ...payment,
         receipt: mediaUrl(payment.receipt),

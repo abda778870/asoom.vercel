@@ -1,0 +1,14 @@
+{
+  "status": "REVIEW_REQUIRED",
+  "protectedFiles": 150,
+  "matched": 149,
+  "findings": [
+    {
+      "path": "src/components/views.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    }
+  ],
+  "scope": "Only listed file bytes checked. New files, runtime behavior, visual rendering, provider settings and production data are NOT certified.",
+  "sideEffects": "none; offline filesystem reads only"
+}

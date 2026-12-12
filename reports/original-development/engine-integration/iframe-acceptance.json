@@ -1,0 +1,5 @@
+{
+  "status": "PASS",
+  "test": "HTTPS third-party iframe login with HttpOnly Secure partitioned cookie; all domains intercepted locally; no external network.",
+  "saved_order_rows": 2
+}

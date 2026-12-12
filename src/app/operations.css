@@ -1,0 +1,407 @@
+/* Operational layouts inherit the original ASOOM theme and components. */
+.operations-workspace {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.ops-intro {
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.ops-intro h2 {
+  margin: 6px 0;
+  font-size: 23px;
+}
+.ops-intro p,
+.ops-muted,
+.ops-detail-head > p,
+.ops-fact > span {
+  color: var(--muted);
+  line-height: 1.9;
+}
+.ops-eyebrow {
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ops-actions,
+.ops-mode {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ops-actions .btn {
+  min-height: 42px;
+}
+.ops-layout {
+  display: grid;
+  grid-template-columns: minmax(245px, 0.85fr) minmax(0, 2fr);
+  gap: 18px;
+  align-items: start;
+}
+.ops-queue,
+.ops-detail,
+.ops-customer-panel {
+  min-width: 0;
+  overflow: hidden;
+}
+.ops-queue-head {
+  padding: 18px;
+  display: grid;
+  gap: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.ops-queue-head h3 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.ops-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 12px;
+  min-width: 0;
+}
+.ops-search svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.ops-search input {
+  border: 0;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  padding: 12px 0;
+  color: var(--text);
+}
+.ops-search:focus-within {
+  border-color: var(--purple);
+}
+.ops-queue-head select,
+.ops-action-form select,
+.ops-action-form textarea,
+.ops-action-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+}
+.ops-order-list {
+  max-height: 780px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ops-order-row {
+  display: grid;
+  text-align: start;
+  width: 100%;
+  gap: 8px;
+  padding: 18px;
+  border-bottom: 1px solid var(--border);
+  border-inline-start: 3px solid transparent;
+}
+.ops-order-row.selected {
+  border-inline-start-color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 7%, transparent);
+}
+.ops-order-row:hover {
+  background: color-mix(in srgb, var(--purple) 4%, transparent);
+}
+.ops-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ops-order-row small {
+  color: var(--muted);
+}
+.ops-detail-head {
+  display: grid;
+  gap: 13px;
+  padding: 24px;
+}
+.ops-detail-head h2 {
+  font-size: 24px;
+  text-align: start;
+}
+.ops-section-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-block: 1px solid var(--border);
+  padding: 0 15px;
+  gap: 14px;
+}
+.ops-section-tabs button {
+  flex-shrink: 0;
+  padding: 15px 3px;
+  border-bottom: 2px solid transparent;
+}
+.ops-section-tabs button.active {
+  color: var(--purple);
+  border-color: var(--purple);
+  font-weight: 700;
+}
+.ops-section-body {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+.ops-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ops-fact {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ops-fact strong {
+  font-size: 16px;
+}
+.ops-lines,
+.ops-receipts,
+.ops-records,
+.ops-engine-panel {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.ops-lines article {
+  display: flex;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ops-lines svg {
+  color: var(--purple);
+  flex-shrink: 0;
+}
+.ops-lines p,
+.ops-lines small {
+  color: var(--muted);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.ops-next-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ops-next-actions button {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  color: var(--purple);
+}
+.ops-note,
+.ops-connection {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.ops-note svg,
+.ops-connection > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.ops-connection {
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.ops-connection > div {
+  flex: 1;
+  min-width: 160px;
+}
+.ops-connection strong {
+  color: var(--text);
+}
+.ops-connection p {
+  margin-top: 7px;
+}
+.ops-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ops-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ops-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--purple);
+}
+.ops-receipts article {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.ops-records article {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px;
+}
+.ops-records article p {
+  color: var(--muted);
+  margin-top: 9px;
+  white-space: pre-wrap;
+}
+.ops-action-form {
+  display: grid;
+  gap: 18px;
+  line-height: 1.8;
+}
+.ops-action-form fieldset {
+  display: grid;
+  gap: 15px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.ops-action-form fieldset label {
+  display: grid;
+  gap: 7px;
+}
+.ops-confirm {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.ops-confirm input {
+  margin-top: 7px;
+  accent-color: var(--purple);
+}
+.ops-action-form [role="alert"] {
+  color: var(--purple-dark);
+}
+.ops-action-form textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+.ops-customer-panel {
+  padding: 22px;
+}
+.ops-customers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+.ops-customer {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.ops-customer p {
+  margin: 8px 0 15px;
+  color: var(--muted);
+}
+.ops-back {
+  display: none;
+  justify-self: start;
+}
+@media (max-width: 1100px) {
+  .ops-layout {
+    grid-template-columns: minmax(210px, 0.7fr) minmax(0, 1.3fr);
+  }
+  .ops-detail-head,
+  .ops-section-body {
+    padding: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .ops-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px;
+  }
+  .ops-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ops-layout.has-selection > .ops-queue {
+    display: none;
+  }
+  .ops-layout:not(.has-selection) > .ops-detail {
+    display: none;
+  }
+  .ops-back {
+    display: inline-flex;
+  }
+  .ops-customers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ops-facts {
+    gap: 8px;
+  }
+  .ops-fact {
+    padding: 11px;
+  }
+  .ops-fact strong {
+    font-size: 14px;
+  }
+  .ops-customer-panel {
+    padding: 16px;
+  }
+}
+
+.ops-advisor-question {
+  display: grid;
+  gap: 12px;
+  padding-block: 10px;
+}
+.ops-advisor-question textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 100px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: transparent;
+  color: var(--text);
+  resize: vertical;
+}
+
+/* Existing sidebar, now with more real destinations: keep every entry and logout reachable. */
+.app-shell > .sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 20px;
+}
+.app-shell > .sidebar > * {
+  flex-shrink: 0;
+}

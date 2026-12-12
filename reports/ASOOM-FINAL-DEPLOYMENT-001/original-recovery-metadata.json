@@ -1,0 +1,22 @@
+{
+  "projectRef": "iehqujvrtdrcyjkzvtmz",
+  "method": "Separate read-only catalog/counter check after data snapshot; never called nextval or setval in production",
+  "dataCoverage": {
+    "media": 12,
+    "orders": 4,
+    "payments": 4,
+    "profiles": 4,
+    "authUsers": 4,
+    "customers": 6
+  },
+  "sequenceState": [
+    {
+      "name": "orders_number_seq",
+      "schema": "public",
+      "cacheSize": 1,
+      "lastValue": 1007,
+      "startValue": 1001,
+      "incrementBy": 1
+    }
+  ]
+}

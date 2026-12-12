@@ -1,0 +1,29 @@
+{
+  "status": "CORE_FLOW_INTEGRATED_PREVIEW_PASS_NOT_ALL_FEATURES_COMPLETE",
+  "input_sha256": "d4bff14ab984a74636bbbc8086ae28449847d0506d0595dc962a6d80c8bec08b",
+  "import_commit": "28524a4",
+  "imported_engine_files_byte_identical": 20,
+  "imported_test_files": 20,
+  "imported_migrations": 7,
+  "full_suite": {
+    "tests": 650,
+    "pass": 650,
+    "fail": 0,
+    "skip": 0
+  },
+  "actual_browser_flow": "PASS original creation -> approval -> transfer approval -> paid purchase -> parcel -> partial/full delivery -> reviewed return -> report -> private customer session; persistence after reload verified",
+  "compiled_server_restart": "PASS stored completed order remains and original invoice renders",
+  "https_embedded_preview_login": "PASS partitioned HttpOnly Secure cookie in locally intercepted third-party HTTPS frame",
+  "checks": "typecheck, lint, build exit0; local HTTP integration rechecked after lazy-load and cookie transport changes",
+  "production_deployed": false,
+  "external_db_migrations_applied": false,
+  "push_performed": false,
+  "state_storage": "Local server PGlite .cache/operations-integrated-db; persistent within this sandbox across process restarts, not an offsite storage guarantee. No real production data.",
+  "remaining": [
+    "Full wallet/excess/FX/fee/shared-cost and supplier-invoice review UI workflows",
+    "A3-A5 opportunity/target/campaign operational UI",
+    "QR/camera and full corrections UI",
+    "Provider-connected messaging/report schedules/backup and customer proof file attachments"
+  ],
+  "extension_zip_sha256": "7b34476917c480bc8c0859e36c9c68ad45f3b4cc02f97b246757a19e694178cb"
+}

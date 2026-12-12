@@ -102,6 +102,10 @@ export interface TrashRecord {
   blockedReason: string | null;
 }
 export interface AppData {
+  invoices?: Record<
+    string,
+    import("./operations/frozen-invoice-document").FrozenInvoice
+  >;
   itemImagesReady?: boolean;
   trash?: TrashRecord[];
   integration?: { telegramConfigured: boolean; pendingImages: number };

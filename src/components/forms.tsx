@@ -53,8 +53,10 @@ async function upload(
   image: string | undefined,
   caption: string,
   notify: (s: string) => void,
+  uploader?: (image: string, caption: string) => Promise<string>,
 ) {
   if (!image) return undefined;
+  if (uploader) return uploader(image, caption);
   if (!supabase)
     throw new Error("رفع المرفقات يتطلب اتصال Supabase وتسجيل الدخول.");
   const blob = await (await fetch(image)).blob();
@@ -85,6 +87,7 @@ async function uploadItemImages(
   orderId: string,
   notify: (warning: string) => void,
   cache: ItemUploadCache,
+  uploader?: (image: string, caption: string) => Promise<string>,
 ) {
   const result = [];
   for (let i = 0; i < rows.length; i++) {
@@ -99,6 +102,7 @@ async function uploadItemImages(
               row.image,
               `صورة المنتج ${i + 1} | ${items[i].name} | مرجع الطلب ${orderId}`,
               notify,
+              uploader,
             );
       if (path) cache.set(row.key, { source: row.image, path });
     }
@@ -249,7 +253,14 @@ type FormProps = ViewProps & {
   modal: NonNullable<ModalState>;
   onClose: () => void;
 };
-function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
+function OrderForm({
+  data,
+  profile,
+  mutate,
+  notify,
+  onClose,
+  uploadImage,
+}: FormProps) {
   const orderId = useRef(uid()).current;
   const imageCache = useRef<ItemUploadCache>(new Map());
   const [rows, setRows] = useState<ItemDraft[]>([
@@ -293,6 +304,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
             archiveWarning = warning;
           },
           imageCache.current,
+          uploadImage,
         );
         const receiptPath =
           initialPaid > 0
@@ -302,6 +314,7 @@ function OrderForm({ data, profile, mutate, notify, onClose }: FormProps) {
                 (warning) => {
                   archiveWarning = warning;
                 },
+                uploadImage,
               )
             : undefined;
         await mutate("order", {
@@ -592,7 +605,14 @@ function CustomerForm({ data, modal, mutate, notify, onClose }: FormProps) {
     </FormShell>
   );
 }
-function PaymentForm({ data, modal, mutate, notify, onClose }: FormProps) {
+function PaymentForm({
+  data,
+  modal,
+  mutate,
+  notify,
+  onClose,
+  uploadImage,
+}: FormProps) {
   const [id, setId] = useState(modal.order?.id || ""),
     [image, setImage] = useState<string>();
   const order = data.orders.find((o) => o.id === id);
@@ -613,6 +633,7 @@ function PaymentForm({ data, modal, mutate, notify, onClose }: FormProps) {
           (warning) => {
             archiveWarning = warning;
           },
+          uploadImage,
         );
         await mutate("payment", { orderId: id, amount, receipt });
         notify(
@@ -875,6 +896,7 @@ function Invoice({
   mutate,
   notify,
   onClose,
+  invoiceDocument,
 }: FormProps) {
   const order = data.orders.find((o) => o.id === modal.order?.id);
   if (!order) return <p>الطلب غير موجود</p>;
@@ -886,7 +908,10 @@ function Invoice({
   return (
     <>
       <SalesDocumentViewer
-        document={orderDocument(order, customer, data.payments)}
+        document={
+          invoiceDocument?.(order.id) ||
+          orderDocument(order, customer, data.payments)
+        }
         orderId={order.id}
         number={order.number}
         notify={notify}
@@ -994,6 +1019,7 @@ function EditOrderForm({
   mutate,
   notify,
   onClose,
+  uploadImage,
 }: FormProps) {
   const o = modal.order!;
   const imageCache = useRef<ItemUploadCache>(new Map());
@@ -1046,6 +1072,7 @@ function EditOrderForm({
           o.id,
           notify,
           imageCache.current,
+          uploadImage,
         );
         await mutate("editOrder", {
           id: o.id,

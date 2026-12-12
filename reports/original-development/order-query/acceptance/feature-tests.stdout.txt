@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: original orders Chromium360: search/date/reset/pagination work without backend calls
+ok 1 - original orders Chromium360: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3082.439524
+  type: 'test'
+  ...
+# Subtest: original orders Chromium1280: search/date/reset/pagination work without backend calls
+ok 2 - original orders Chromium1280: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3341.403203
+  type: 'test'
+  ...
+# Subtest: order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+ok 3 - order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+  ---
+  duration_ms: 1.319394
+  type: 'test'
+  ...
+# Subtest: invoice reference, Arabic names, telephone and product details are searchable together
+ok 4 - invoice reference, Arabic names, telephone and product details are searchable together
+  ---
+  duration_ms: 2.72657
+  type: 'test'
+  ...
+# Subtest: matching does not index supplier cost or staff metadata
+ok 5 - matching does not index supplier cost or staff metadata
+  ---
+  duration_ms: 0.718957
+  type: 'test'
+  ...
+# Subtest: Aden calendar day boundaries are inclusive regardless of UTC day
+ok 6 - Aden calendar day boundaries are inclusive regardless of UTC day
+  ---
+  duration_ms: 14.616438
+  type: 'test'
+  ...
+# Subtest: invalid or reversed dates report an actionable error instead of showing unfiltered records
+ok 7 - invalid or reversed dates report an actionable error instead of showing unfiltered records
+  ---
+  duration_ms: 0.605921
+  type: 'test'
+  ...
+# Subtest: department, status and partial-payment filters compose without changing financial values
+ok 8 - department, status and partial-payment filters compose without changing financial values
+  ---
+  duration_ms: 0.532264
+  type: 'test'
+  ...
+# Subtest: date and number sorting use copies, retain all currencies and never mutate inputs
+ok 9 - date and number sorting use copies, retain all currencies and never mutate inputs
+  ---
+  duration_ms: 2.018356
+  type: 'test'
+  ...
+# Subtest: missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+ok 10 - missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+  ---
+  duration_ms: 0.61042
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7367.606574

@@ -1,6 +1,7 @@
 "use client";
 import { TrashButton, canRecycle } from "./recycle-bin";
-import { itemSearchText } from "@/lib/order-items";
+import { queryOrders, type OrderSort } from "@/lib/order-query";
+import "@/app/order-query.css";
 import { canManageWork } from "@/lib/domain";
 import { useRef, useState } from "react";
 import {
@@ -225,20 +226,41 @@ function SearchField({
   );
 }
 export function OrdersView(props: ViewProps) {
-  const { data, currency, setCurrency } = props;
+  const { data } = props;
   const [q, setQ] = useState(""),
     [status, setStatus] = useState("all"),
     [dept, setDept] = useState("all"),
     [page, setPage] = useState(1),
-    [onlyDue, setOnlyDue] = useState(false);
-  const filtered = data.orders.filter(
-    (o) =>
-      (status === "all" || o.status === status) &&
-      (dept === "all" || o.departmentId === dept) &&
-      (!onlyDue || remaining(o, data.payments) > 0) &&
-      `${o.number} ${itemSearchText(o)} ${data.customers.find((c) => c.id === o.customerId)?.name} ${o.batch}`
-        .toLowerCase()
-        .includes(q.toLowerCase()),
+    [onlyDue, setOnlyDue] = useState(false),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [sort, setSort] = useState<OrderSort>("original");
+  const { orders: filtered, dateError } = queryOrders(
+    data.orders,
+    data.customers,
+    data.payments,
+    {
+      text: q,
+      status: status as Status | "all",
+      department: dept,
+      onlyDue,
+      from,
+      to,
+      sort,
+    },
+  );
+  const displayPage = Math.min(
+    page,
+    Math.max(1, Math.ceil(filtered.length / 8)),
+  );
+  const hasFilters = Boolean(
+    q ||
+    status !== "all" ||
+    dept !== "all" ||
+    onlyDue ||
+    from ||
+    to ||
+    sort !== "original",
   );
   const reset = (fn: () => void) => {
     fn();
@@ -291,7 +313,11 @@ export function OrdersView(props: ViewProps) {
       </div>
       <section className="panel">
         <div className="list-toolbar">
-          <SearchField value={q} onChange={(v) => reset(() => setQ(v))} />
+          <SearchField
+            value={q}
+            placeholder="ابحثي بالعميل أو الهاتف أو AS-رقم الطلب أو تفاصيل المنتج…"
+            onChange={(v) => reset(() => setQ(v))}
+          />
           <select
             aria-label="تصفية حسب القسم"
             value={dept}
@@ -329,32 +355,97 @@ export function OrdersView(props: ViewProps) {
             </button>
           ))}
         </div>
-        <OrderTable
-          {...props}
-          orders={filtered.slice((page - 1) * 8, page * 8)}
-        />
+        <div
+          className="list-toolbar orders-query-toolbar"
+          aria-label="خيارات البحث والتاريخ"
+        >
+          <label>
+            من تاريخ (عدن)
+            <input
+              type="date"
+              aria-label="الطلبات من تاريخ"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => reset(() => setFrom(e.target.value))}
+            />
+          </label>
+          <label>
+            إلى تاريخ (عدن)
+            <input
+              type="date"
+              aria-label="الطلبات إلى تاريخ"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => reset(() => setTo(e.target.value))}
+            />
+          </label>
+          <select
+            aria-label="ترتيب الطلبات"
+            value={sort}
+            onChange={(e) => reset(() => setSort(e.target.value as OrderSort))}
+          >
+            <option value="original">الترتيب الحالي</option>
+            <option value="newest">الأحدث أولاً</option>
+            <option value="oldest">الأقدم أولاً</option>
+            <option value="number">رقم الطلب تنازلياً</option>
+          </select>
+          {hasFilters && (
+            <button
+              className="btn secondary"
+              onClick={() => {
+                setQ("");
+                setStatus("all");
+                setDept("all");
+                setOnlyDue(false);
+                setFrom("");
+                setTo("");
+                setSort("original");
+                setPage(1);
+              }}
+            >
+              مسح الفلاتر
+            </button>
+          )}
+        </div>
+        {dateError && (
+          <p role="alert" className="form-error">
+            {dateError}
+          </p>
+        )}
+        {filtered.length === 0 && data.orders.length > 0 ? (
+          <Empty
+            title="لا توجد طلبات مطابقة"
+            text="جرّبي تغيير البحث أو التاريخ أو مسح الفلاتر. لم تُحذف أي طلبات."
+          />
+        ) : (
+          <OrderTable
+            {...props}
+            orders={filtered.slice((displayPage - 1) * 8, displayPage * 8)}
+          />
+        )}
         <div className="pagination">
           <span>
             عرض{" "}
             {filtered.length
-              ? Math.min((page - 1) * 8 + 1, filtered.length)
+              ? Math.min((displayPage - 1) * 8 + 1, filtered.length)
               : 0}
-            –{Math.min(page * 8, filtered.length)} من {filtered.length} طلب
+            –{Math.min(displayPage * 8, filtered.length)} من {filtered.length}{" "}
+            طلب
           </span>
           <div>
             <button
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
+              disabled={displayPage <= 1}
+              onClick={() => setPage(displayPage - 1)}
               aria-label="الصفحة السابقة"
             >
               <ChevronRight size={17} />
             </button>
             <span>
-              {page} / {Math.max(1, Math.ceil(filtered.length / 8))}
+              {displayPage} / {Math.max(1, Math.ceil(filtered.length / 8))}
             </span>
             <button
-              disabled={page * 8 >= filtered.length}
-              onClick={() => setPage(page + 1)}
+              disabled={displayPage * 8 >= filtered.length}
+              onClick={() => setPage(displayPage + 1)}
               aria-label="الصفحة التالية"
             >
               <ChevronLeft size={17} />

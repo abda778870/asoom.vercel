@@ -1,0 +1,32 @@
+{
+  "command": [
+    "node",
+    "--import",
+    "tsx",
+    "--test",
+    "--test-concurrency=1",
+    "tests/v2-backup-restore.test.ts",
+    "tests/v2-delivery-db.test.ts",
+    "tests/v2-delivery.test.ts",
+    "tests/v2-feature-flags.test.ts",
+    "tests/v2-fx-refund.test.ts",
+    "tests/v2-invoice-db.test.ts",
+    "tests/v2-invoice-pricing.test.ts",
+    "tests/v2-notifications.test.ts",
+    "tests/v2-outbox-db.test.ts",
+    "tests/v2-purchase-assistant-db.test.ts",
+    "tests/v2-purchase-assistant.test.ts",
+    "tests/v2-purchase-groups-db.test.ts",
+    "tests/v2-purchase-groups.test.ts",
+    "tests/v2-recognition-transfer.test.ts",
+    "tests/v2-scale-safety.test.ts",
+    "tests/v2-settlement-db.test.ts",
+    "tests/v2-settlement.test.ts",
+    "tests/v2-source-map-db.test.ts",
+    "tests/v2-advisor/a0-a2.test.ts",
+    "tests/v2-advisor/a3-a6.test.ts",
+    "tests/operations-integration-http.test.ts"
+  ],
+  "exit_code": 0,
+  "seconds": 36.84
+}

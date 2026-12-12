@@ -1,0 +1,44 @@
+{
+  "status": "REVIEW_REQUIRED",
+  "protectedFiles": 150,
+  "matched": 143,
+  "findings": [
+    {
+      "path": "eslint.config.mjs",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "next.config.ts",
+      "group": "deployment-contract",
+      "state": "changed"
+    },
+    {
+      "path": "package.json",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    },
+    {
+      "path": "src/components/views.tsx",
+      "group": "legacy-runtime-and-tooling",
+      "state": "changed"
+    }
+  ],
+  "scope": "Only listed file bytes checked. New files, runtime behavior, visual rendering, provider settings and production data are NOT certified.",
+  "sideEffects": "none; offline filesystem reads only"
+}

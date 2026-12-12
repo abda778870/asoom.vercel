@@ -1,0 +1,122 @@
+.customer-portal {
+  display: grid;
+  gap: 18px;
+}
+.customer-portal > header {
+  padding-block: 18px;
+}
+.customer-portal > header h1 {
+  font-size: 23px;
+}
+.customer-portal > header p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.customer-portal > section[aria-label="دخول الطلب"],
+.customer-portal > fieldset,
+.customer-request-summary {
+  background: var(--brand-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px;
+}
+.customer-portal > section[aria-label="دخول الطلب"] {
+  display: grid;
+  gap: 18px;
+}
+.customer-portal label {
+  display: grid;
+  gap: 8px;
+  line-height: 1.8;
+  min-width: 0;
+}
+.customer-portal input:not([type="checkbox"]),
+.customer-portal textarea,
+.customer-portal select {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--brand-surface);
+  color: var(--text);
+  font: inherit;
+}
+.customer-portal input:focus-visible,
+.customer-portal textarea:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.customer-portal textarea {
+  min-height: 110px;
+  width: 100%;
+  resize: vertical;
+}
+.customer-portal button {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 16px;
+  min-height: 44px;
+  background: var(--brand-surface);
+  color: var(--purple-dark);
+  font-weight: 700;
+}
+.customer-portal button:disabled {
+  opacity: 0.55;
+}
+.customer-portal aside,
+.customer-portal nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.customer-portal > [role="status"] {
+  border-radius: 12px;
+  line-height: 1.9;
+  background: var(--brand-surface);
+}
+.customer-request-summary {
+  display: grid;
+  gap: 17px;
+}
+.customer-request-summary h2 {
+  font-size: 21px;
+  margin: 6px 0;
+}
+.customer-request-summary > div > span {
+  color: var(--purple);
+}
+.customer-request-summary p,
+.customer-request-summary li {
+  color: var(--muted);
+  line-height: 1.9;
+}
+.customer-request-meta {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.customer-request-meta span {
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.customer-request-summary summary {
+  cursor: pointer;
+  color: var(--purple);
+  padding-block: 6px;
+}
+.customer-request-summary ol {
+  padding-inline-start: 22px;
+}
+@media (max-width: 600px) {
+  .customer-portal > header h1 {
+    font-size: 21px;
+  }
+  .customer-request-summary,
+  .customer-portal > section[aria-label="دخول الطلب"] {
+    padding: 17px;
+  }
+}

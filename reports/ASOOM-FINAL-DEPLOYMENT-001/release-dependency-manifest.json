@@ -1,0 +1,80 @@
+{
+  "reason": "Dependencies actually imported by tracked application and tests, included unchanged for a Git-only deployment",
+  "files": [
+    {
+      "path": "src/components/v2/bulk-intake.tsx",
+      "sha256": "f86dfcc10dbee4e5780d95908ce2b702c46c700343f45af9a7e58bec640f2c3d",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/bulk-input.ts",
+      "sha256": "f33a1ec69c17421bdf6ec613693737e238d7fd78ab29f161d497fc57c1d0309b",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/exact-money.ts",
+      "sha256": "1b26331a50f4ba2d3fde048eb7693a36c3f8c2c99500e65dd9b5c6e43f6f07a9",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/intake-drafts.ts",
+      "sha256": "4a7361fdccf143cf521992168b45c648397a4b78fe4b480948ce2637e10e3bfb",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/legacy-line-preview.ts",
+      "sha256": "9e636a7a9b3e19342cc7cce74a3d69c41019e1c37b3c00e2fd1e917265ae1e3a",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/order-line.ts",
+      "sha256": "f09601c798830bb13befb4bdad950a69c5bd426384d1ad267663a5b1679edece",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/portal-http.ts",
+      "sha256": "2ffa563c4acb8fe2046cd6fd8bdc2de444be6d85a143303ff73d55a02284d330",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/portal-runtime.ts",
+      "sha256": "a03b88a6d1badabf61e75429d5dfb72cb7e2be095ea446f730c7b73a14f2eff7",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/portal-security.ts",
+      "sha256": "23f5cf1c284b699c166c86ec0fa000c5db179ea3e5e133f337488ff46f5eb30f",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/private-uploads.ts",
+      "sha256": "e64cd2e082a99b2a9f49d32b8f7563cd906a28dd83817770eceb68e84d5632b7",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "src/lib/v2/upload-queue.ts",
+      "sha256": "33ef47c4e059a8107d27e492b368cf9c7580499de84188b6267ba47d49f0d024",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "tests/helpers/v2-browser.ts",
+      "sha256": "231c17dd65e93bbecbf63ce0a53d1783aceea6e0f625cbdb2ffc8cf781ff7a1f",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "scripts/v2/preview-legacy-lines.mjs",
+      "sha256": "644c9fc0e0e84965e8763ee129d9d7a2bf2df98a75d4b9a0b016991c38f5a6e0",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "tests/fixtures/v2/basic.json",
+      "sha256": "00c62bf0f7948eb7f7dc537d140f9e2e9e333bd2a578bae39c697b910ac0d0b5",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "tests/fixtures/v2/deny-network.mjs",
+      "sha256": "a5ff0b743bf1c5f41f0eaedece7c62a60c7cfb914dd32fe5fcfdba8447384409",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    }
+  ]
+}

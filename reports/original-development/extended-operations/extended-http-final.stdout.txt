@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+ok 1 - extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+  ---
+  duration_ms: 3338.196447
+  type: 'test'
+  ...
+# Subtest: customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+ok 2 - customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+  ---
+  duration_ms: 2902.682069
+  type: 'test'
+  ...
+# Subtest: Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+ok 3 - Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+  ---
+  duration_ms: 44.931922
+  type: 'test'
+  ...
+# Subtest: portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+ok 4 - portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+  ---
+  duration_ms: 5171.211184
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12354.287919

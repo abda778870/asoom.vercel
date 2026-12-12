@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "filename": "ASOOM-FINAL-VERIFICATION-001-restore.zip",
+  "bytes": 35498065,
+  "sha256": "5a59527238ec44b74b74430ca93ab87433bbb449e9c1d4bc84fed22738bb98a7",
+  "sourceCommit": "17f6de820d3b977cf76bf899a0207861efd4fcc5",
+  "entryCommit": "0d4bec8",
+  "deliveryCommit": "See Git HEAD after delivery wrapper commit; wrapper cannot self-embed its hash.",
+  "sourceFileCount": 343,
+  "downloadUrl": "https://3000-ia8orzgrrvpmq9pe1grky.e2b.app/api/operations/recovery/download",
+  "access": "Authenticated preview admin only",
+  "unauthenticatedStatus": 401,
+  "viewerStatus": 403,
+  "adminStatus": 200,
+  "zipResponseHash": "PASS",
+  "actualChromiumDownloadSavedAndHashMatched": "PASS",
+  "contentDisposition": "attachment; filename=\"ASOOM-FINAL-VERIFICATION-001-restore.zip\"",
+  "cacheControl": "no-store, private",
+  "portableSourceBuild": "PASS (existing installed dependencies reused via symlink; clean npm ci NOT RUN)",
+  "portableFreshRestoreTests": "PASS 2/2 from extracted source",
+  "productionOrExternalCalls": "NONE"
+}

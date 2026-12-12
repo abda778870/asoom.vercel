@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "sourceProject": "iehqujvrtdrcyjkzvtmz",
+  "restoredActiveProfileRpcChecks": 2,
+  "directTableReadDenied": true,
+  "tablesInEncryptedSnapshot": 49,
+  "nonemptyTablesRestoredAndCompared": 14,
+  "rows": {
+    "auth.users": 4,
+    "auth.identities": 4,
+    "public.profiles": 4,
+    "public.customers": 6,
+    "public.departments": 2,
+    "public.orders": 4,
+    "public.payments": 4,
+    "public.activities": 49,
+    "public.integration_settings": 1,
+    "public.media_archive": 12,
+    "public.media_gc": 2,
+    "storage.buckets": 1,
+    "storage.migrations": 82,
+    "auth.schema_migrations": 85
+  },
+  "allStoredFieldsMatch": true,
+  "constraintsValidated": true,
+  "publicSchemaMatchesOriginalFingerprint": "31543d4baf4e24b1466cbdabca10519b",
+  "sourceMigrations": [
+    "001_asoom.sql",
+    "002_telegram_settings.sql",
+    "003_telegram_media_recovery.sql",
+    "004_team_admin_access.sql",
+    "005_work_access_and_email_onboarding.sql",
+    "006_remove_staff_safely.sql",
+    "007_email_settings.sql",
+    "008_order_items_and_initial_receipt.sql",
+    "009_recycle_bin.sql",
+    "010_per_product_images.sql",
+    "011_reuse_deleted_staff_usernames.sql"
+  ],
+  "excludedTransientTables": [
+    "auth.sessions",
+    "auth.refresh_tokens",
+    "auth.mfa_amr_claims",
+    "auth.flow_state",
+    "auth.one_time_tokens",
+    "auth.oauth_client_states",
+    "auth.webauthn_challenges",
+    "auth.mfa_challenges",
+    "public.auth_limits",
+    "public.email_onboarding_challenges"
+  ],
+  "scope": "Data recovery to a NEW offline database, including all stored Auth hashes/identities, encrypted Telegram settings, and the reconstructed original public tables/defaults/indexes/functions/grants/RLS. Not a Supabase Auth service-login test or native pg_dump. Empty managed Auth/Storage tables and full service configuration are not rebuilt; Telegram file bytes are external, not included."
+}

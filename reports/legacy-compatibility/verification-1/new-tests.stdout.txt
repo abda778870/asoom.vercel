@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: original compatibility: accepted150-file boundary has no new drift
+ok 1 - original compatibility: accepted150-file boundary has no new drift
+  ---
+  duration_ms: 30.266178
+  type: 'test'
+  ...
+# Subtest: original compatibility: same-size brand mutation is flagged by hash
+ok 2 - original compatibility: same-size brand mutation is flagged by hash
+  ---
+  duration_ms: 1.491631
+  type: 'test'
+  ...
+# Subtest: original compatibility: missing assets and directory replacements cannot pass
+ok 3 - original compatibility: missing assets and directory replacements cannot pass
+  ---
+  duration_ms: 0.686405
+  type: 'test'
+  ...
+# Subtest: original compatibility: symlink parents cannot read outside the candidate root
+ok 4 - original compatibility: symlink parents cannot read outside the candidate root
+  ---
+  duration_ms: 0.799449
+  type: 'test'
+  ...
+# Subtest: original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+ok 5 - original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+  ---
+  duration_ms: 0.854256
+  type: 'test'
+  ...
+# Subtest: original compatibility: additions remain unassessed; checker never seals them silently
+ok 6 - original compatibility: additions remain unassessed; checker never seals them silently
+  ---
+  duration_ms: 1.017209
+  type: 'test'
+  ...
+# Subtest: original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+ok 7 - original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+  ---
+  duration_ms: 42.927721
+  type: 'test'
+  ...
+# Subtest: original contract: legacy image, null cost, invoice reference and input bytes preserved
+ok 8 - original contract: legacy image, null cost, invoice reference and input bytes preserved
+  ---
+  duration_ms: 0.681899
+  type: 'test'
+  ...
+# Subtest: original contract: individual images and long descriptions survive pagination without double charging
+ok 9 - original contract: individual images and long descriptions survive pagination without double charging
+  ---
+  duration_ms: 23.127507
+  type: 'test'
+  ...
+# Subtest: original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+ok 10 - original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+  ---
+  duration_ms: 0.956669
+  type: 'test'
+  ...
+# Subtest: original contract: public connection remains fail-closed and media deletion requires archive confirmation
+ok 11 - original contract: public connection remains fail-closed and media deletion requires archive confirmation
+  ---
+  duration_ms: 0.427291
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 398.546808

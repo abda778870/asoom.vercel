@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: unchanged original SQL schema rejects net discounts on gross per-item lines and zero totals; never disable those checks to activate engines
+ok 1 - unchanged original SQL schema rejects net discounts on gross per-item lines and zero totals; never disable those checks to activate engines
+  ---
+  duration_ms: 2493.446493
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2966.846849

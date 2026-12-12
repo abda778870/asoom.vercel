@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
+ok 1 - FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
+  ---
+  duration_ms: 6365.58871
+  type: 'test'
+  ...
+# Subtest: FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
+ok 2 - FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
+  ---
+  duration_ms: 1.309356
+  type: 'test'
+  ...
+# Subtest: extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+ok 3 - extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+  ---
+  duration_ms: 3079.819742
+  type: 'test'
+  ...
+# Subtest: customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+ok 4 - customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+  ---
+  duration_ms: 2920.236562
+  type: 'test'
+  ...
+# Subtest: Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+ok 5 - Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+  ---
+  duration_ms: 51.355875
+  type: 'test'
+  ...
+# Subtest: portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+ok 6 - portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+  ---
+  duration_ms: 5044.521249
+  type: 'test'
+  ...
+# Subtest: imported engines + durable transactional HTTP: invoice, transfer, purchase, delivery, return, permissions and pairing
+ok 7 - imported engines + durable transactional HTTP: invoice, transfer, purchase, delivery, return, permissions and pairing
+  ---
+  duration_ms: 2897.42601
+  type: 'test'
+  ...
+# Subtest: production configuration accepts only original project and strict TLS-compatible URLs
+ok 8 - production configuration accepts only original project and strict TLS-compatible URLs
+  ---
+  duration_ms: 1.678801
+  type: 'test'
+  ...
+# Subtest: pooled adapter never runs DDL on construction and pins transaction-local settings, rollback and release
+ok 9 - pooled adapter never runs DDL on construction and pins transaction-local settings, rollback and release
+  ---
+  duration_ms: 2232.224199
+  type: 'test'
+  ...
+# Subtest: pool discards poisoned connection if rollback fails, preserving original error
+ok 10 - pool discards poisoned connection if rollback fails, preserving original error
+  ---
+  duration_ms: 1.196047
+  type: 'test'
+  ...
+# Subtest: auth primitive rejects local preview cookies without contacting Supabase
+ok 11 - auth primitive rejects local preview cookies without contacting Supabase
+  ---
+  duration_ms: 18.171086
+  type: 'test'
+  ...
+# Subtest: original 001-011 sources reconstruct the read-only public schema catalog fingerprint exactly
+ok 12 - original 001-011 sources reconstruct the read-only public schema catalog fingerprint exactly
+  ---
+  duration_ms: 1661.626332
+  type: 'test'
+  ...
+# Subtest: backup verifier rejects output outside new local recovery directory before reading private data
+ok 13 - backup verifier rejects output outside new local recovery directory before reading private data
+  ---
+  duration_ms: 1.766841
+  type: 'test'
+  ...
+# Subtest: production companion uses a fresh original bearer per call and never preview cookies or upload replacement
+ok 14 - production companion uses a fresh original bearer per call and never preview cookies or upload replacement
+  ---
+  duration_ms: 21.428288
+  type: 'test'
+  ...
+# Subtest: production companion rejects no-session, unconfirmed, and failed responses without retries/fallback
+ok 15 - production companion rejects no-session, unconfirmed, and failed responses without retries/fallback
+  ---
+  duration_ms: 1.309133
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 25959.30071

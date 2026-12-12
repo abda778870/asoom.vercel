@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: original orders Chromium360: search/date/reset/pagination work without backend calls
+not ok 1 - original orders Chromium360: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 4821.73801
+  type: 'test'
+  location: '/home/user/asoom.vercel/tests/order-query-browser.test.ts:2:1101'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + [
+    +   '/tailwindcss'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: '/tailwindcss'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/asoom.vercel/tests/order-query-browser.test.ts:147:14)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: original orders Chromium1280: search/date/reset/pagination work without backend calls
+not ok 2 - original orders Chromium1280: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3501.944086
+  type: 'test'
+  location: '/home/user/asoom.vercel/tests/order-query-browser.test.ts:2:1101'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + [
+    +   '/tailwindcss'
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: '/tailwindcss'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/asoom.vercel/tests/order-query-browser.test.ts:147:14)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+ok 3 - order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+  ---
+  duration_ms: 1.617852
+  type: 'test'
+  ...
+# Subtest: invoice reference, Arabic names, telephone and product details are searchable together
+ok 4 - invoice reference, Arabic names, telephone and product details are searchable together
+  ---
+  duration_ms: 2.796424
+  type: 'test'
+  ...
+# Subtest: matching does not index supplier cost or staff metadata
+ok 5 - matching does not index supplier cost or staff metadata
+  ---
+  duration_ms: 1.470407
+  type: 'test'
+  ...
+# Subtest: Aden calendar day boundaries are inclusive regardless of UTC day
+ok 6 - Aden calendar day boundaries are inclusive regardless of UTC day
+  ---
+  duration_ms: 23.020448
+  type: 'test'
+  ...
+# Subtest: invalid or reversed dates report an actionable error instead of showing unfiltered records
+ok 7 - invalid or reversed dates report an actionable error instead of showing unfiltered records
+  ---
+  duration_ms: 0.394294
+  type: 'test'
+  ...
+# Subtest: department, status and partial-payment filters compose without changing financial values
+ok 8 - department, status and partial-payment filters compose without changing financial values
+  ---
+  duration_ms: 0.468862
+  type: 'test'
+  ...
+# Subtest: date and number sorting use copies, retain all currencies and never mutate inputs
+ok 9 - date and number sorting use copies, retain all currencies and never mutate inputs
+  ---
+  duration_ms: 0.87216
+  type: 'test'
+  ...
+# Subtest: missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+ok 10 - missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+  ---
+  duration_ms: 0.508497
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 8
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9724.306147

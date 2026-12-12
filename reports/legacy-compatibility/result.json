@@ -1,0 +1,33 @@
+{
+  "scope": "Original-system compatibility guard only; separate V2 session owns P06-P13 and commercial advisor",
+  "status": "PASS \u2014 isolated guard and targeted regression, not V2 integration acceptance",
+  "branch": "arena/df1be345-asoom-vercel",
+  "actual_parent_before_overlay": "19f3870509368d19d4d86d18786bd2ff67fcd971",
+  "protected_original_files": 150,
+  "protected_drift": 0,
+  "accepted675_snapshot_current_files_matched": 675,
+  "accepted675_snapshot_archive_unchanged": true,
+  "new_tests": 11,
+  "targeted_legacy_tests": 30,
+  "failed": 0,
+  "skipped": 0,
+  "typecheck_exit_code": 0,
+  "lint_exit_code": 0,
+  "raw_evidence": "reports/legacy-compatibility/verification-1",
+  "functional_app_or_V2_changes": false,
+  "brand_or_media_bytes_changed": false,
+  "migration_or_provider_settings_changed": false,
+  "package_or_lock_changed": false,
+  "network_provider_tests": false,
+  "production_connections_or_mutations": false,
+  "P01_P05_or299_suite_rerun": false,
+  "build_or_browser_visual_verification": false,
+  "origin_changed": false,
+  "push_merge_deploy": false,
+  "limits": [
+    "File hashes do not certify new files, browser visuals or runtime semantics.",
+    "Mocked provider contracts are not live Supabase/Telegram/Vercel validation.",
+    "Compatibility with the other session V2 cannot be claimed until its actual candidate files are available and reviewed.",
+    "Local commit is a scoped overlay on initial HEAD with existing application source preserved separately in worktree; not restored historical implementation lineage."
+  ]
+}

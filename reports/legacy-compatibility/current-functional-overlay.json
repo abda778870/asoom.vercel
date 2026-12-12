@@ -1,0 +1,66 @@
+{
+  "purpose": "Explicit original-system UI overlays. Immutable150-file manifest is unchanged; strict checker still reports REVIEW_REQUIRED. Does not certify unseen private engines.",
+  "feature": "Approved original UI plus original-project/auth/table engine integration; immutable baseline remains unchanged",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "94b8c527690502f3666fa7e97366371ab855a1a6e9a100a6ffc42e58f99b9d1a",
+      "reason": "Prepare the locked offline Chromium binary once to avoid parallel-worker ETXTBSY extraction races; preserve all tests/failure codes and expose bounded fixture diagnostics."
+    },
+    {
+      "path": "eslint.config.mjs",
+      "sha256": "fc24070085e91f54ac8384c81a528219976038bc3dc07b31838870e4bb535d0b",
+      "reason": "Ignore extracted incoming review snapshot under .cache, not application source."
+    },
+    {
+      "path": "next.config.ts",
+      "sha256": "bd6a0d534e6c464f7874435ab3ac4659ea7f576b11d4a6dab5b7b7acef871754",
+      "reason": "Externalize PGlite server dependency for the explicitly gated local integration runtime."
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "82436fe9204ae9474da00ebdce5f2a3a8a1f2c43724d8fc9645ee88a771bfff4",
+      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI."
+    },
+    {
+      "path": "package.json",
+      "sha256": "3cecfc824100fe0558515491445ccaeaca953c0525f03a7a8d99d7ca241a2a07",
+      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration."
+    },
+    {
+      "path": "src/app/api/cron/archive/route.ts",
+      "sha256": "28ae1daee435cf263427fee40ac0fe6cfcfb543a0beca4cc769fa3b8ae6cc58f",
+      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron."
+    },
+    {
+      "path": "src/app/api/data/route.ts",
+      "sha256": "8d25d2ad856b8607202776c1172e60095bddd2e605134fc20e4f28c602d05f2b",
+      "reason": "Add signed original media URLs for frozen approved invoices; preserve original authentication and mutation RPCs."
+    },
+    {
+      "path": "src/app/page.tsx",
+      "sha256": "b57af92eddfb5b71ba49b46d1a1f0ee71c5b2f2c22d91dcda650567e1801b3fa",
+      "reason": "Keep original Auth and original SalesApp; expose deployed release identity and production operations companion."
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "sha256": "1305f0eed89b81518a6f8b31ca54281d795160d7b7b731a923b05b4a427ab065",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged."
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "sha256": "458cd3c10b23b7ca60adf4478395d0bee5489fd80355855eefe84e5904c3207b",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign."
+    },
+    {
+      "path": "src/components/views.tsx",
+      "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
+      "reason": "Previously approved original order-query UI changes."
+    },
+    {
+      "path": "src/lib/domain.ts",
+      "sha256": "b5f3e842e5951d941fc32d00ec5a2108a4d72b530031a0da4552c856be309469",
+      "reason": "Optional typed frozen-invoice transport field through the operations adapter, without executing pricing/mapping in original domain."
+    }
+  ]
+}

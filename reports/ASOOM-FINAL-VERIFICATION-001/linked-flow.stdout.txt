@@ -1,0 +1,1 @@
+PASS: one linked real-server customer intake -> priced approved invoice -> financial/excess -> purchases -> settlement -> partial/full delivery -> reports -> logout/reentry.
