@@ -9,12 +9,39 @@
   "newPrivateInvoiceTableRls": true,
   "archiveColumns": ["original_archive_path", "archived_path"],
   "productionFlag": "ASOOM_OPERATIONS_PRODUCTION=1",
-  "deploymentStatus": "not-yet-requested",
+  "deploymentStatus": "READY_PROMOTED_ON_ORIGINAL_PROJECT_AND_DOMAIN",
   "tests": {
     "canonicalContracts": "13/13 PASS, synthetic original SQL database",
     "originalAuthBoundary": "3/3 PASS, synthetic/no live account login",
     "targetedIntegrationAndDocuments": "26/26 PASS before added per-item test",
     "gitIndexOnlyProductionBuild": "PASS",
-    "telegramOriginalDerivative": "Synthetic sendDocument transport PASS; live Telegram not yet exercised"
-  }
+    "telegramOriginalDerivative": "Synthetic sendDocument transport PASS; original deployed bot getMe/getFile PASS; new live sendDocument not yet exercised",
+    "githubActions": "PASS: run49035862973; npm ci, typecheck, complete npm test, lint and production build",
+    "postgresConfigurationAndAdapter": "8/8 PASS; additional public CA validity regression1/1 PASS"
+  },
+  "verifiedRuntimeRelease": "6012896a7a7f501eb8f65b8a625df01d7e48b1e1",
+  "deploymentId": "dpl_2vaf76jJsQvskR1R4dkdxN2chESV",
+  "productionDomain": "https://asoom-vercel.vercel.app",
+  "liveReadiness": {
+    "database": "ready",
+    "archive": "ORIGINAL_BOT_AND_EXISTING_ARCHIVE_REFERENCE_CONFIRMED",
+    "newTelegramImageSend": "NOT_TESTED_REQUIRES_AUTHENTICATED_INTAKE",
+    "originalAccountLogin": "NOT_TESTED_NO_OWNER_SESSION_AVAILABLE"
+  },
+  "postDeploymentPreservation": {
+    "businessTables": 9,
+    "businessRowsAndFullRowFingerprints": "MATCH accepted pre-migration baseline; media hash sorted by full JSONB exactly as migration001",
+    "authUsers": 4,
+    "authProfiles": 4,
+    "authFullRowFingerprint": "CHANGED",
+    "authChangeDiagnosis": "Only updated_at differs. In-memory authenticated comparison with accepted encrypted backup confirmed every other field equal. No new export, restore, plaintext file or credential disclosure.",
+    "ordersPositiveGrossCheck": "validated",
+    "order_items_match_total": "validated CHECK constraint, not a trigger",
+    "invoiceGuard": true,
+    "paymentNetGuard": true,
+    "privateSchemaBlockedForBrowserRoles": true,
+    "productionFinancialTestRowsCreated": 0,
+    "productionImageTestRowsCreated": 0
+  },
+  "acceptance": "DEPLOYED_AND_READ_ONLY_LIVE_CHECKS_PASS; AUTHENTICATED_FINANCIAL_AND_NEW_IMAGE_SMOKE_PENDING_OWNER_SESSION"
 }

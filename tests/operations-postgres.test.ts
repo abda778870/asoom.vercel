@@ -264,3 +264,18 @@ test("existing Supabase pooler tracking is discarded, TLS overrides remain forbi
       }),
     );
 });
+
+test("official Supabase production trust anchors are valid self-signed CA certificates", async () => {
+  const { X509Certificate } = await import("node:crypto");
+  const { supabaseProductionCa } =
+    await import("../src/lib/operations/supabase-ca");
+  assert.equal(supabaseProductionCa.length, 2);
+  for (const pem of supabaseProductionCa) {
+    const ca = new X509Certificate(pem);
+    assert.equal(ca.ca, true);
+    assert.equal(ca.verify(ca.publicKey), true);
+    assert.match(ca.subject, /Supabase/);
+    assert.ok(Date.parse(ca.validFrom) < Date.now());
+    assert.ok(Date.parse(ca.validTo) > Date.now());
+  }
+});
