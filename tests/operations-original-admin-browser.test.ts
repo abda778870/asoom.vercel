@@ -247,14 +247,15 @@ for (const width of [360, 1280]) {
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
         .waitFor();
     } catch (error) {
-      console.error(
+      throw new Error(
         JSON.stringify({
+          failure: (error as Error).message,
           errors,
-          calls,
-          body: (await page.locator("body").innerText()).slice(0, 1500),
+          recentPaths: calls.slice(-8).map((c) => c.path),
+          headings: await page.locator("h4").allTextContents(),
+          alerts: await page.getByRole("alert").allTextContents(),
         }),
       );
-      throw error;
     } finally {
       await context.close();
       await browser.close();
