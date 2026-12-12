@@ -1,0 +1,14 @@
+LOCAL ACCEPTANCE FAILURE page.screenshot: Timeout 60000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+    at /home/user/asoom.vercel/scripts/verify-integrated-preview.mjs:119:14 {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'TimeoutError'
+}

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "customerContext": "separate Android Chrome emulation, 360px, real PNG-encoded bytes; not physical hardware",
+  "productsInOneRequest": 103,
+  "interruptedChunkResumeAfterReload": true,
+  "imageAndLinkSameProduct": true,
+  "linksOnly": true,
+  "adminReceived": true,
+  "reviewedPriceCreatesUnapprovedOriginalOrder": true,
+  "walletActionFromOriginalUI": true,
+  "customerPrivateScope": true,
+  "overflow": false,
+  "pageErrors": []
+}

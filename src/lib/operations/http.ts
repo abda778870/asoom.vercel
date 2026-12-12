@@ -114,6 +114,10 @@ export async function operationsHttp(
   if (!isolatedOperationsEnabled()) return reply({ error: "NOT_FOUND" }, 404);
   try {
     const path = segments.join("/");
+    if (path.startsWith("intake/customer/"))
+      return await (
+        await import("./intake")
+      ).intakeCustomer(request, segments.slice(2));
     if (path.startsWith("customer/"))
       return await (
         await import("./customer-http")
@@ -162,6 +166,14 @@ export async function operationsHttp(
       request.headers.get("x-asoom-csrf") !== s.csrf
     )
       throw new Error("CSRF_DENIED");
+    if (path === "schedules" || path.startsWith("schedules/"))
+      return await (
+        await import("./scheduler")
+      ).schedulerHttp(request, segments.slice(1), s.profile);
+    if (path.startsWith("intake/admin/"))
+      return await (
+        await import("./intake")
+      ).intakeAdmin(request, segments.slice(2), s.profile);
     if (path === "media" && request.method === "POST") {
       if (!(
         s.profile.role === "admin" ||
@@ -282,6 +294,58 @@ export async function operationsHttp(
       );
       return reply(result);
     }
+    if (path === "recovery/export" && request.method === "POST")
+      return reply(
+        await (await import("./recovery")).exportWorkspace(s.profile),
+      );
+    if (path === "advanced/share" && request.method === "POST") {
+      const input = await body(request);
+      return reply(
+        (await import("./advanced")).campaignShare(
+          await readState(),
+          s.profile,
+          text(input.orderId),
+          text(input.campaignId),
+        ),
+      );
+    }
+    if (path === "advanced" && request.method === "GET")
+      return reply(
+        (await import("./advanced")).advancedPanel(
+          await readState(),
+          s.profile,
+          text(new URL(request.url).searchParams.get("orderId")),
+        ),
+      );
+    if (path === "advanced" && request.method === "POST") {
+      const input = await body(request);
+      if (
+        !input.values ||
+        typeof input.values !== "object" ||
+        Array.isArray(input.values) ||
+        Object.values(input.values).some(
+          (v) => typeof v !== "string" || v.length > 20000,
+        )
+      )
+        throw new Error("INVALID_VALUES");
+      const operation = {
+        orderId: text(input.orderId),
+        revision: text(input.revision),
+        actionId: text(input.actionId),
+        values: input.values as Record<string, string>,
+      };
+      const { advancedExecute } = await import("./advanced");
+      return reply(
+        await transact(
+          s.profile,
+          text(input.operationId, 100),
+          input,
+          operation.actionId,
+          operation.orderId,
+          (state) => advancedExecute(state, s.profile, operation),
+        ),
+      );
+    }
     if (path === "panel" && request.method === "GET") {
       const url = new URL(request.url);
       const section = text(url.searchParams.get("section")) as EngineSection;
@@ -374,7 +438,8 @@ async function extensionImport(request: Request) {
     const payload = validateExtensionPayload(input.payload).fields;
     const state = await readState();
     const grant = state.grants.find((g) => g.tokenHash === hash(token));
-    if (!grant || grant.used) throw new Error("INVALID_GRANT");
+    if (!grant || (grant.chromeOrigin && grant.chromeOrigin !== origin))
+      throw new Error("INVALID_GRANT");
     assertGrantValid(grant, Date.now());
     const actor = state.data.profiles.find(
       (p) => p.id === grant.actorId && p.active,
@@ -383,7 +448,7 @@ async function extensionImport(request: Request) {
     const result = await transact(
       actor,
       grant.grantId,
-      input,
+      { origin, ...input },
       "extension.import",
       grant.orderId,
       (current) => {
@@ -393,16 +458,30 @@ async function extensionImport(request: Request) {
         const { order, flow } = getOrder(current, g.orderId);
         if (payload.currency !== order.currency)
           throw new Error("CURRENCY_MISMATCH");
+        if (
+          payload.unitPriceMinor !== undefined &&
+          (typeof payload.unitPriceMinor !== "string" ||
+            !/^(0|[1-9][0-9]{0,23})$/.test(payload.unitPriceMinor))
+        )
+          throw new Error("INVALID_PRICE");
         addAssistantItem(flow, {
           sku: text(payload.sku, 200),
           title: text(payload.title, 200),
           quantity: integer(payload.quantity),
           currency: order.currency,
+          ...(payload.supplierOrderRef
+            ? {
+                note:
+                  "مرجع مورد يدوي غير مؤكد: " +
+                  text(payload.supplierOrderRef, 200),
+              }
+            : {}),
           ...(payload.unitPriceMinor !== undefined
             ? { unitPriceMinor: text(payload.unitPriceMinor, 24) }
             : {}),
         });
         g.used = true;
+        g.chromeOrigin = origin;
         return {
           confirmed: true,
           message:

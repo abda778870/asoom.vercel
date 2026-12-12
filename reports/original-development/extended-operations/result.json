@@ -1,0 +1,55 @@
+{
+  "scope": "Isolated development completion over 897fbaa; original engines retained byte-identically",
+  "full_regression": {
+    "tests": 654,
+    "suites": 85,
+    "pass": 654,
+    "fail": 0,
+    "skip": 0
+  },
+  "checks": {
+    "typecheck": 0,
+    "lint": 0,
+    "build": 0
+  },
+  "mobile_chrome_emulation": {
+    "products_in_one_intake": 103,
+    "file_format": "real encoded PNG fixture; not physical phone camera",
+    "interrupted_chunk_resumption_after_reload": "PASS",
+    "admin_receipt_and_reviewed_order_creation": "PASS",
+    "customer_scoping_and_no_cost_leak": "PASS",
+    "horizontal_overflow": false,
+    "pageerrors": []
+  },
+  "financial_workflows": [
+    "excess liability and consented wallet allocation",
+    "currency wallet deposits/approved withdrawals/invoice allocations",
+    "frozen manual FX and cross-path transfer deduplication",
+    "supplier invoice/coupon/shared-cost matching without customer repricing",
+    "reviewed alternative-currency refund"
+  ],
+  "advisor": [
+    "A3 evidence-based opportunity and human decisions",
+    "A4 period/currency/source targets and signed loss/unknown cost distinction",
+    "A5 consent/opt-out, manual sharing authorization and conversion attribution deduplication"
+  ],
+  "scheduler": "Durable internal report jobs; in-process worker every 15 seconds; external providers disabled",
+  "recovery": "Logical export and byte-exact restored new database independently tested; sessions/grants excluded; existing output refused",
+  "chrome_extension": {
+    "version": "1.1.0",
+    "manifest_zip_and_popup_permission_gate": "PASS",
+    "real_http_import_and_idempotent_exact_retry": "PASS",
+    "actual_desktop_installation": "NOT_VERIFIED: only headless-shell available; chrome://version returned ERR_INVALID_URL",
+    "android_extensions": "Desktop extension install not supported by standard Chrome Android; customer portal runs directly"
+  },
+  "offsite_checkpoint": {
+    "private_github_access": "403 Resource not accessible by integration; no retry; original repository not used as fallback",
+    "push": false,
+    "downloadable_restore_archive": "prepared separately; user download or authorized private-repository access still required for independently confirmed external retention"
+  },
+  "production": {
+    "deployed": false,
+    "external_migrations": false,
+    "live_payments_or_supplier_actions_or_messages": false
+  }
+}

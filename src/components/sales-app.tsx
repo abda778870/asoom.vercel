@@ -57,6 +57,7 @@ import {
 } from "./views";
 import Forms from "./forms";
 import OperationsWorkspace from "./operations-workspace";
+import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
 type WorkspacePage = Page | "operations";
@@ -744,7 +745,15 @@ export default function SalesApp({
             {page === "dashboard" ? (
               <Dashboard {...props} />
             ) : page === "operations" ? (
-              <OperationsWorkspace {...props} port={connectedOperationsPort} />
+              <>
+                <OperationsWorkspace
+                  {...props}
+                  port={connectedOperationsPort}
+                />
+                {workspace && (
+                  <IntegratedDesk data={data} profile={profile} reload={load} />
+                )}
+              </>
             ) : page === "orders" ? (
               <OrdersView {...props} />
             ) : page === "customers" ? (

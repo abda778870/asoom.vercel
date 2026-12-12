@@ -18,7 +18,7 @@ export default function IntegratedWorkspace() {
           lineHeight: 1.8,
         }}
       >
-        معاينة تكامل معزولة — خادم وقاعدة تطوير دائمة، دون إنتاج أو مورد حي. لا
+        معاينة تكامل معزولة — خادم وقاعدة تطوير محلية، دون إنتاج أو مورد حي. لا
         تدخلي بيانات حقيقية. الدخول: <bdi>preview</bdi> /{" "}
         <bdi>asoom-preview-2026</bdi> · قراءة فقط: <bdi>viewer</bdi> ·{" "}
         <a href="/downloads/asoom-purchase-extension.zip">تنزيل إضافة Chrome</a>

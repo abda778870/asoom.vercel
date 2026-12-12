@@ -1,0 +1,17 @@
+[
+  {
+    "name": "final-typecheck",
+    "exit_code": 0,
+    "seconds": 4.49
+  },
+  {
+    "name": "final-lint",
+    "exit_code": 0,
+    "seconds": 6.91
+  },
+  {
+    "name": "final-build",
+    "exit_code": 0,
+    "seconds": 36.43
+  }
+]

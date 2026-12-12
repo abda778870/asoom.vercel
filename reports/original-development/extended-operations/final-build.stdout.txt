@@ -1,0 +1,55 @@
+
+> asoom-sales@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 7.8s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/12) ...
+   Generating static pages (3/12) 
+   Generating static pages (6/12) 
+   Generating static pages (9/12) 
+ ✓ Generating static pages (12/12)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                      195 B         239 kB
+├ ○ /_not-found                             1 kB         104 kB
+├ ƒ /api/account/email                     172 B         103 kB
+├ ƒ /api/auth/recovery                     172 B         103 kB
+├ ƒ /api/auth/staff                        172 B         103 kB
+├ ƒ /api/backup                            172 B         103 kB
+├ ƒ /api/backup/migrate-media              172 B         103 kB
+├ ƒ /api/cron/archive                      172 B         103 kB
+├ ƒ /api/cron/backup-config                172 B         103 kB
+├ ƒ /api/cron/recovery-backup              172 B         103 kB
+├ ƒ /api/data                              172 B         103 kB
+├ ƒ /api/integrations/email                172 B         103 kB
+├ ƒ /api/integrations/telegram             172 B         103 kB
+├ ƒ /api/media                             172 B         103 kB
+├ ƒ /api/operations/[...segments]          172 B         103 kB
+├ ƒ /api/portal/[...segments]              172 B         103 kB
+├ ƒ /api/portal/catalog                    172 B         103 kB
+├ ƒ /api/upload                            172 B         103 kB
+├ ƒ /development                           187 B         239 kB
+├ ƒ /development/request                 5.92 kB         109 kB
+├ ƒ /development/submit                  6.87 kB         110 kB
+├ ○ /forgot-password                      3.9 kB         182 kB
+├ ƒ /portal                              8.99 kB         112 kB
+├ ƒ /portal/catalog                      3.92 kB         107 kB
+└ ○ /reset-password                      2.19 kB         180 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/1255-d8a1861c775d9bcc.js      46.3 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js  54.2 kB
+  └ other shared chunks (total)          2.21 kB
+
+
+ƒ Middleware                             34.5 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

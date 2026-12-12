@@ -24,6 +24,7 @@ import {
   assertPaymentAllowed,
   computeExcess,
   TransferLedger,
+  uniquenessKey,
 } from "../v2/transfer-ledger";
 import {
   assertPurchaseAllowed,
@@ -59,8 +60,12 @@ export const integer = (v: unknown, min = 1) => {
     throw new Error("INVALID_QUANTITY");
   return n;
 };
-export const exact = (code: string, value: unknown) =>
-  decimalToMoney(String(value), code, currencyExponent(code));
+export const exact = (code: string, value: unknown) => {
+  const result = decimalToMoney(String(value), code, currencyExponent(code));
+  if (units(result.minor) > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new Error("LEGACY_NUMERIC_PRECISION_LIMIT");
+  return result;
+};
 export const display = (value: { currency: string; minor: string }) =>
   `${moneyToDecimal(value, currencyExponent(value.currency))} ${value.currency}`;
 function allowed(actor: Profile, kind: "add" | "payment" = "add") {
@@ -154,12 +159,21 @@ function receipt(
   if (units(flow.price.netTotal.minor) === BigInt(0))
     throw new Error("ZERO_INVOICE_PAYMENT");
   const old = paid(state, order);
+  if (old + units(amountExact.minor) > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new Error("LEGACY_NUMERIC_PRECISION_LIMIT");
   const excess = computeExcess({
     invoiceNet: flow.price.netTotal,
     approvedPaid: money(order.currency, old + units(amountExact.minor)),
   }).excess;
-  if (units(excess.minor) > BigInt(0))
-    throw new Error("EXCESS_REQUIRES_SEPARATE_LIABILITY_REVIEW");
+  const previousExcess = computeExcess({
+    invoiceNet: flow.price.netTotal,
+    approvedPaid: money(order.currency, old),
+  }).excess;
+  flow.excessMinor = (
+    units(flow.excessMinor) +
+    units(excess.minor) -
+    units(previousExcess.minor)
+  ).toString();
   state.data.payments.push({
     id,
     orderId: order.id,
@@ -733,6 +747,20 @@ export function executeEngine(
     flow.approvedBy = actor.id;
     flow.approvedAt = now();
   } else if (action === "transfer.submit") {
+    if (
+      state.advanced?.receipts.some(
+        (r) =>
+          r.key ===
+          hash(
+            uniquenessKey(
+              text(v.provider, 200),
+              text(v.account, 200),
+              text(v.reference, 200),
+            ),
+          ),
+      )
+    )
+      throw new Error("DUPLICATE_TRANSFER");
     const ledger = transferLedger(state, actor);
     const record = ledger.submit({
       id: randomUUID(),
@@ -926,6 +954,13 @@ export function executeEngine(
       )
     )
       throw new Error("DUPLICATE_REFUND_REFERENCE");
+    if (
+      state.advanced &&
+      (state.advanced.movements.some((x) => x.reference === reference) ||
+        state.advanced.discharges.some((x) => x.reference === reference) ||
+        state.advanced.refunds.some((x) => x.reference === reference))
+    )
+      throw new Error("DUPLICATE_REFUND_REFERENCE");
     const total =
       flow.returns
         .filter((x) => x.state === "settled")
@@ -1002,6 +1037,20 @@ export function submitCustomerProof(
 ) {
   const { order, flow } = getOrder(state, orderId);
   if (!flow.approved) throw new Error("INVOICE_NOT_APPROVED");
+  if (
+    state.advanced?.receipts.some(
+      (r) =>
+        r.key ===
+        hash(
+          uniquenessKey(
+            text(values.provider, 200),
+            text(values.account, 200),
+            text(values.reference, 200),
+          ),
+        ),
+    )
+  )
+    throw new Error("DUPLICATE_TRANSFER");
   const ledger = transferLedger(state, actor);
   const transfer = ledger.submit({
     id: randomUUID(),

@@ -29,7 +29,7 @@
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "846591a8ec2e700e8913815b0d57a1361bb1041bb05979974c3ca325e0dd0a88",
+      "sha256": "aa67633ed74af0f845db6498b9823bab36fddda86296170f8c846a99ee9e9fdd",
       "reason": "Explicit workspace transport injection reuses original shell, login, forms and logout; cloud connections untouched by default."
     },
     {

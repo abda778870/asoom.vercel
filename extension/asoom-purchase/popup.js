@@ -5,6 +5,10 @@ const button = document.getElementById("send");
 const value = (id) => document.getElementById(id).value.trim();
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!document.getElementById("consent").checked) {
+    status.textContent = "تلزم موافقتك على إرسال الحقول المعروضة فقط.";
+    return;
+  }
   button.disabled = true;
   status.textContent = "بانتظار موافقتك ثم تأكيد الخادم…";
   try {
@@ -55,13 +59,16 @@ form.addEventListener("submit", async (event) => {
         result.error ||
           "لم يؤكد الخادم الحفظ. حدّثي القائمة قبل إنشاء محاولة إقران جديدة.",
       );
-    status.textContent = result.message;
+    status.textContent =
+      result.message +
+      " أغلقي الإضافة ثم راجعي السجل داخل مركز التشغيل. لا يعاد استخدام الرمز لإضافة منتج آخر.";
     document.getElementById("grant").value = "";
     document.getElementById("consent").checked = false;
   } catch (error) {
     status.textContent =
       error instanceof Error
-        ? error.message
+        ? error.message +
+          " عند انقطاع الاتصال أعيدي نفس البيانات ونفس الرمز؛ الخادم يمنع تكرار الحفظ."
         : "لم نتأكد من الحفظ. راجعي القائمة على الخادم قبل المحاولة مجددًا.";
   } finally {
     button.disabled = false;

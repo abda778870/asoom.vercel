@@ -118,7 +118,7 @@ try {
   await mkdir(".cache/integrated-browser", { recursive: true });
   await page.screenshot({
     path: ".cache/integrated-browser/completed-advisor.png",
-    fullPage: true,
+    fullPage: false,
   });
   await page.getByRole("button", { name: "الفواتير", exact: true }).click();
   await perform("إنشاء رابط العميل الخاص");

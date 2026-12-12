@@ -35,6 +35,7 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  advanced?: import("./advanced").AdvancedData;
   revision: number;
   data: AppData;
   flows: Record<string, Flow>;
@@ -49,6 +50,7 @@ export type State = {
     orderId: string;
     used: boolean;
     actorId: string;
+    chromeOrigin?: string;
   })[];
 };
 export function isolatedOperationsEnabled() {
@@ -72,7 +74,7 @@ export async function operationsDb() {
     root.__asoomOperationsDb = (async () => {
       const path = resolve(
         process.env.ASOOM_OPERATIONS_LOCAL_PATH ||
-          ".cache/operations-integrated-db",
+          "backups/operations-preview/database",
       );
       await mkdir(path, { recursive: true });
       const { PGlite } = await import("@electric-sql/pglite");

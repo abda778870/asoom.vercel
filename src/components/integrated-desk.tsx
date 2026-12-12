@@ -1,0 +1,868 @@
+"use client";
+import { useEffect, useState, useRef } from "react";
+import type { AppData, Profile } from "@/lib/domain";
+import type { OperationAction } from "@/lib/operations-ui";
+import type { advancedPanel } from "@/lib/operations/advanced";
+type Panel = ReturnType<typeof advancedPanel>;
+type Inbox = {
+  id: string;
+  customerName: string;
+  customer_id: string;
+  state: string;
+  count: number;
+}[];
+type IntakePage = {
+  requestId: string;
+  state: string;
+  customerName: string;
+  count: number;
+  items: {
+    id: string;
+    imageUrl?: string;
+    url: string;
+    note: string;
+    quantity: number;
+    orderId?: string;
+    processedQuantity?: number;
+    pricing?: { currency: string; minor: string; name: string };
+  }[];
+  nextCursor: number | null;
+};
+type Scheduled = {
+  jobs: {
+    id: string;
+    order_id: string;
+    enabled: boolean;
+    next_at: number;
+    interval_minutes: number;
+    timezone: string;
+  }[];
+  runs: {
+    id: string;
+    artifact: { title: string; lines: string[]; generatedAt: string };
+    outbox: { state: string };
+  }[];
+};
+export default function IntegratedDesk({
+  data,
+  profile,
+  reload,
+}: {
+  data: AppData;
+  profile: Profile;
+  reload: () => Promise<void>;
+}) {
+  const [inbox, setInbox] = useState<Inbox>([]),
+    [customer, setCustomer] = useState(data.customers[0]?.id || ""),
+    [invite, setInvite] = useState<{
+      path: string;
+      phone: string;
+      customerName: string;
+    } | null>(null),
+    [request, setRequest] = useState<IntakePage | null>(null),
+    [order, setOrder] = useState(data.orders[0]?.id || ""),
+    [panel, setPanel] = useState<Panel | null>(null),
+    [action, setAction] = useState<OperationAction | null>(null),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false),
+    [schedules, setSchedules] = useState<Scheduled | null>(null);
+  const csrf = useRef(""),
+    pending = useRef<{ fingerprint: string; operationId: string } | null>(null);
+  async function api<T>(
+    path: string,
+    method = "GET",
+    value?: unknown,
+  ): Promise<T> {
+    const r = await fetch("/api/operations/" + path, {
+      method,
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-ASOOM-CSRF": csrf.current,
+      },
+      ...(value === undefined ? {} : { body: JSON.stringify(value) }),
+    });
+    const p = await r.json();
+    if (!r.ok) throw Error(p.error || "تعذر التأكيد.");
+    return p;
+  }
+  async function refresh() {
+    const workspace = await api<{ csrf: string }>("workspace");
+    csrf.current = workspace.csrf;
+    setInbox(
+      (await api<{ requests: Inbox }>("intake/admin/requests")).requests,
+    );
+    setSchedules(await api<Scheduled>("schedules"));
+  }
+  async function loadPanel(id = order) {
+    if (!id) return;
+    setPanel(await api<Panel>("advanced?orderId=" + encodeURIComponent(id)));
+  }
+  useEffect(() => {
+    if (profile.role === "admin") refresh().catch((e) => setMessage(e.message));
+  }, [profile.id]);
+  useEffect(() => {
+    if (profile.role === "admin" && order)
+      loadPanel(order).catch((e) => setMessage(e.message));
+  }, [order, profile.id]);
+  if (profile.role !== "admin") return null;
+  async function task(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (!csrf.current)
+        csrf.current = (await api<{ csrf: string }>("workspace")).csrf;
+      await fn();
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const groups = [
+    ["wallet.", "المحافظ"],
+    ["excess.", "الفائض"],
+    ["fx.", "الصرف"],
+    ["supplier.", "التسويات"],
+    ["refund.", "رد بعملة بديلة"],
+    ["opportunity.", "A3 الفرص والقرارات"],
+    ["target.", "A4 الأهداف"],
+    ["consent.", "الموافقة والانسحاب"],
+    ["campaign.", "A5 الحملات والقياس"],
+  ];
+  return (
+    <section className="operations-workspace" aria-label="استكمال التشغيل">
+      <section className="panel ops-intro">
+        <div>
+          <h2>استقبال طلبات العميلات والعمليات المتقدمة</h2>
+          <p>
+            مساحة الإدارة فقط؛ العميلة تستخدم رابطها المنفصل ولا ترى لوحة العمل
+            أو تكاليف المورد. الحفظ والتدقيق على الخادم.
+          </p>
+        </div>
+        <button
+          className="btn secondary"
+          disabled={busy}
+          onClick={() =>
+            void task(async () => {
+              await refresh();
+              await reload();
+              await loadPanel();
+            })
+          }
+        >
+          تحديث الاستقبال والسجلات
+        </button>
+      </section>
+      {message && (
+        <p role="status" className="ops-note">
+          {message}
+        </p>
+      )}
+      <section className="panel">
+        <h3>رابط خاص باسم العميلة</h3>
+        <label>
+          العميلة
+          <select
+            value={customer}
+            onChange={(e) => setCustomer(e.target.value)}
+          >
+            {data.customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="btn primary"
+          disabled={busy || !customer}
+          onClick={() =>
+            void task(async () => {
+              setInvite(
+                await api("intake/admin/invite", "POST", {
+                  customerId: customer,
+                }),
+              );
+              await refresh();
+            })
+          }
+        >
+          إنشاء رابط استقبال خاص
+        </button>
+        {invite && (
+          <div className="ops-note">
+            <p>
+              {invite.customerName} — صلاحية الفتح الأول سبعة أيام، والجلسة سبعة
+              أيام. الرابط سري.
+            </p>
+            <a
+              className="btn secondary"
+              href={invite.path}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              فتح بوابة العميلة
+            </a>
+            <button
+              className="btn secondary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    new URL(invite.path, location.origin).href,
+                  );
+                  setMessage("نُسخ الرابط الخاص.");
+                } catch {
+                  setMessage(
+                    "تعذر النسخ؛ استخدمي زر فتح البوابة ثم انسخي العنوان قبل فتحه لأول مرة.",
+                  );
+                }
+              }}
+            >
+              نسخ الرابط الكامل للهاتف
+            </button>
+            <button
+              className="btn primary"
+              onClick={async () => {
+                const target = window.open("about:blank", "_blank");
+                if (target) target.opener = null;
+                try {
+                  const share = await api<{ url: string }>(
+                    "intake/admin/share",
+                    "POST",
+                    { path: invite.path },
+                  );
+                  if (target) target.location.href = share.url;
+                  else
+                    setMessage(
+                      "منع المتصفح النافذة؛ اسمحي بالنوافذ لهذا الموقع ثم أعيدي المحاولة.",
+                    );
+                } catch (e) {
+                  target?.close();
+                  setMessage((e as Error).message);
+                }
+              }}
+            >
+              فتح واتساب لمشاركة الرابط يدويًا
+            </button>
+          </div>
+        )}
+      </section>
+      <section className="panel">
+        <h3>الطلبات الواردة من بوابة العميلة</h3>
+        {!inbox.length && <p>لم تُنشأ طلبات استقبال بعد.</p>}
+        {inbox.map((r) => (
+          <article
+            key={r.id}
+            className="ops-order-row"
+            style={{ display: "block" }}
+          >
+            <strong>{r.customerName}</strong>
+            <p>
+              {r.state === "submitted"
+                ? "مستلم للمراجعة"
+                : "مسودة تحفظها العميلة تدريجيًا"}{" "}
+              · {r.count} منتجًا
+            </p>
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() =>
+                void task(async () =>
+                  setRequest(await api("intake/admin/request/" + r.id)),
+                )
+              }
+            >
+              عرض الطلب الوارد
+            </button>
+            {r.state === "draft" && (
+              <button
+                className="btn secondary"
+                disabled={busy}
+                onClick={() =>
+                  void task(async () => {
+                    setInvite(
+                      await api("intake/admin/invite", "POST", {
+                        customerId: r.customer_id,
+                        requestId: r.id,
+                      }),
+                    );
+                    setMessage("أُنشئ رابط استكمال لنفس الطلب دون تكراره.");
+                  })
+                }
+              >
+                رابط استكمال لنفس الطلب
+              </button>
+            )}
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() =>
+                void task(async () => {
+                  if (!window.confirm("إبطال كل روابط وجلسات هذا الطلب؟"))
+                    return;
+                  await api("intake/admin/revoke", "POST", { requestId: r.id });
+                  setMessage("أُبطلت الروابط والجلسات.");
+                })
+              }
+            >
+              إبطال الوصول
+            </button>
+          </article>
+        ))}
+        {request && (
+          <div>
+            <h4>
+              طلب {request.customerName} — {request.count} منتجًا
+            </h4>
+            <p>
+              هذه رغبات غير مسعّرة وليست فواتير أو مبيعات. تُراجع قبل اعتماد أي
+              تسعير.
+            </p>
+            {request.items.map((i) => (
+              <article key={i.id} className="customer-request-summary">
+                {i.imageUrl && (
+                  <>
+                    <img
+                      src={i.imageUrl}
+                      alt="صورة أصلها محفوظ من طلب العميلة"
+                      style={{ width: 150, maxWidth: "100%" }}
+                    />
+                    <a
+                      href={i.imageUrl + "/original"}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      تنزيل الأصل الخاص
+                    </a>
+                  </>
+                )}
+                {i.url && (
+                  <a href={i.url} target="_blank" rel="noreferrer noopener">
+                    رابط المنتج
+                  </a>
+                )}
+                <p>
+                  {i.note} · الكمية {i.quantity}
+                </p>
+                <small>مرجع دائم: {i.id}</small>
+                {i.orderId ? (
+                  <p>
+                    سُجل {i.processedQuantity} من {i.quantity} قطعة؛ آخر طلب
+                    إدارة: {i.orderId}
+                  </p>
+                ) : (
+                  request.state === "submitted" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const fd = new FormData(e.currentTarget);
+                        void task(async () => {
+                          await api("intake/admin/price", "POST", {
+                            requestId: request.requestId,
+                            itemId: i.id,
+                            name: String(fd.get("name")),
+                            unitPrice: String(fd.get("price")),
+                            currency: String(fd.get("currency")),
+                          });
+                          setRequest(
+                            await api(
+                              "intake/admin/request/" + request.requestId,
+                            ),
+                          );
+                          setMessage(
+                            "حُفظ التسعير للمراجعة. لا فاتورة معتمدة حتى الاعتماد اليدوي.",
+                          );
+                        });
+                      }}
+                    >
+                      <label>
+                        اسم المنتج الإداري
+                        <input
+                          name="name"
+                          required
+                          maxLength={160}
+                          defaultValue={
+                            i.pricing?.name || i.note || "منتج من طلب العميلة"
+                          }
+                        />
+                      </label>
+                      <label>
+                        سعر الوحدة المراجع
+                        <input name="price" required inputMode="decimal" />
+                      </label>
+                      <label>
+                        عملة السعر
+                        <select name="currency">
+                          <option>SAR</option>
+                          <option>YER</option>
+                          <option>USD</option>
+                        </select>
+                      </label>
+                      <button className="btn secondary" disabled={busy}>
+                        حفظ تسعير المنتج
+                      </button>
+                      {i.pricing && (
+                        <p>
+                          سعر محفوظ: {i.pricing.minor} {i.pricing.currency} —
+                          بأصغر وحدة نقدية
+                        </p>
+                      )}
+                    </form>
+                  )
+                )}
+              </article>
+            ))}
+            <button
+              className="btn secondary"
+              onClick={() =>
+                void task(async () =>
+                  setRequest(
+                    await api("intake/admin/request/" + request.requestId),
+                  ),
+                )
+              }
+            >
+              أول صفحة
+            </button>
+            {request.state === "submitted" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget);
+                  void task(async () => {
+                    const result = await api<{
+                      message: string;
+                      orderId: string;
+                    }>("intake/admin/create-order", "POST", {
+                      requestId: request.requestId,
+                      orderId: crypto.randomUUID(),
+                      currency: String(fd.get("currency")),
+                      departmentId: String(fd.get("department")),
+                    });
+                    setMessage(result.message);
+                    setRequest(
+                      await api("intake/admin/request/" + request.requestId),
+                    );
+                    await reload();
+                    setOrder(result.orderId);
+                  });
+                }}
+              >
+                <p>
+                  تسجيل تدريجي للمنتجات المسعرة: حتى 25 في دفعة معالجة، دون سقف
+                  إجمالي لطلب الاستقبال. لا تنقل المنتجات مرتين ولا تُعتمد
+                  الفاتورة تلقائيًا.
+                </p>
+                <label>
+                  عملة دفعة المراجعة
+                  <select name="currency">
+                    <option>SAR</option>
+                    <option>YER</option>
+                    <option>USD</option>
+                  </select>
+                </label>
+                <label>
+                  القسم
+                  <select name="department">
+                    {data.departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn primary" disabled={busy}>
+                  تسجيل الدفعة المسعرة في الإدارة
+                </button>
+              </form>
+            )}
+            {request.nextCursor && (
+              <button
+                className="btn secondary"
+                onClick={() =>
+                  void task(async () =>
+                    setRequest(
+                      await api(
+                        "intake/admin/request/" +
+                          request.requestId +
+                          "?cursor=" +
+                          request.nextCursor,
+                      ),
+                    ),
+                  )
+                }
+              >
+                المزيد من المنتجات
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+      <section className="panel">
+        <h3>المحافظ والتسويات والمستشار التجاري</h3>
+        <label>
+          الطلب
+          <select
+            value={order}
+            onChange={(e) => {
+              setOrder(e.target.value);
+              setAction(null);
+            }}
+          >
+            <option value="">اختاري طلبًا</option>
+            {data.orders.map((o) => (
+              <option key={o.id} value={o.id}>
+                #AS-{o.number} —{" "}
+                {data.customers.find((c) => c.id === o.customerId)?.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {panel && panel.orderId === order && (
+          <>
+            <div className="ops-facts">
+              <p>عملة مستقلة: {panel.currency}</p>
+              <p>المحفظة: {panel.facts.wallet}</p>
+              <p>التزام الفائض المتاح: {panel.facts.excess}</p>
+              <p>إيراد مسلم بأصغر وحدة نقدية: {panel.facts.revenue}</p>
+              <p>ردود موثقة: {panel.facts.refunds}</p>
+              <p>
+                هامش بعد الردود قبل استرداد تكلفة المورد:{" "}
+                {panel.facts.profit ?? "غير مكتمل — تكلفة مجهولة أو تسليم جزئي"}
+              </p>
+              <p>السيولة ليست الربح. {panel.facts.liquidity.warning}</p>
+              {panel.facts.loss && (
+                <p>
+                  خسارة معلنة؛ الجزء غير المفسر بأدلة:{" "}
+                  {panel.facts.loss.unexplainedMinor}. لا نفترض سببًا.
+                </p>
+              )}
+            </div>
+            {groups.map(([prefix, label]) => (
+              <details key={prefix}>
+                <summary>{label}</summary>
+                <div className="ops-actions">
+                  {panel.actions
+                    .filter((a) => a.id.startsWith(prefix))
+                    .map((a) => (
+                      <button
+                        key={a.id}
+                        className="btn secondary"
+                        disabled={busy}
+                        onClick={() => setAction(a)}
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                </div>
+              </details>
+            ))}
+            {action && (
+              <form
+                key={action.id}
+                className="customer-request-summary"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget),
+                    values = Object.fromEntries(
+                      action.fields.map((f) => [
+                        f.id,
+                        String(fd.get(f.id) || ""),
+                      ]),
+                    ) as Record<string, string>;
+                  void task(async () => {
+                    const input = {
+                        orderId: order,
+                        revision: panel.revision,
+                        actionId: action.id,
+                        values,
+                      },
+                      fingerprint = JSON.stringify(input);
+                    if (pending.current?.fingerprint !== fingerprint)
+                      pending.current = {
+                        fingerprint,
+                        operationId: crypto.randomUUID(),
+                      };
+                    const result = await api<{ message: string }>(
+                      "advanced",
+                      "POST",
+                      { ...input, operationId: pending.current.operationId },
+                    );
+                    pending.current = null;
+                    setMessage(result.message);
+                    setAction(null);
+                    await reload();
+                    await loadPanel();
+                  });
+                }}
+              >
+                <h4>
+                  {action.label} — {panel.currency}
+                </h4>
+                {action.fields.map((f) => (
+                  <label key={f.id}>
+                    {f.label}
+                    {f.kind === "select" ? (
+                      <select name={f.id} required>
+                        {f.options?.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <textarea
+                        name={f.id}
+                        required
+                        maxLength={20000}
+                        rows={f.id === "lines" ? 4 : 2}
+                      />
+                    )}
+                  </label>
+                ))}
+                <label>
+                  <input type="checkbox" required />
+                  {action.confirmation}
+                </label>
+                <button className="btn primary" disabled={busy}>
+                  تأكيد وحفظ العملية
+                </button>
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={() => setAction(null)}
+                >
+                  إلغاء
+                </button>
+              </form>
+            )}
+            <details>
+              <summary>حركات المحفظة ولقطات الصرف والتسويات</summary>
+              <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                {JSON.stringify(
+                  {
+                    movements: panel.movements,
+                    discharges: panel.discharges,
+                    fx: panel.fx,
+                    settlements: panel.settlements,
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+            <details>
+              <summary>A3 — الأدلة والقرارات البشرية</summary>
+              {panel.suggestions.map((s) => (
+                <article key={s.key}>
+                  <p>
+                    {s.kind} · إصدار {s.version} · ينتهي {s.validUntil} · ثقة
+                    قاعدة {s.confidenceBasisPoints / 100}% وليست تنبؤًا
+                  </p>
+                  {s.evidence.map((e, i) => (
+                    <p key={i}>
+                      {e.detail} — {e.ref}
+                    </p>
+                  ))}
+                  <p>
+                    القرار:{" "}
+                    {panel.decisions.find((d) => d.suggestionKey === s.key)
+                      ?.action || "بانتظار المراجعة"}
+                    . لا تنفيذ آلي.
+                  </p>
+                </article>
+              ))}
+            </details>
+            <details>
+              <summary>A4 — الأهداف وتقدم الإيراد المسلم</summary>
+              {panel.targets.map((t) => (
+                <p key={t.id}>
+                  {t.period.from} — {t.period.to}: الهدف {t.targetMinor}{" "}
+                  {t.currency} (أصغر وحدة)؛ الإنجاز{" "}
+                  {t.progress
+                    ? t.progress.attainmentBasisPoints / 100
+                    : "غير مكتمل"}
+                  %؛ الفرق {t.progress?.varianceMinor ?? "غير مكتمل"}؛ المصدر{" "}
+                  {t.source}
+                </p>
+              ))}
+            </details>
+            <details>
+              <summary>A5 — الحملات والموافقة والقياس</summary>
+              <p>
+                موافقة التسويق الحالية:{" "}
+                {panel.consent ? "موثقة" : "غير متاحة / انسحاب"}. لا إرسال
+                تلقائي.
+              </p>
+              {panel.campaigns.map((c) => (
+                <article key={c.id}>
+                  <h4>{c.name}</h4>
+                  <p>{c.message}</p>
+                  <p>
+                    الجمهور المؤهل الآن: {c.eligible.length}؛ التسليم مجهول دون
+                    إيصال مزود. القياس: {JSON.stringify(c.measurement)}
+                  </p>
+                  <button
+                    className="btn secondary"
+                    disabled={!c.eligible.length}
+                    onClick={async () => {
+                      const target = window.open("about:blank", "_blank");
+                      if (target) target.opener = null;
+                      try {
+                        const share = await api<{ url: string }>(
+                          "advanced/share",
+                          "POST",
+                          { orderId: order, campaignId: c.id },
+                        );
+                        if (target) target.location.href = share.url;
+                        setMessage(
+                          "فتح مشاركة يدوية بعد فحص الموافقة الحالية؛ لا ادعاء إرسال.",
+                        );
+                      } catch (e) {
+                        target?.close();
+                        setMessage((e as Error).message);
+                      }
+                    }}
+                  >
+                    مشاركة يدوية للقالب المعتمد
+                  </button>
+                </article>
+              ))}
+            </details>
+          </>
+        )}
+      </section>
+      <section className="panel">
+        <h3>نسخة استعادة المعاينة المعزولة</h3>
+        <p>
+          نسخة خاصة تتضمن السجلات المالية والصور الأصلية وأجزاء الرفع. لا تتضمن
+          جلسات الدخول أو روابط صالحة، وتستأنف الجدولة متوقفة للمراجعة. احفظيها
+          في مكان خاص؛ ليست اتصالًا بقاعدة الإنتاج.
+        </p>
+        <button
+          className="btn secondary"
+          disabled={busy}
+          onClick={() =>
+            void task(async () => {
+              const backup = await api<unknown>("recovery/export", "POST", {});
+              const url = URL.createObjectURL(
+                new Blob([JSON.stringify(backup)], {
+                  type: "application/json",
+                }),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "ASOOM-isolated-workspace-backup.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setMessage(
+                "جهز الخادم نسخة ذات بصمات تحقق، وبدأ المتصفح التنزيل؛ احتفظي بالملف خارج المعاينة.",
+              );
+            })
+          }
+        >
+          تنزيل نسخة بيانات وصور قابلة للاستعادة
+        </button>
+      </section>
+      <section className="panel">
+        <h3>جدولة تقارير داخلية من الحقائق</h3>
+        <p>
+          عامل خادم كل 15 ثانية ما دام خادم المعاينة يعمل. يعالج المواعيد
+          الفائتة بعد إعادة التشغيل دون تكرار. لا يرسل إلى بريد أو تليجرام ولا
+          يغير المال.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            void task(async () => {
+              await api("schedules/create", "POST", {
+                id: crypto.randomUUID(),
+                orderId: order,
+                intervalMinutes: Number(fd.get("minutes")),
+                nextAt: new Date(String(fd.get("next"))).toISOString(),
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              });
+              await refresh();
+              setMessage(
+                "حُفظ الموعد. التوقيت المعروض محلي على جهازك والمخزن UTC.",
+              );
+            });
+          }}
+        >
+          <label>
+            أول موعد — بتوقيت جهازك
+            <input name="next" type="datetime-local" required />
+          </label>
+          <label>
+            التكرار بالدقائق
+            <input
+              name="minutes"
+              type="number"
+              min={1}
+              max={525600}
+              defaultValue={1440}
+            />
+          </label>
+          <button className="btn primary" disabled={!order || busy}>
+            جدولة تقرير الطلب المختار
+          </button>
+        </form>
+        <button
+          className="btn secondary"
+          disabled={busy}
+          onClick={() =>
+            void task(async () => {
+              const result = await api<{ generated: number }>(
+                "schedules/run",
+                "POST",
+                {},
+              );
+              await refresh();
+              setMessage(
+                `أُنشئ ${result.generated} تقرير مستحق؛ لم يُرسل شيء خارجيًا.`,
+              );
+            })
+          }
+        >
+          معالجة المواعيد المستحقة الآن
+        </button>
+        {schedules?.jobs.map((j) => (
+          <p key={j.id}>
+            {j.enabled ? "نشط" : "متوقف"} —{" "}
+            {new Date(Number(j.next_at)).toLocaleString("ar")} · كل{" "}
+            {j.interval_minutes} دقيقة{" "}
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() =>
+                void task(async () => {
+                  await api("schedules/toggle", "POST", {
+                    id: j.id,
+                    enabled: !j.enabled,
+                  });
+                  await refresh();
+                })
+              }
+            >
+              {j.enabled ? "إيقاف" : "استئناف"}
+            </button>
+          </p>
+        ))}
+        {schedules?.runs.map((r) => (
+          <article key={r.id}>
+            <h4>{r.artifact.title}</h4>
+            <p>{r.artifact.generatedAt}</p>
+            {r.artifact.lines.map((l, i) => (
+              <p key={i}>{l}</p>
+            ))}
+            <p>التقرير متاح داخليًا؛ الإرسال الخارجي غير مفعل.</p>
+          </article>
+        ))}
+      </section>
+    </section>
+  );
+}
