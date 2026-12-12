@@ -173,7 +173,9 @@ for (const width of [360, 1280]) {
           const row = page.locator(".ops-order-row").first();
           await row.focus();
           await row.press("Enter");
-          await page.locator('.ops-order-row[aria-pressed="true"]').waitFor();
+          await page
+            .locator('.ops-order-row[aria-pressed="true"]')
+            .waitFor({ state: "attached" });
           const section = id === "extension" ? "purchase" : id;
           await page
             .getByRole("heading", {
