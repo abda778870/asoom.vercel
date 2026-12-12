@@ -1,0 +1,24 @@
+{
+  "purpose": "Preserve approved UI commits before private engine integration; no integration performed yet.",
+  "branch": "arena/df1be345-asoom-vercel",
+  "prerequisite_commit": "b063b38a4b94a0b8590ed04afd4ccd53b0f44edf",
+  "approved_ui_head": "f9798e8834884a96d14aa9d3a4255a9957c61226",
+  "commits": [
+    "01402f0",
+    "f9798e8834884a96d14aa9d3a4255a9957c61226"
+  ],
+  "private_source": "abda778870/asoom-v2-development-private",
+  "source_access": "One read-only gh api attempt returned HTTP403; no retry, fetch, remote modification, push or deployment. Awaiting incoming PATCH.",
+  "files": [
+    {
+      "path": "approved-ui.bundle",
+      "bytes": 69705,
+      "sha256": "0f454e06fafac8880aeac25a4650b06a3f07aec93615f73c84d2c36fa01bbcef"
+    },
+    {
+      "path": "approved-ui.patch",
+      "bytes": 274530,
+      "sha256": "b1224070be0dcadd6a0f8604c6032b0a840bc24dcee6bb535e6de9051cddec24"
+    }
+  ]
+}
