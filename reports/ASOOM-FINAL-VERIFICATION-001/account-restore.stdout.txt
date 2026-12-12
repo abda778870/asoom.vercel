@@ -2,13 +2,13 @@ TAP version 13
 # Subtest: FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
 ok 1 - FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
   ---
-  duration_ms: 6629.116585
+  duration_ms: 6987.984889
   type: 'test'
   ...
 # Subtest: FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
 ok 2 - FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
   ---
-  duration_ms: 1.041799
+  duration_ms: 2.560845
   type: 'test'
   ...
 1..2
@@ -19,4 +19,4 @@ ok 2 - FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 7227.479702
+# duration_ms 7671.210779

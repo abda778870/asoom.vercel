@@ -1,8 +1,8 @@
 {
   "status": "PASS",
   "scope": "Single fixture, actual local HTTP runtime and transactional database; no mocked business responses",
-  "orderId": "abb45d4c-908e-4660-ab22-ab3ef7b66ff1",
-  "requestId": "b820fa8d-6450-43fd-923f-eae0f275c921",
+  "orderId": "ebcb0559-3e78-4039-a09a-718ab02ed6ea",
+  "requestId": "1a7a69ce-9d7e-4081-8ae0-f9cdf6faa2e1",
   "customerCreated": true,
   "whatsAppLinkGenerated": true,
   "whatsAppMessageSent": "NOT RUN — manual external action",
@@ -73,7 +73,7 @@
       "expected": 200
     },
     {
-      "path": "intake/customer/upload/b2b41362-40bd-48cf-8da4-62bfb3ead2b8/chunk/0",
+      "path": "intake/customer/upload/a5dbf605-e1f4-4d78-955a-9fc32e59e3d0/chunk/0",
       "method": "PUT",
       "status": 200,
       "expected": 200
@@ -121,7 +121,7 @@
       "expected": 200
     },
     {
-      "path": "intake/admin/request/b820fa8d-6450-43fd-923f-eae0f275c921",
+      "path": "intake/admin/request/1a7a69ce-9d7e-4081-8ae0-f9cdf6faa2e1",
       "method": "GET",
       "status": 200,
       "expected": 200

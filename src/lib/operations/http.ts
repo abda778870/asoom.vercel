@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { Readable } from "node:stream";
 import {
   isolatedOperationsEnabled,
   operationsDb,
@@ -298,7 +299,6 @@ export async function operationsHttp(
       if (s.profile.role !== "admin") throw new Error("FORBIDDEN");
       const { createReadStream } = await import("node:fs");
       const { stat } = await import("node:fs/promises");
-      const { Readable } = await import("node:stream");
       const { resolve } = await import("node:path");
       const filename = "ASOOM-FINAL-VERIFICATION-001-restore.zip";
       const file = resolve("recovery/final-verification-001", filename);

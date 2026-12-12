@@ -1,6 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -176,6 +176,32 @@ test("FINAL-001 restore into absent backups root preserves permanent profiles an
     403,
   );
   assert.equal((await request("recovery/download")).status, 401);
+  // Verify the authorized byte stream too, without depending on the delivery archive.
+  const originalCwd = process.cwd();
+  const fixtureRoot = join(directory, "download-fixture");
+  const fixtureArchive = join(fixtureRoot, "recovery/final-verification-001");
+  mkdirSync(fixtureArchive, { recursive: true });
+  const bytes = Buffer.from([80, 75, 3, 4, 0, 255, 11, 22]);
+  writeFileSync(
+    join(fixtureArchive, "ASOOM-FINAL-VERIFICATION-001-restore.zip"),
+    bytes,
+  );
+  try {
+    process.chdir(fixtureRoot);
+    const download = await request(
+      "recovery/download",
+      "GET",
+      undefined,
+      again.headers.get("set-cookie")!.split(";")[0],
+    );
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get("content-type"), "application/zip");
+    assert.equal(download.headers.get("cache-control"), "no-store, private");
+    assert.equal(download.headers.get("content-length"), String(bytes.length));
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes);
+  } finally {
+    process.chdir(originalCwd);
+  }
 });
 test("FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production", async () => {
   process.env.ASOOM_INTEGRATION_PREVIEW = "0";

@@ -1,18 +1,33 @@
 [
   {
     "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
     "exit_code": 0,
-    "seconds": 4.29
+    "seconds": 3.64
   },
   {
     "name": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
     "exit_code": 0,
-    "seconds": 6.65
+    "seconds": 6.9
   },
   {
     "name": "build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
     "exit_code": 0,
-    "seconds": 33.97
+    "seconds": 35.69
   },
   {
     "name": "full-regression",
@@ -89,6 +104,6 @@
       "tests/v2-advisor/a3-a6.test.ts"
     ],
     "exit_code": 0,
-    "seconds": 174.03
+    "seconds": 176.49
   }
 ]
