@@ -1,0 +1,8 @@
+{
+  "status": "UNCHANGED",
+  "protectedFiles": 150,
+  "matched": 150,
+  "findings": [],
+  "scope": "Only listed file bytes checked. New files, runtime behavior, visual rendering, provider settings and production data are NOT certified.",
+  "sideEffects": "none; offline filesystem reads only"
+}

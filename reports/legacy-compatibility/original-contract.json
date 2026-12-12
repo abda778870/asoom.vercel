@@ -1,0 +1,914 @@
+{
+  "schema": 1,
+  "name": "ASOOM original-system compatibility review boundary",
+  "purpose": "Offline file-integrity review gate, not proof of semantic/UI/live integration compatibility",
+  "reference": "Owner-accepted current source snapshot; original150-file baseline with documented P03 portal headers exception",
+  "original_baseline_source": "reports/ASOOM-WORLDS-V2-baseline.json",
+  "original_baseline_unchanged_files": 149,
+  "known_preexisting_changes": [
+    "next.config.ts \u2014 P03 portal-specific headers; current accepted bytes sealed, not modified here"
+  ],
+  "policy": "Any protected drift requires review plus scoped tests; do not automatically refresh hashes to make the check pass. New files outside this boundary remain unassessed, not implicitly safe.",
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "0e35941b5d1fdfb7e851ebfc3011a9518bd8706ad23f6629163cf8de4e8fbc69",
+      "bytes": 1037,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": ".github/workflows/archive-retry.yml",
+      "sha256": "be1d3a399ecccfc4c567aac9fde18159b4057994145845e44d9d94f71b3fc0a8",
+      "bytes": 2287,
+      "group": "deployment-contract"
+    },
+    {
+      "path": ".github/workflows/backup.yml",
+      "sha256": "248e5ccd9c0a767f9ebeeade710ae8ecf41d7ee11af09c168724190814b7b981",
+      "bytes": 2335,
+      "group": "deployment-contract"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "6a2264df2c657e4355e42ce568211ed7e34227c14780dec31a3085ed3a951298",
+      "bytes": 396,
+      "group": "deployment-contract"
+    },
+    {
+      "path": ".github/workflows/database-setup.yml",
+      "sha256": "849de15273bf77e2ecad26f546691d968e3285ccc0bc5149fbb4062f2b19b02c",
+      "bytes": 2257,
+      "group": "deployment-contract"
+    },
+    {
+      "path": ".github/workflows/deploy.yml",
+      "sha256": "b481265a088b8eb874ba6a74e4ce8144918b8b64f58a48c72267667d6f437605",
+      "bytes": 3069,
+      "group": "deployment-contract"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "b025bf515c04516a1fd62786a0fcf1136b24ee295bad41e8476c73c18486b191",
+      "bytes": 134,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "README.md",
+      "sha256": "6b132477f67c0c8ed0587d2cf3ed90f37ae7b6e8a0ac1e27d5ec06d69660de37",
+      "bytes": 96261,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "designs/invoice-preview.png",
+      "sha256": "765f929bc01a607abfe28a33e8e8b2d1bfaa49257d499b8d5cb3602f364fa8f1",
+      "bytes": 1162685,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "designs/pdf-invoice-page-preview.png",
+      "sha256": "fb36474bc7aeb8b4692e0f2269ece283b578cb645f3203ee1603aa83b338eeb1",
+      "bytes": 4431108,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "eslint.config.mjs",
+      "sha256": "fa51e953d426ad3cb0b0955206f71e0d2cbe6a31a23382661c7c38c7ba82a1cf",
+      "bytes": 614,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "next-env.d.ts",
+      "sha256": "85ae5aee75f011967cf2d25cbc342f62d69314e9d925f7f4aa3456fc2cffcca6",
+      "bytes": 262,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "next.config.ts",
+      "sha256": "b21f67a8c4635395c4a66aff15bf191393036e8ee174d16c259b20fd3a44f378",
+      "bytes": 991,
+      "group": "deployment-contract"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "7e259781edf6b7bc9fcc8c3d985be6019c70b73f2b97cbc59895c9a26e259555",
+      "bytes": 259134,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "package.json",
+      "sha256": "282c601153938cd382f69c0126c71658ecb380a101388e410f2ec421a156f9c7",
+      "bytes": 1756,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "postcss.config.mjs",
+      "sha256": "b783348d5618047d0f37e12acd15c5a2c5f02809d8711e0764c9cea52750346c",
+      "bytes": 83,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "public/brand/monogram.svg",
+      "sha256": "5821d958220dcde1886b54d6f6df5fa5194f64928fd9c2e992c4aa45a14fd703",
+      "bytes": 4623,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/icons/icon-192.png",
+      "sha256": "b1a30656f54b21937540d401211873050ff9b88bdf5115a96909675b070d67d3",
+      "bytes": 16549,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/icons/icon-512.png",
+      "sha256": "57aa15a2c429a913da751efa60a1428298bcf10ff340ebfcbbf5290d26ca27c2",
+      "bytes": 64740,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/icons/icon-maskable.png",
+      "sha256": "0a378c0777261a2dc0a62adfce5802c639374770699dd3203a872e37863f9f34",
+      "bytes": 44326,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/icons/icon.svg",
+      "sha256": "802f93ec5d405c2b27be04f876d3d213da0d51b0ba4bb8ca66ecdda0917c0f4c",
+      "bytes": 4932,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/manifest.webmanifest",
+      "sha256": "f7587ddbc52be8a1b74a2ec5db30c486cccb431d4bc0596c059d7eb2a364bad8",
+      "bytes": 739,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/offline.html",
+      "sha256": "00e3a6fbfe660656729c5b66a48436e68a748db7a515ce51c6a5c6e3ef07ce5e",
+      "bytes": 2588,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "public/sw.js",
+      "sha256": "c1f93ebf3211a7acfa0260efedb4a854172606187989998b9087ce2bbf45115a",
+      "bytes": 1137,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "scripts/backup.sh",
+      "sha256": "562fde3009383786c4d396d015ba5529e7d906db7cab92fa9acfdef8d9f77924",
+      "bytes": 2161,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/check-automation.mjs",
+      "sha256": "7ab9160cd47f809bddc3447f27f5605066518d01f227f9de81cc19b6cf24dd48",
+      "bytes": 5507,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/create-recovery-backup.mjs",
+      "sha256": "ab9ec36a06d79cafe3256218171ddabe672463e16d563b2cdc48f2f4b9e6543e",
+      "bytes": 1992,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "scripts/generate-brand-assets.mjs",
+      "sha256": "fa47f8210962d4cf7be975d2390ccb0934d57bf59f9e6b96e1133e54243e5dd6",
+      "bytes": 4158,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/load-telegram-config.mjs",
+      "sha256": "6f73453eebc06b9f5f8704d7f74915d98f1e27657a163c75fb43bc8b7538476c",
+      "bytes": 2608,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "scripts/migrate-database.mjs",
+      "sha256": "fd8e0ab9c58be36bf60c1e456190c82ec38aad19679704ffd76bfc2c8b6d429e",
+      "bytes": 8348,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/pre-migration-backup.sh",
+      "sha256": "bb6b34833cd3eaa94ed5dac6d56009dfef52e6b1169e6bd0d6c1ef638fa9e71d",
+      "bytes": 1601,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/setup-owner.mjs",
+      "sha256": "ca82fe0f7b752151e7b79092615e2617da61a535088a75b3f31213b1f409f3da",
+      "bytes": 6540,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/smoke-config.mjs",
+      "sha256": "5af9614f2726c7dae9dc402afc7fc13562b85684cbd806d6d94b3b5f3b42405f",
+      "bytes": 88047,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/smoke-test.mjs",
+      "sha256": "93845358735cabc1a9d0229e198f3ea353f21a8308208775e726157cf4fb982c",
+      "bytes": 260,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "scripts/trigger-deployment.mjs",
+      "sha256": "6f8681b9d77be6032c2b9f545d812995f5c3d907b757c50ffa22d21eb16b0077",
+      "bytes": 1902,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/api/account/email/route.ts",
+      "sha256": "647929c0f8fd5544249928e5567bd9d3768c2c7ea1ccd9ea5ce9b230da5f7251",
+      "bytes": 6275,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/auth/recovery/route.ts",
+      "sha256": "cd37d80e89fdb8050ee14f9102d86f94a5fe3794cccfd0d8c2ded30dceb23773",
+      "bytes": 2254,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/auth/staff/route.ts",
+      "sha256": "418dc15148785b16d08f11db92ba81f71258047e11d41e9c560544f04782c302",
+      "bytes": 1639,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/api/backup/migrate-media/route.ts",
+      "sha256": "76484ad1861a4d7ae9eaff621955a04b53ec8563f9c7a2259e94971406bde41d",
+      "bytes": 1479,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/backup/route.ts",
+      "sha256": "f2880416378a0c9f411306659a5a9abd54cb8b51abb0e559861798e80eaf6fd8",
+      "bytes": 4439,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/api/cron/archive/route.ts",
+      "sha256": "7b2f8bfbc75b0dfb525fe862f454bfbc63050fb9e50b56bdb8898a7a4b4c2337",
+      "bytes": 1280,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/cron/backup-config/route.ts",
+      "sha256": "8258958e5c8e4d8d7763823312d8afdf0d791d7eef7e06f1ccd0555b96459788",
+      "bytes": 1173,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/api/cron/recovery-backup/route.ts",
+      "sha256": "34690cf4e6dfc5d59e22c5e120ff73e2372bb4b3843cfdcdd550654498ef93ef",
+      "bytes": 1379,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/data/route.ts",
+      "sha256": "82bb2afafe470d0109d10629b53f244c9d36f4c44e597b98df5adfbba0d6bb43",
+      "bytes": 12124,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/api/integrations/email/route.ts",
+      "sha256": "e65e75450fc16599f2c230901c30c68e51e9c88bd3afb1485a480d2e27206f4c",
+      "bytes": 4690,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/integrations/telegram/route.ts",
+      "sha256": "b6f6d47cf31318ab5e326da80fbe071e4327207d514bf4ce2f64a3cb776fbbc9",
+      "bytes": 3284,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/media/route.ts",
+      "sha256": "1addbfde93e0a0ffb60ee708d8cdb6dcdb5ab94c5d563c645d5e7fdd848e366f",
+      "bytes": 3597,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/app/api/upload/route.ts",
+      "sha256": "b82a67558d8efd81bc4d3af1d472905142ffdbaff7604c7ccf9cf6258de5b5bd",
+      "bytes": 4617,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/auth-theme.css",
+      "sha256": "112509784bbaf60c42be98887985a624ac5f3102d0d1cf7859958c4189a0b872",
+      "bytes": 11199,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/brand-theme.css",
+      "sha256": "0cfb6301be973b7dae488f284116e386bdb5a8451769cda59092b7feb712308e",
+      "bytes": 27045,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/forgot-password/page.tsx",
+      "sha256": "0c2f2dd2702f7c927464e418b7fb3e4a86fd25cd83a8684c06baf1b5b745a27e",
+      "bytes": 12711,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/globals.css",
+      "sha256": "2a8143a32767a28e79ec4d0009a581ad9f7655b8b8c0492072a90f453f5b33da",
+      "bytes": 96176,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "src/app/layout.tsx",
+      "sha256": "7390ce2c993217df6cab6b7366fab07253c7fc8263fa7f9ee83635ba3743d487",
+      "bytes": 1183,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "sha256": "9d1ebda386fd18509a0c0ef39f633aba7115f45309c8c4d4ea6f60e93f2a0e29",
+      "bytes": 105,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/reset-password/page.tsx",
+      "sha256": "fb136f71931cfea58d974d86d470c2243dfc0baeb0525d331c7f578d49eecd93",
+      "bytes": 5371,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/app/responsive.css",
+      "sha256": "75c9e9cabe3e842a2093b6dba0da4eed4ec58e8c511e2b7a3290d018ec53bc6f",
+      "bytes": 39159,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/account-security.tsx",
+      "sha256": "a98207c33d68984a8ac706f8f8d812c94ccb1e8e1780c851ee23e8e25fb492a0",
+      "bytes": 12163,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/auth-shell.tsx",
+      "sha256": "0706f1f78492f834b3dc216f9240336dab79c01a406eb6f9fd2a3b4b664e703e",
+      "bytes": 2201,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/dashboard.tsx",
+      "sha256": "64b952f36db653c9fab7ad625d26d86275f38784ae0256c8d5a65a3dab897521",
+      "bytes": 17686,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/email-settings.tsx",
+      "sha256": "14e73ebd8f52ba94311cc5d07f1b26940d38478b3e76fbc37604be908062cb51",
+      "bytes": 9394,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/components/forms.tsx",
+      "sha256": "30c4b41aafcb5055151ba5f8a65d3375c88028ead0ec7fa41175b2ef95c52ed5",
+      "bytes": 37309,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/image-picker.tsx",
+      "sha256": "81e17e7755f0137423320aa516959944086a51e518faad98618f3cea6863ad3f",
+      "bytes": 2991,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/invoice-image-actions.tsx",
+      "sha256": "87b83c9619c90f9a550737ecc72884d526687ff6f3e69a183f2c63f9da3836f5",
+      "bytes": 8739,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/invoice-sheet.tsx",
+      "sha256": "7a224d6205ad9f59474a45f4b670a13db8d58c5172302da415a959000d44effd",
+      "bytes": 8523,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/legacy-local-recovery.tsx",
+      "sha256": "09a58c00330f0e4be9ee8888237e8f4dfb63b1f10494f41fbe37c450a4368716",
+      "bytes": 3120,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/components/order-items-editor.tsx",
+      "sha256": "27253653c33f61434e7adac87ca9f84685d166d9ca6cc15d5e101c4c169c1e32",
+      "bytes": 5780,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/password-input.tsx",
+      "sha256": "4e2ca6158800a4f34d9391dbc0ea2188dad8b7674e71b29f8a1ceff9a3db9898",
+      "bytes": 1085,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/password-recovery.tsx",
+      "sha256": "e6bd62bb2ee5ca4d1bb16987a66fdd4735ec46d699004438137b9e8e64f1e776",
+      "bytes": 272,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/components/recovery-settings.tsx",
+      "sha256": "8794b403f8a9d78b7f60abc1ce8f7ef670f0d926ee3fc5abc2f0cf654e39f7e9",
+      "bytes": 10522,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/components/recycle-bin.tsx",
+      "sha256": "61528a7ff0068b611d3f66b156c191eeb803f7c33503e1b67ac37f43e8f9ee1d",
+      "bytes": 11567,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/sales-app.tsx",
+      "sha256": "ccddcab0c5640762a56e133a1acdd692b3defca5a3221fe4f228e22dee8e8c8d",
+      "bytes": 26109,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/sales-document-viewer.tsx",
+      "sha256": "f821678e7e11fd31dd12481f678ad36516267c0c0447c3d2b9286e4c1932e956",
+      "bytes": 6910,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/telegram-settings.tsx",
+      "sha256": "ae2f2a226696ce90c96ff102fa010e76590bffd2038bed27c524e9e508c095bc",
+      "bytes": 8979,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/components/ui.tsx",
+      "sha256": "e685eda50de5023333188694e2311505d0b798b15310aa46590213bc4fb4bd90",
+      "bytes": 5895,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/components/views.tsx",
+      "sha256": "e3366b04e3d1245fc720d021397a90854c2a9dc1b69f3ec1936f6ce2a7fa749e",
+      "bytes": 51624,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/archive.ts",
+      "sha256": "a87372f08041f133ab86a247d489a8b81e5e4d73839d49dc2a60fbb81efe183d",
+      "bytes": 3860,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/auth-feedback.ts",
+      "sha256": "3337b527cef59dbeff3e3e515955175fdaae6096f62695b7ba3dd8fbd5f77c89",
+      "bytes": 2022,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/brand.ts",
+      "sha256": "6abf756d383db1e1e83bdeed962581eb7705475c8c5124a49393adc9aa929c06",
+      "bytes": 183,
+      "group": "brand-and-media"
+    },
+    {
+      "path": "src/lib/code-mailer.ts",
+      "sha256": "ef5a06d72dee7e9629794d7abb47f21b3df7db970d299463d2afeb337e340d74",
+      "bytes": 2896,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/commands.ts",
+      "sha256": "6fb138ba3d61cfc756ce88cc4f84949a444a309b82c30e87f96c617d792978a5",
+      "bytes": 278,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/document-pdf.tsx",
+      "sha256": "995ef457ad274885fd1bc419005d2dd877969b2490b15bf77808f3d178a2d3fa",
+      "bytes": 2474,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/domain.ts",
+      "sha256": "f051ebf88037f068b843d6026abdaf07578a0899497e18c2e5f98caffd735105",
+      "bytes": 7231,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/email-crypto.ts",
+      "sha256": "b58dd275b226375b83444a2da53c0768cad021a354b3301a3dcd7ba0970da250",
+      "bytes": 3167,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/email-onboarding.ts",
+      "sha256": "23d942070cf419127129017d7c26f5a9e12c6995b86b1d9b116c4fa365293733",
+      "bytes": 809,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/email-settings.ts",
+      "sha256": "8bf7ef3a1464893414d14d5e7f6a45d62f9805175d72530d4436c806eb556a74",
+      "bytes": 2486,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/invoice-image.ts",
+      "sha256": "6540220cd47d74805e42548604e0edaead42a90972e265f27393f888e01322d9",
+      "bytes": 1558,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/invoice-layout.ts",
+      "sha256": "1639361711272690427ac3f4a3baf86281f9c0093a8989efb91b29d4607f569c",
+      "bytes": 907,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/invoice-message.ts",
+      "sha256": "c9f38350ba9cec1deb74aa2924eff57f964bebfbd5b72c62db0b92837d5b7ca6",
+      "bytes": 402,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/media-policy.ts",
+      "sha256": "542452df2a77bc27ca79b4ec5953ba8e6fa232f5bda57b8aa1e0b1ed3fa42eec",
+      "bytes": 313,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/media-tickets.ts",
+      "sha256": "6fdb98b1ebbb053537fe28a6ce7cb5e46fd5e535b4d8232edf63897af05fc55f",
+      "bytes": 1639,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/order-items.ts",
+      "sha256": "c57a38dd2f8d2cb7054dbbc24f36d2bff5d1fffe6c7545f07774ff689b300b86",
+      "bytes": 3794,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/recovery-auth.ts",
+      "sha256": "0f33dfdc9f346209754ea6704144ab9a7a41e92a0979075919c3867dee2f9e6b",
+      "bytes": 2119,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/recovery-bundle.ts",
+      "sha256": "f8c63ff2fc23df856d69e404a1b1d08c88b298d6ef13271b31a9c2785e1ce0dd",
+      "bytes": 7231,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/recovery-code.ts",
+      "sha256": "92ff5ec2fd284cb817511f080b1af515ab50b81e509567c5104b88a8a84d58c3",
+      "bytes": 3181,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/recovery-server.ts",
+      "sha256": "f97ef0632972272592a98d182de43227a22a76ec11c34effa73b6995a7f7feb1",
+      "bytes": 1586,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/sales-document.ts",
+      "sha256": "9272d599e39e3a9ad39344c511746083b8cfc904465cb6680ff5cc42178a9970",
+      "bytes": 6526,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/server.ts",
+      "sha256": "fdaaf09aa93dfdfe9f8eeb074554995e02b80706eb0789b9b23d10babcdbf6b1",
+      "bytes": 5468,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/staff-login.ts",
+      "sha256": "1256fa012fe4e81205ca7613ca32d71956506b9c9306b786dc63440dcd13b629",
+      "bytes": 1204,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "src/lib/supabase-config.ts",
+      "sha256": "b45004799eb17be78107c40cf47a63c540f150f6bea3800eaa1067e33dd7d069",
+      "bytes": 2249,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/supabase.ts",
+      "sha256": "0f7ad610f7e06360f91c5ea72b04c995c2a152e797879ea06135ede597437247",
+      "bytes": 1291,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/telegram-client.ts",
+      "sha256": "97baccf66e6234f22894955dc28be41f60a41ce1a806100a0e71195ad981b9ab",
+      "bytes": 2237,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/telegram-crypto.ts",
+      "sha256": "9dff6de6ebcec80772f8be6b224b45cd5fa319c9d1876c1cf870b11a3d3ad8c8",
+      "bytes": 2555,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "src/lib/telegram-settings.ts",
+      "sha256": "e6c2f5af3ed2f9bbf624145e634b388324417153a800fb5b2dfdfadd958ed9d4",
+      "bytes": 2770,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "supabase/email-templates/recovery-code.html",
+      "sha256": "4b67d328f562228552ff2a6708d1c10788ad887e8ca3368735149b9517d48740",
+      "bytes": 1251,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/001_asoom.sql",
+      "sha256": "f29c07281eed050286a069fca9cfc9dd496ac5e79bf070af42882bd57771047b",
+      "bytes": 19465,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/002_telegram_settings.sql",
+      "sha256": "ef2b42ba724a893a62cfc8e098c5c3ed7b8e2ebe157397808a232504b2b6a1ae",
+      "bytes": 600,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/003_telegram_media_recovery.sql",
+      "sha256": "4a21a213222bca9e8e17c0169aaf764b23c77fea910e642fc5f41ebb4f3e7b56",
+      "bytes": 20869,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/004_team_admin_access.sql",
+      "sha256": "4ab47be4ba71197c99cf27b09e36360ba4dd2dc58e098907326fe2ec813c70b4",
+      "bytes": 1986,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/005_work_access_and_email_onboarding.sql",
+      "sha256": "411ce0e569b23df4c4434376097eb0c405fc8e2d68fa7b5815da8f5bd11537e6",
+      "bytes": 15668,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/006_remove_staff_safely.sql",
+      "sha256": "d906df0a0f6650a94fc247c861467aa0695474cc12da26efe675067fca26b523",
+      "bytes": 4596,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/007_email_settings.sql",
+      "sha256": "dd72b24b8478b6581e65f01812885dcbb1e8d0e2f13a82dfc805cb8c4b7a4622",
+      "bytes": 785,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/008_order_items_and_initial_receipt.sql",
+      "sha256": "4877f428fffbc39307a6e9faa4c41959cead5a4a6af114c1ec7047542d96e9d3",
+      "bytes": 23410,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/009_recycle_bin.sql",
+      "sha256": "76b7637a3f9b68d13985c6615b10d952f87b70fe48674acad2c78673cc112ab4",
+      "bytes": 33729,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/010_per_product_images.sql",
+      "sha256": "91c74811993dc60674b560505329027d9022d2d3372bfd3f20c39f98632105b2",
+      "bytes": 37751,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "supabase/migrations/011_reuse_deleted_staff_usernames.sql",
+      "sha256": "3a0ec0917b859526f9f24fcba0f1c90f45e69d106bda55f377abc0c58f020f41",
+      "bytes": 728,
+      "group": "legacy-database-contract"
+    },
+    {
+      "path": "tests/auth-flows.test.ts",
+      "sha256": "5f4f7e4a5da7a38f71a9cca1baad260db115207e2b9699601365985061e22d33",
+      "bytes": 4076,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/automation.test.ts",
+      "sha256": "4e92850bd71379396ddc341c2df4f00a900c06221990779ce15ac07f97d1359f",
+      "bytes": 7347,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/branding.test.ts",
+      "sha256": "321e0440fe50fdeb927be69bf54290bee38cd44f0ce6d5b5689503fd43305052",
+      "bytes": 2642,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/cloud-only.test.ts",
+      "sha256": "7e6ca704a90ab44df119fc3aeb15f4e2dbceec70f6ce00fb193f89b7b4cea4ad",
+      "bytes": 1653,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/database.test.ts",
+      "sha256": "6ab525a699cb32ffce88a75f14c2e00121024538b236f320b8373cb32c813c8f",
+      "bytes": 50074,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/delete-staff.test.ts",
+      "sha256": "5a1db98c26c608d02ac61ff3b3b0d753261e9d66ae0b0dd38d48ba01a28926aa",
+      "bytes": 979,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/deployment.test.ts",
+      "sha256": "e47ce1c31aacc9e84207ee0ea083255efa4f9135e7720c01f099522ab2c52aba",
+      "bytes": 3363,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/domain.test.ts",
+      "sha256": "23abe4393a28b18a29afccda6bb4cab058ed461d52c3c900f929db4597f2f1e8",
+      "bytes": 3694,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/email-onboarding.test.ts",
+      "sha256": "c540f68910c5d25af29a51887c6c0612337492e9faf8bbf160365a3169e3b4df",
+      "bytes": 3490,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/email-settings.test.ts",
+      "sha256": "02620e4c0119c39576ab74e1232637b792bf0049e5af4bdea62af20a130e459b",
+      "bytes": 2204,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/fixtures/sales.ts",
+      "sha256": "52a6a64b55223183c2027d0ee5545481a14a9e884ac30e6fb9c064d179298ffd",
+      "bytes": 5149,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/delete-staff-api.ts",
+      "sha256": "707dea9cfe7154ca7d86ef63387683d8c174b7189ae481d89e038d435fb1f64c",
+      "bytes": 3290,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/email-onboarding-api.ts",
+      "sha256": "6234866502ecc84c7d1c7af1d5d5f95e9f20705b4d8383fd5068fb27c50ee5a3",
+      "bytes": 8127,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/helpers/email-settings-api.ts",
+      "sha256": "804d4dbf730cb66426de586e8fd5d8d1a63082358dac0cb65880899b27b5c659",
+      "bytes": 6139,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/helpers/legacy-local-data.ts",
+      "sha256": "3d635489ca5f14fd3d2687d51503abd161b7948d11e0b92307cb7362bb68b3b2",
+      "bytes": 2494,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/legacy-operations.ts",
+      "sha256": "be615b7527621131dace8f59fec5cfd4da0e42ac59aa9077f159e4fcc05273d1",
+      "bytes": 7923,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/recycle-api.ts",
+      "sha256": "832e9af87ce7c4e7bc150220225c9b3d5703669414f68f2b65eacf7015b12819",
+      "bytes": 3094,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/staff-username-reuse-api.ts",
+      "sha256": "84ad8ae0c996d7c8331893a181ee83211577fd4480b636f124596896518858f8",
+      "bytes": 5191,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/helpers/system-recovery-api.ts",
+      "sha256": "7e4fa105bcd68676abfd2cbadc0c2e6083ea9cc224bfcbc3c7d2226185210ba8",
+      "bytes": 4336,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/invoice-layout.test.ts",
+      "sha256": "87931a05f78b822d16e258af5bdc813f9d3d862e422e6094154ef8ba0e545f9e",
+      "bytes": 3028,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/local-data.test.ts",
+      "sha256": "308188b7d8a401a9d4246d841ec6bfa66be6a9bc3b35b268ec33d702497adb01",
+      "bytes": 5299,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/media-policy.test.ts",
+      "sha256": "18362d425401c438fd85dcace7037b1dd5486a03efe98128babca4dfa5414b4a",
+      "bytes": 839,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/migrations.test.ts",
+      "sha256": "0ea5bc2df0c2bb26e9119ac8492085312536fff076a3fea3b781beb8ebbcd8c2",
+      "bytes": 8403,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/order-items.test.ts",
+      "sha256": "b2047a7c127dc1a139d52110e102f98443ba7ad9d56143e5ed7cb9973ada430a",
+      "bytes": 4059,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/recovery-code.test.ts",
+      "sha256": "9fa4234c202aebfbc32792bc407173eb8c99f9b362f30534a7a6dd9e2eee14e8",
+      "bytes": 4792,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/recovery.test.ts",
+      "sha256": "04423da1c217fd0aaf44953ceedbad0fcd62824dda9d6baa2b97f7a7ccff8d76",
+      "bytes": 15729,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/recycle-api.test.ts",
+      "sha256": "e9cb7910b0d5dd5141d25b2020b000b65f6fba99610e8ed42492f28bc9229ead",
+      "bytes": 526,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/sales-document.test.ts",
+      "sha256": "7aa105892bafbf43d409227866dfb751f360ee512801b273a608cafac52fcd80",
+      "bytes": 6373,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/setup-owner.test.ts",
+      "sha256": "4f4be850cb364ea90ffcf5d2f94b9675529d22f6b466f978207a0955d46ecd2c",
+      "bytes": 4772,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/staff-login.test.ts",
+      "sha256": "6264023321c902c4a4c957c85a6c974a459bd433f869a7bcce99b539665602c9",
+      "bytes": 3136,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/supabase-config.test.ts",
+      "sha256": "2aeaf0b940990e4638c59a96cf0542e4e7a444ab16cd35fe2b65842c879117e5",
+      "bytes": 2415,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tests/system-delivery.test.ts",
+      "sha256": "a78c4492927e7aa9776e93a9237a8da39d199b98f182bd434c4556bf0e12eda0",
+      "bytes": 1135,
+      "group": "legacy-regression"
+    },
+    {
+      "path": "tests/telegram.test.ts",
+      "sha256": "a05f4cc211e83a41c38eb412f19f18604b8672577931d76439c8fcdf866816d8",
+      "bytes": 4981,
+      "group": "integration-and-security"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "e756e7a5c72c69a2f08d40682ab5294bf555ffa4085f634261da2a49615bab06",
+      "bytes": 566,
+      "group": "legacy-runtime-and-tooling"
+    },
+    {
+      "path": "vercel.json",
+      "sha256": "6b82f89c4e7aae68e1d6157679163679024dc1262fbc4ecb239b6f1072384b65",
+      "bytes": 100,
+      "group": "deployment-contract"
+    }
+  ]
+}

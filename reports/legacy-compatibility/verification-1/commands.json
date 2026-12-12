@@ -1,0 +1,61 @@
+[
+  {
+    "name": "boundary",
+    "command": [
+      "node",
+      "scripts/compatibility/check-original.mjs"
+    ],
+    "exit_code": 0,
+    "seconds": 0.12
+  },
+  {
+    "name": "new-tests",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/legacy-compatibility.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 0.47
+  },
+  {
+    "name": "targeted-legacy-regression",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/branding.test.ts",
+      "tests/sales-document.test.ts",
+      "tests/invoice-layout.test.ts",
+      "tests/media-policy.test.ts",
+      "tests/supabase-config.test.ts",
+      "tests/telegram.test.ts",
+      "tests/deployment.test.ts"
+    ],
+    "exit_code": 0,
+    "seconds": 1.92
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit_code": 0,
+    "seconds": 8.89
+  },
+  {
+    "name": "lint",
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0,
+    "seconds": 6.05
+  }
+]
