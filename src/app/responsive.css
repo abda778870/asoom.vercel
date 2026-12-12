@@ -1,0 +1,1906 @@
+/* Shared responsive rules, loaded after the visual themes.
+   Keep one sizing system for forms/dialogs instead of shrinking text on phones. */
+:root {
+  --control-height: 46px;
+  --dialog-gutter: clamp(12px, 3vw, 28px);
+}
+.main-shell,
+.main-content,
+.workspace-view,
+.panel,
+.settings-content,
+.form-grid,
+.form-grid > *,
+.order-item-editor > *,
+.page-heading > *,
+.view-toolbar > *,
+.section-head > * {
+  min-width: 0;
+}
+.main-content {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+}
+.form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+form label,
+.order-item-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--brand-ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+form select,
+form textarea,
+.invoice-action-grid select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-height);
+  font-size: 16px;
+  line-height: 1.5;
+  border-radius: 10px;
+  color: var(--brand-ink);
+  background-color: #fffefd;
+}
+form input::placeholder,
+form textarea::placeholder {
+  color: #918292;
+  font-size: 14px;
+}
+form textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+form label small,
+.form-note,
+.field-caption small {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #7e6d80;
+}
+.form-section-title {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.form-section-title > small {
+  max-width: none;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.btn {
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.icon-btn {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+.button-row,
+.heading-actions,
+.view-toolbar,
+.list-toolbar,
+.section-head,
+.invoice-actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.form-actions {
+  gap: 12px;
+  padding-top: 18px;
+}
+.form-actions .btn {
+  font-size: 14px;
+}
+.field-label-row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.field-label-row .text-btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+.money-input input {
+  flex: 1 1 0;
+  width: 0;
+  border-radius: 0 !important;
+}
+.money-input select {
+  flex: 0 0 80px;
+  width: 80px;
+  border-radius: 0;
+}
+.money-input:focus-within {
+  outline: 2px solid #b49abd;
+  outline-offset: 2px;
+}
+.payment-methods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.payment-methods > button {
+  min-height: 48px;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 10px;
+}
+.payment-methods > button > span {
+  flex-shrink: 0;
+}
+.payment-calculation {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.payment-calculation > span {
+  font-size: 13px;
+}
+.payment-calculation b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+/* One scrolling surface per dialog, with safe-area space on all four edges. */
+.modal-backdrop {
+  padding: max(var(--dialog-gutter), env(safe-area-inset-top))
+    max(var(--dialog-gutter), env(safe-area-inset-right))
+    max(var(--dialog-gutter), env(safe-area-inset-bottom))
+    max(var(--dialog-gutter), env(safe-area-inset-left));
+}
+.modal {
+  width: 520px;
+  max-width: 100%;
+  max-height: calc(
+    100dvh - 2 * var(--dialog-gutter) - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 20px;
+}
+.modal.wide {
+  width: 760px;
+}
+.modal-head {
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  align-items: flex-start;
+}
+.modal-head > div {
+  min-width: 0;
+}
+.modal-head h2 {
+  font-size: clamp(19px, 2vw, 23px);
+  line-height: 1.5;
+  color: var(--brand-ink);
+}
+.modal-head p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.recovery-first-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100% - 2 * var(--dialog-gutter)));
+  max-width: calc(100% - 2 * var(--dialog-gutter));
+  max-height: calc(
+    100dvh - 2 * var(--dialog-gutter) - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  padding: 0;
+  border: 1px solid var(--brand-line);
+  border-radius: 22px;
+  background: var(--brand-surface);
+  box-shadow: 0 24px 80px #35273f2b;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 20px;
+}
+.recovery-first-dialog::backdrop {
+  background: #35273f66;
+  backdrop-filter: blur(4px);
+}
+.recovery-onboarding.account-security {
+  margin: 0;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(20px, 4vw, 28px);
+  box-shadow: none;
+}
+.onboarding-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.onboarding-icon {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e8dce9;
+  border-radius: 15px;
+  color: #80598b;
+  background: #f3ebf5;
+  display: grid;
+  place-items: center;
+}
+.recovery-onboarding h3 {
+  font-size: clamp(20px, 2.5vw, 24px);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.recovery-onboarding .onboarding-intro {
+  color: #7c6a80;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 14px 0;
+  margin: 18px 0;
+  border-block: 1px solid #eee5ee;
+}
+.onboarding-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #867789;
+}
+.onboarding-steps li > span {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f0ebf1;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-steps li.active {
+  color: #72527f;
+  font-weight: 700;
+}
+.onboarding-steps li.active > span {
+  background: #896795;
+  color: #fff;
+}
+.onboarding-steps li.complete > span {
+  background: #e7f1e9;
+  color: #416d51;
+}
+.recovery-onboarding .form-note {
+  font-size: 13px;
+  line-height: 1.85;
+  color: #7e6d80;
+}
+.recovery-onboarding form {
+  gap: 12px;
+  margin-top: 18px;
+}
+.recovery-onboarding form > label {
+  margin: 0;
+}
+.recovery-onboarding .btn {
+  margin: 0;
+  min-height: 48px;
+  font-size: 14px;
+}
+.recovery-onboarding > .text-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+  font-size: 13px;
+  text-align: center;
+}
+.account-feedback {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e7d9e7;
+  border-radius: 10px;
+  background: #f7f1f7;
+  color: #65456b;
+}
+.account-security h3,
+.setting-row h4,
+.staff-top h4 {
+  line-height: 1.6;
+}
+.table-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+.setting-row > div,
+.staff-top > div,
+.customer-card,
+.invoice-line > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-profile h2,
+.customer-card h3,
+.order-link small {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .page-heading {
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .heading-actions {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 800px) {
+  .main-content {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .bottom-nav button {
+    min-height: 48px;
+  }
+  .list-toolbar .search-field {
+    flex: 1 1 240px;
+    max-width: none;
+  }
+  .list-toolbar > select {
+    flex: 1 1 150px;
+    max-width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .main-content {
+    padding-inline: 14px;
+  }
+  .page-heading {
+    gap: 18px;
+  }
+  .page-heading h1 {
+    font-size: 23px;
+    line-height: 1.6;
+  }
+  .page-heading p {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .heading-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 10px;
+  }
+  .heading-actions .btn {
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .modal,
+  .modal.wide {
+    border-radius: 18px;
+    padding: 18px;
+  }
+  .modal-head {
+    margin-bottom: 18px;
+  }
+  .modal-head p {
+    font-size: 12px;
+  }
+  .form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .form-actions .btn {
+    min-height: 48px;
+    padding: 10px 16px;
+  }
+  .payment-methods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .payment-methods > button {
+    justify-content: flex-start;
+    padding: 10px 14px;
+  }
+  .list-toolbar,
+  .view-toolbar {
+    gap: 10px;
+  }
+  .list-toolbar {
+    padding: 16px;
+  }
+  .search-field {
+    min-height: 46px;
+  }
+  .search-field input,
+  .list-toolbar > select,
+  .view-toolbar select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .search-field input::placeholder {
+    font-size: 13px;
+  }
+  .list-tabs {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+  .list-tabs > button {
+    min-height: 44px;
+    flex-shrink: 0;
+    font-size: 13px;
+  }
+  .settings-content {
+    padding: 18px;
+  }
+  .setting-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .setting-row > div:first-child {
+    flex: 1 1 180px;
+  }
+  .setting-row > .btn {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .setting-row h4 {
+    font-size: 15px;
+  }
+  .setting-row p,
+  .settings-profile p,
+  .customer-card > p,
+  .staff-permissions > div {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+  .settings-profile {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 12px;
+  }
+  .account-security,
+  .telegram-settings,
+  .invoice-send-steps {
+    padding: 16px;
+  }
+  /* Cards replace the dense seven-column table on phones. No data is hidden. */
+  .orders-table tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+    padding: 18px 16px;
+  }
+  .orders-table td {
+    min-width: 0;
+    margin: 0 !important;
+    text-align: start;
+  }
+  .orders-table td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .orders-table td:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .orders-table td:nth-child(3) {
+    grid-area: 2 / 2;
+    display: block;
+    font-size: 13px;
+  }
+  .orders-table td:nth-child(4) {
+    grid-area: 3 / 1;
+    text-align: start;
+  }
+  .orders-table td:nth-child(5) {
+    grid-area: 3 / 2;
+    text-align: start;
+  }
+  .orders-table td:nth-child(6) {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .orders-table td:nth-child(7) {
+    grid-area: 4 / 1 / 5 / -1;
+    border-top: 1px solid var(--brand-line);
+    padding-top: 10px !important;
+  }
+  .orders-table td:nth-child(4)::before,
+  .orders-table td:nth-child(5)::before {
+    content: attr(data-label);
+    display: block;
+    color: #817085;
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+  .orders-table .order-link,
+  .orders-table .order-link > span {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .orders-table .order-link b {
+    font-size: 14px;
+  }
+  .orders-table .order-link small {
+    font-size: 13px;
+    white-space: normal;
+    line-height: 1.7;
+  }
+  .orders-table .table-customer b {
+    font-size: 13px;
+    white-space: normal;
+  }
+  .orders-table .amount {
+    font-size: 16px;
+    flex-wrap: wrap;
+  }
+  .orders-table .amount small {
+    font-size: 12px;
+  }
+  .orders-table .payment-split,
+  .orders-table .payment-split small,
+  .orders-table .payment-split .due,
+  .orders-table .payment-split .settled {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .orders-table .badge {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .orders-table .table-actions {
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .orders-table .table-actions > .icon-btn,
+  .orders-table .whatsapp-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .orders-table .table-actions svg {
+    width: 19px;
+    height: 19px;
+  }
+  .invoice-brand,
+  .invoice-customer,
+  .invoice-product {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .invoice-product > div {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .invoice-product h3,
+  .invoice-product p {
+    overflow-wrap: anywhere;
+  }
+  .invoice-action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagination {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .pagination > span {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+}
+@media (max-height: 540px) {
+  .modal-backdrop {
+    align-items: flex-start;
+  }
+  .recovery-onboarding.account-security {
+    padding: 18px 22px;
+  }
+  .onboarding-heading {
+    margin-bottom: 8px;
+  }
+  .onboarding-steps {
+    margin-block: 10px;
+    padding-block: 10px;
+  }
+}
+
+/* Secondary ledgers retain readable columns and scroll inside their own panel. */
+.table-scroll > table:not(.orders-table) {
+  min-width: 640px;
+  font-size: 14px;
+}
+.table-scroll > table:not(.orders-table) th {
+  font-size: 13px;
+}
+.toast {
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: calc(100vw - 28px);
+}
+.toast > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .stat-top > span:first-child {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .stat-bottom > span {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .section-head p,
+  .overview-toolbar p,
+  .chart-legend {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .stat-card {
+    padding: 16px 14px;
+  }
+  .stat-top {
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .stat-value {
+    font-size: clamp(23px, 6vw, 29px);
+    flex-wrap: wrap;
+  }
+  .orders-table .table-customer small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .orders-table .table-customer > div {
+    min-width: 0;
+  }
+  .orders-table .table-customer {
+    white-space: normal;
+  }
+  .invoice-payments > div {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+/* Invoice content must stay legible in both the dialog and the generated PNG. */
+.invoice-sheet {
+  color: var(--brand-ink);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.invoice-line > div > b,
+.invoice-line small {
+  display: block;
+}
+.invoice-line small {
+  margin-top: 5px;
+  font-size: 13px;
+  color: #756479;
+}
+.invoice-line b {
+  font-size: 15px;
+}
+.invoice-heading small,
+.invoice-heading p,
+.invoice-product small,
+.invoice-brand > div:last-child > span,
+.invoice-thanks > small {
+  color: #7e6c83;
+  font-size: 12px;
+}
+.invoice-product h3 {
+  font-size: 15px;
+}
+.invoice-product p {
+  font-size: 13px;
+  color: #7e6c83;
+}
+.invoice-totals > div {
+  color: #75617b;
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invoice-totals strong {
+  font-size: 16px;
+}
+.invoice-meta {
+  font-size: 12px;
+  line-height: 1.8;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .invoice-sheet {
+    padding: 16px;
+  }
+  .invoice-product > div:not(.product-icon) {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .invoice-product > .product-icon {
+    flex: 0 0 45px;
+  }
+  .invoice-product > strong {
+    font-size: 16px;
+  }
+  .invoice-product > strong small {
+    font-size: 12px;
+  }
+  .invoice-action-grid .btn,
+  .invoice-payments > div,
+  .invoice-payments > div .text-btn {
+    font-size: 14px;
+  }
+  .invoice-action-grid .btn,
+  .invoice-payments .text-btn {
+    min-height: 44px;
+  }
+}
+
+/* Recycle bin: explicit, reversible actions with a separate permanent-delete step. */
+.recycle-bin {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.trash-list {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 20px;
+}
+.trash-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid var(--brand-line);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--brand-surface);
+}
+.trash-card-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trash-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.8;
+  margin: 6px 0;
+}
+.trash-card p {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #7e6c83;
+}
+.trash-type {
+  display: inline-block;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #f1e9f3;
+  color: #775482;
+}
+.trash-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.trash-card-actions .btn {
+  font-size: 14px;
+}
+.danger-text {
+  color: #a44453;
+}
+.danger-button {
+  background: #a44453;
+}
+.trash-blocked {
+  color: #a66b2b !important;
+}
+.purge-warning {
+  padding: 14px;
+  border: 1px solid #efd3d7;
+  background: #fff5f6;
+  border-radius: 12px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.purge-warning + .form-note {
+  margin-bottom: 18px;
+}
+.trash-record-button {
+  font-size: 13px;
+}
+.timeline-item .trash-record-button {
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .trash-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .trash-card-actions {
+    width: 100%;
+  }
+  .trash-card-actions .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 600px) {
+  .trash-list {
+    padding: 0 14px 14px;
+  }
+  .trash-card {
+    padding: 16px;
+  }
+  .timeline-item {
+    flex-wrap: wrap;
+  }
+  .customer-card > .trash-record-button {
+    margin-top: 14px;
+  }
+}
+
+.activity-delete-note {
+  margin: 20px 20px 0;
+}
+@media (max-width: 600px) {
+  .activity-delete-note {
+    margin: 16px 16px 0;
+  }
+}
+
+.form-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.order-item-editor > .image-picker-wrap {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  min-width: 0;
+}
+.order-item-editor {
+  grid-template-columns: minmax(0, 1fr) 160px;
+  align-items: start;
+}
+.order-item-editor > .form-grid,
+.order-item-editor > p,
+.order-item-editor > button {
+  grid-column: 1 / -1;
+}
+.order-item-editor > .image-picker-wrap .image-preview > img {
+  width: 100%;
+  height: 130px;
+  object-fit: contain;
+}
+.legacy-order-image {
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.legacy-order-image img {
+  max-width: 100%;
+  height: 100px;
+  object-fit: contain;
+  margin-top: 10px;
+}
+.invoice-item-image {
+  width: 76px;
+  height: 86px;
+  flex: 0 0 auto;
+  border: 1px solid var(--brand-line);
+  border-radius: 10px;
+  object-fit: contain;
+  background: white;
+}
+.invoice-line > div {
+  flex: 1;
+}
+@media (max-width: 600px) {
+  .order-item-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-item-editor > .image-picker-wrap {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .order-item-editor > .image-picker-wrap .image-preview > img {
+    height: 150px;
+  }
+  .invoice-item-image {
+    width: 90px;
+    height: 100px;
+  }
+}
+
+.form-fields > label {
+  margin-bottom: 18px;
+}
+
+/* Approved boutique invoice: self-contained paper, no management controls in the PNG. */
+.invoice-sheet.boutique-invoice {
+  --invoice-plum: #532356;
+  --invoice-lavender: #f2edf5;
+  color: #39243e;
+  background: #fff;
+  padding: 28px 30px 16px;
+  border: 1px solid #e8deeb;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.boutique-header {
+  position: relative;
+  text-align: center;
+  padding: 0 60px 16px;
+}
+.boutique-mark {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  margin: 0 auto;
+}
+.boutique-wordmark {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--invoice-plum);
+}
+.boutique-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #9a78a4;
+  margin: 4px auto;
+  max-width: 190px;
+}
+.boutique-divider::before,
+.boutique-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #d5c3da;
+}
+.boutique-header h2 {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--invoice-plum);
+  margin: 4px 0;
+}
+.invoice-sprig {
+  color: #b6a0c1;
+  width: 68px;
+  height: 84px;
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+.boutique-header > .invoice-sprig {
+  position: absolute;
+  top: 4px;
+  right: 0;
+}
+.boutique-header > .sprig-left {
+  right: auto;
+  left: 0;
+}
+.invoice-sprig.sprig-left {
+  transform: scaleX(-1);
+}
+.boutique-customer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 8px 0 18px;
+}
+.boutique-customer {
+  background: var(--invoice-lavender);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.boutique-customer p {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 3px 0;
+}
+.boutique-customer p > :first-child {
+  color: #7a5a83;
+  flex: 0 0 45px;
+  font-size: 13px;
+}
+.boutique-customer strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+.boutique-reference {
+  border-right: 1px solid #d9c9df;
+  padding-right: 20px;
+  margin: 0;
+}
+.boutique-reference > div + div {
+  margin-top: 8px;
+}
+.boutique-reference dt {
+  font-size: 12px;
+  color: #7a5a83;
+}
+.boutique-reference dd {
+  margin: 0;
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.boutique-order-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: #76617d;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ded1e4;
+}
+.boutique-note {
+  white-space: pre-wrap;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.boutique-legacy {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+  color: #76617d;
+  font-size: 12px;
+}
+.boutique-legacy img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.boutique-products {
+  margin-top: 14px;
+}
+.boutique-columns,
+.boutique-invoice .boutique-product-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px 78px 88px;
+  align-items: center;
+  gap: 12px;
+}
+.manual-prices .boutique-columns,
+.boutique-invoice .manual-prices .boutique-product-row {
+  grid-template-columns: minmax(0, 1fr) 60px;
+}
+.boutique-columns {
+  background: var(--invoice-lavender);
+  color: #67456f;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.boutique-columns > :not(:first-child) {
+  text-align: center;
+}
+.boutique-invoice .boutique-product-row {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e8dfeb;
+}
+.boutique-product-info {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.boutique-product-info > div {
+  min-width: 0;
+  flex: 1;
+}
+.boutique-product-info b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.boutique-product-info p {
+  color: #786580;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  margin-top: 2px;
+}
+.boutique-invoice .invoice-item-image {
+  width: 58px;
+  height: 62px;
+  border: 0;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #f9f7fa;
+}
+.boutique-item-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 38px;
+  border-radius: 7px;
+  color: #9878a3;
+  background: #f7f3f9;
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+.boutique-quantity,
+.boutique-unit-price,
+.boutique-line-total {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font-size: 14px;
+}
+.boutique-line-total {
+  color: var(--invoice-plum);
+  font-weight: 700;
+}
+.boutique-invoice .boutique-product-row small {
+  display: inline;
+  font-size: 11px;
+  margin: 0;
+  color: inherit;
+}
+.boutique-mobile-label {
+  display: none;
+}
+.boutique-pricing-note {
+  font-size: 12px;
+  color: #786580;
+  margin-top: 12px;
+}
+.boutique-invoice .boutique-totals {
+  padding: 12px;
+  margin-top: 18px;
+  background: #f6f1f8;
+  border-radius: 12px;
+}
+.boutique-invoice .boutique-totals > div {
+  margin-bottom: 3px;
+  padding: 7px 10px;
+  border: 0;
+  color: #67456f;
+  font-size: 15px;
+}
+.boutique-invoice .boutique-totals strong {
+  font-size: 18px;
+  color: #432249;
+}
+.boutique-totals strong small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.boutique-invoice .boutique-totals .invoice-due {
+  background: var(--invoice-plum);
+  color: #fff;
+  border-radius: 9px;
+  padding: 11px 12px;
+  margin-top: 7px;
+  margin-bottom: 0;
+}
+.boutique-invoice .boutique-totals .invoice-due strong {
+  color: #fff;
+  font-size: 22px;
+}
+.boutique-totals-caption {
+  color: #7a5a83;
+  font-size: 12px;
+  padding: 0 10px 6px;
+}
+.boutique-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  text-align: center;
+  padding-top: 14px;
+  color: var(--invoice-plum);
+}
+.boutique-footer p {
+  font-size: 20px;
+  font-weight: 500;
+}
+.boutique-footer small {
+  font-size: 12px;
+  color: #806987;
+}
+.boutique-footer .invoice-sprig {
+  width: 45px;
+  height: 50px;
+  transform: rotate(-30deg);
+}
+.boutique-footer .sprig-left {
+  transform: rotate(30deg) scaleX(-1);
+}
+.invoice-pagination {
+  border: 1px solid var(--brand-line);
+  background: #faf7fc;
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.invoice-pagination > p {
+  font-size: 13px;
+  margin-bottom: 12px;
+  line-height: 1.8;
+}
+.invoice-pagination > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.invoice-pagination label {
+  flex: 1;
+  min-width: 90px;
+  font-size: 12px;
+}
+.invoice-pagination select {
+  margin-top: 4px;
+  font-size: 16px;
+}
+.invoice-pagination .btn {
+  min-height: 46px;
+  padding: 10px 12px;
+}
+@media (max-width: 600px) {
+  .invoice-sheet.boutique-invoice {
+    padding: 18px 14px 12px;
+  }
+  .boutique-header {
+    padding: 0 22px 12px;
+  }
+  .boutique-mark {
+    width: 62px;
+    height: 62px;
+  }
+  .boutique-wordmark {
+    font-size: 23px;
+    letter-spacing: 1px;
+  }
+  .boutique-header h2 {
+    font-size: 30px;
+  }
+  .boutique-header > .invoice-sprig {
+    width: 32px;
+    height: 58px;
+  }
+  .boutique-customer-row {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .boutique-customer {
+    padding: 10px;
+  }
+  .boutique-customer p {
+    display: block;
+    margin: 3px 0;
+  }
+  .boutique-customer p > :first-child {
+    margin-left: 6px;
+    font-size: 12px;
+  }
+  .boutique-customer strong {
+    font-size: 15px;
+  }
+  .boutique-reference {
+    padding-right: 12px;
+  }
+  .boutique-reference dd {
+    font-size: 12px;
+  }
+  .boutique-columns {
+    display: none;
+  }
+  .boutique-invoice .boutique-product-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+    padding: 12px 0;
+  }
+  .boutique-product-info {
+    grid-column: 1 / -1;
+  }
+  .boutique-invoice .invoice-item-image {
+    width: 48px;
+    height: 52px;
+  }
+  .boutique-quantity {
+    grid-row: 2;
+    grid-column: 1;
+    text-align: right;
+  }
+  .boutique-unit-price {
+    grid-column: 1;
+    text-align: right;
+  }
+  .boutique-line-total {
+    grid-row: 2 / span 2;
+    grid-column: 2;
+    align-self: center;
+  }
+  .boutique-quantity,
+  .boutique-unit-price,
+  .boutique-line-total {
+    font-size: 13px;
+  }
+  .boutique-mobile-label {
+    display: inline;
+    font-size: 12px;
+    font-weight: 400;
+    color: #786580;
+  }
+  .boutique-footer {
+    gap: 15px;
+  }
+  .invoice-pagination .btn {
+    flex: 1;
+  }
+}
+
+/* The PNG paper is laid out at 640 CSS pixels, independently of the phone viewport. */
+.invoice-sheet.boutique-invoice.invoice-export {
+  padding: 18px 20px 12px;
+  font-size: 16px;
+  border-radius: 10px;
+}
+.invoice-export .boutique-header {
+  padding: 0 52px 8px;
+}
+.invoice-export .boutique-mark {
+  width: 50px;
+  height: 50px;
+}
+.invoice-export .boutique-wordmark {
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+.invoice-export .boutique-header h2 {
+  font-size: 28px;
+  margin: 2px 0;
+}
+.invoice-export .boutique-divider {
+  margin: 0 auto;
+}
+.invoice-export .boutique-header > .invoice-sprig {
+  width: 42px;
+  height: 62px;
+}
+.invoice-export .boutique-customer-row {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 6px 0 10px;
+}
+.invoice-export .boutique-customer {
+  padding: 8px 12px;
+}
+.invoice-export .boutique-customer p {
+  display: flex;
+  gap: 10px;
+  margin: 2px 0;
+}
+.invoice-export .boutique-customer p > :first-child {
+  font-size: 14px;
+  margin-left: 0;
+}
+.invoice-export .boutique-customer strong {
+  font-size: 18px;
+}
+.invoice-export .boutique-reference {
+  padding-right: 16px;
+}
+.invoice-export .boutique-reference dt {
+  font-size: 14px;
+}
+.invoice-export .boutique-reference dd {
+  font-size: 16px;
+}
+.invoice-export .boutique-order-note {
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+.invoice-export .boutique-products {
+  margin-top: 8px;
+}
+.invoice-export .boutique-columns,
+.invoice-export.boutique-invoice .boutique-product-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 82px 94px;
+  gap: 10px;
+}
+.invoice-export .manual-prices .boutique-columns,
+.invoice-export.boutique-invoice .manual-prices .boutique-product-row {
+  grid-template-columns: minmax(0, 1fr) 60px;
+}
+.invoice-export .boutique-columns {
+  font-size: 14px;
+  padding: 7px 4px;
+}
+.invoice-export.boutique-invoice .boutique-product-row {
+  padding: 9px 4px;
+}
+.invoice-export .boutique-product-info {
+  grid-column: auto;
+}
+.invoice-export .boutique-product-info b {
+  font-size: 17px;
+}
+.invoice-export .boutique-product-info p {
+  font-size: 14px;
+}
+.invoice-export.boutique-invoice .invoice-item-image {
+  width: 50px;
+  height: 54px;
+}
+.invoice-export .boutique-quantity,
+.invoice-export .boutique-unit-price,
+.invoice-export .boutique-line-total {
+  grid-column: auto;
+  grid-row: auto;
+  text-align: center;
+  font-size: 16px;
+}
+.invoice-export .boutique-mobile-label {
+  display: none;
+}
+.invoice-export.boutique-invoice .boutique-product-row small {
+  font-size: 12px;
+}
+.invoice-export.boutique-invoice .boutique-totals {
+  margin-top: 12px;
+  padding: 8px;
+}
+.invoice-export.boutique-invoice .boutique-totals > div {
+  padding: 4px 10px;
+  font-size: 16px;
+}
+.invoice-export.boutique-invoice .boutique-totals .invoice-due {
+  padding: 8px 12px;
+}
+.invoice-export .boutique-totals-caption {
+  font-size: 13px;
+}
+.invoice-export .boutique-footer {
+  padding-top: 8px;
+  gap: 20px;
+}
+.invoice-export .boutique-footer p {
+  font-size: 18px;
+}
+.invoice-export .boutique-footer .invoice-sprig {
+  height: 32px;
+  width: 32px;
+}
+
+/* Shared compact document paper: the approved table appears identically in PNG and PDF. */
+.document-pdf-actions {
+  margin-bottom: 16px;
+  border: 1px solid var(--brand-line);
+  padding: 14px;
+  border-radius: 12px;
+  background: #faf7fc;
+}
+.document-pdf-actions .button-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.statement-currency {
+  display: block;
+  max-width: 300px;
+  margin-bottom: 10px;
+}
+.statement-currency select {
+  font-size: 16px;
+}
+.document-paper .boutique-header h2 {
+  font-size: 26px;
+}
+.document-paper .boutique-mark {
+  width: 44px;
+  height: 44px;
+}
+.document-paper .boutique-header {
+  padding-bottom: 6px;
+}
+.document-paper .boutique-wordmark {
+  font-size: 23px;
+}
+.document-paper .boutique-divider {
+  height: 16px;
+  margin: 0 auto;
+}
+.document-paper .boutique-customer-row {
+  padding: 4px 0 8px;
+}
+.document-paper .boutique-customer {
+  padding: 8px 12px;
+}
+.document-paper .boutique-customer strong {
+  font-size: 16px;
+}
+.document-paper .boutique-customer p {
+  margin: 1px 0;
+}
+.document-paper .boutique-reference > div + div {
+  margin-top: 3px;
+}
+.document-paper .boutique-products {
+  margin-top: 8px;
+}
+.document-paper .boutique-order-note {
+  font-size: 12px;
+  line-height: 1.4;
+  padding-bottom: 7px;
+}
+.document-paper .boutique-product-info {
+  gap: 7px;
+}
+.document-paper .boutique-product-info b {
+  font-size: 14px;
+  line-height: 1.3;
+  display: block;
+}
+.document-paper .boutique-product-info p {
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.document-paper .boutique-product-row {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.document-paper .boutique-footer {
+  padding-top: 6px;
+}
+.document-paper .boutique-footer p {
+  font-size: 18px;
+}
+.document-paper .boutique-footer .invoice-sprig {
+  height: 28px;
+  width: 28px;
+}
+.document-paper .boutique-legacy {
+  margin: 6px 0;
+}
+.document-paper .boutique-legacy img {
+  width: 34px;
+  height: 34px;
+}
+.document-paper .boutique-quantity,
+.document-paper .boutique-unit-price,
+.document-paper .boutique-line-total,
+.statement-due,
+.statement-reference {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.document-paper .statement-columns .boutique-columns,
+.document-paper .statement-columns .boutique-product-row {
+  grid-template-columns: 72px minmax(0, 1fr) 68px 68px 68px;
+  gap: 8px;
+}
+.statement-reference {
+  text-align: center;
+  color: #684872;
+}
+.statement-due {
+  text-align: center;
+  color: #532356;
+  font-weight: 700;
+}
+.invoice-export.document-paper {
+  min-height: 905px;
+  display: flex;
+  flex-direction: column;
+}
+.invoice-export.document-paper .boutique-header {
+  padding: 0 48px 4px;
+}
+.invoice-export.document-paper .boutique-header h2 {
+  font-size: 26px;
+}
+.invoice-export.document-paper .boutique-mark {
+  width: 44px;
+  height: 44px;
+}
+.invoice-export.document-paper .boutique-wordmark {
+  font-size: 23px;
+}
+.invoice-export.document-paper .boutique-customer-row {
+  padding: 4px 0 8px;
+}
+.invoice-export.document-paper .boutique-customer p {
+  font-size: 14px;
+}
+.invoice-export.document-paper .boutique-customer strong {
+  font-size: 16px;
+}
+.invoice-export.document-paper .boutique-customer p > :first-child {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-reference dt,
+.invoice-export.document-paper .boutique-reference dd {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-product-row {
+  min-height: 44px;
+  padding: 5px 4px;
+}
+.invoice-export.document-paper .boutique-product-info b {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-product-info p {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.invoice-export.document-paper .invoice-item-image {
+  width: 34px;
+  height: 34px;
+}
+.invoice-export.document-paper .boutique-item-number {
+  width: 26px;
+  height: 28px;
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-order-note,
+.invoice-export.document-paper .boutique-columns {
+  font-size: 12px;
+}
+.invoice-export.document-paper .boutique-quantity,
+.invoice-export.document-paper .boutique-unit-price,
+.invoice-export.document-paper .boutique-line-total {
+  font-size: 13px;
+}
+.invoice-export.document-paper .boutique-columns {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.invoice-export.document-paper .boutique-totals {
+  margin-top: auto;
+  padding: 7px;
+}
+.invoice-export.document-paper .boutique-totals > div {
+  font-size: 14px;
+  padding: 3px 8px;
+}
+.invoice-export.document-paper .boutique-totals strong {
+  font-size: 16px;
+}
+.invoice-export.document-paper .boutique-totals .invoice-due {
+  padding: 7px 10px;
+}
+.invoice-export.document-paper .boutique-totals .invoice-due strong {
+  font-size: 20px;
+}
+.invoice-export.document-paper .boutique-totals-caption {
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .document-paper .statement-columns .boutique-product-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .statement-columns .statement-reference {
+    grid-column: 1 / -1;
+    text-align: right;
+  }
+  .statement-columns .boutique-product-info {
+    grid-column: 1 / -1;
+  }
+  .document-paper .statement-columns .boutique-unit-price,
+  .document-paper .statement-columns .boutique-line-total,
+  .document-paper .statement-columns .statement-due {
+    grid-row: auto;
+    grid-column: auto;
+    font-size: 12px;
+  }
+  .document-paper .statement-columns .boutique-columns {
+    display: none;
+  }
+  .invoice-export.document-paper .statement-columns .boutique-columns,
+  .invoice-export.document-paper .statement-columns .boutique-product-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 68px 68px 68px;
+    gap: 8px;
+  }
+  .invoice-export.document-paper .statement-columns .statement-reference,
+  .invoice-export.document-paper .statement-columns .boutique-product-info {
+    grid-column: auto;
+    text-align: center;
+  }
+  .invoice-export.document-paper .statement-columns .boutique-product-info {
+    text-align: right;
+  }
+}
+
+/* Ten short rows fit the A4 paper rather than shrinking a tall mobile receipt into it. */
+.invoice-export.document-paper .boutique-mark {
+  width: 36px;
+  height: 36px;
+}
+.invoice-export.document-paper .boutique-wordmark {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.invoice-export.document-paper .boutique-header h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.invoice-export.document-paper .boutique-divider {
+  height: 12px;
+}
+.invoice-export.document-paper .boutique-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 8px;
+}
+.invoice-export.document-paper .boutique-reference > div + div {
+  margin-top: 0;
+}
+.invoice-export.document-paper .boutique-reference > div:first-child {
+  grid-column: 1 / -1;
+}
+.invoice-export.document-paper .boutique-reference dt,
+.invoice-export.document-paper .boutique-reference dd {
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-totals {
+  line-height: 1.3;
+}
+.invoice-export.document-paper .boutique-footer {
+  line-height: 1.3;
+}
+
+/* One simple delivery area, always below the paper (never included in exports). */
+.document-delivery {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e4dbe9;
+  border-radius: 14px;
+  background: #faf7fc;
+}
+.document-delivery h4 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+.document-delivery .invoice-send-steps,
+.document-delivery .document-pdf-actions .button-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.document-delivery .invoice-send-steps {
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 0;
+}
+.document-delivery .btn {
+  min-height: 46px;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+}
+.document-delivery .document-pdf-actions {
+  padding: 0;
+  margin: 10px 0 0;
+  border: 0;
+  background: none;
+}
+.document-delivery-note {
+  margin: 12px 0 0;
+}
+.document-extra-actions {
+  margin-top: 12px;
+  border-top: 1px solid #e4dbe9;
+  padding-top: 10px;
+}
+.document-extra-actions summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.document-extra-actions .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.document-extra-actions .invoice-greeting-preview {
+  margin-top: 10px;
+}
+@media (max-width: 400px) {
+  .document-delivery {
+    padding: 10px;
+  }
+  .document-delivery .invoice-send-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A short PNG ends after its contents; do not pad four products into a tall receipt. */
+.invoice-export.document-paper {
+  min-height: 0;
+}
+.invoice-export.document-paper .boutique-totals {
+  margin-top: 12px;
+}
+.document-paper .boutique-product-info b,
+.invoice-export.document-paper .boutique-product-info b {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #38223f;
+}
+.document-paper .boutique-product-info p,
+.invoice-export.document-paper .boutique-product-info p {
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #584b60;
+}
+.document-paper .boutique-quantity,
+.document-paper .boutique-unit-price,
+.document-paper .boutique-line-total,
+.invoice-export.document-paper .boutique-quantity,
+.invoice-export.document-paper .boutique-unit-price,
+.invoice-export.document-paper .boutique-line-total {
+  font-size: 15px;
+  font-weight: 500;
+}
+.document-paper .boutique-line-total {
+  font-weight: 800;
+}
+.invoice-export.document-paper .invoice-item-image {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  background: #faf7fc;
+}
+.invoice-export.document-paper .boutique-columns,
+.invoice-export.document-paper .boutique-order-note,
+.invoice-export.document-paper .boutique-reference dt,
+.invoice-export.document-paper .boutique-reference dd {
+  font-size: 13px;
+  color: #584b60;
+}

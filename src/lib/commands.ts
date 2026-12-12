@@ -1,0 +1,18 @@
+export type Command =
+  | "order"
+  | "editOrder"
+  | "customer"
+  | "payment"
+  | "expense"
+  | "status"
+  | "batch"
+  | "deleteOrder"
+  | "trash"
+  | "restore"
+  | "purge"
+  | "department"
+  | "deleteDepartment"
+  | "deleteStaff"
+  | "staff"
+  | "teamRole"
+  | "deleteImage";
