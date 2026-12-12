@@ -7,6 +7,9 @@ export default function Page() {
   return isolatedOperationsEnabled() ? (
     <IntegratedWorkspace />
   ) : (
-    <SalesApp productionOperations={productionOperationsEnabled()} />
+    <SalesApp
+      productionOperations={productionOperationsEnabled()}
+      release={process.env.VERCEL_GIT_COMMIT_SHA}
+    />
   );
 }

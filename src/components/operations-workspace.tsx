@@ -104,14 +104,19 @@ const guidance: Record<
 };
 
 export default function OperationsWorkspace(
-  props: ViewProps & { port?: OperationsPort },
+  props: ViewProps & {
+    port?: OperationsPort;
+    initialSection?: OperationSection;
+  },
 ) {
   const { data, profile, open, port } = props;
   const [text, setText] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [section, setSection] = useState<OperationSection>("overview");
+  const [section, setSection] = useState<OperationSection>(
+    props.initialSection || "overview",
+  );
   const [audience, setAudience] = useState<"orders" | "customers">("orders");
   const orders = queryOrders(
     customerId
@@ -291,7 +296,7 @@ export default function OperationsWorkspace(
                     aria-pressed={selected === item.id}
                     onClick={() => {
                       setSelected(item.id);
-                      setSection("overview");
+                      setSection(props.initialSection || "overview");
                     }}
                   >
                     <span className="ops-row-top">

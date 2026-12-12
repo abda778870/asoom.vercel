@@ -395,3 +395,13 @@
   color: var(--text);
   resize: vertical;
 }
+
+/* Existing sidebar, now with more real destinations: keep every entry and logout reachable. */
+.app-shell > .sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 20px;
+}
+.app-shell > .sidebar > * {
+  flex-shrink: 0;
+}

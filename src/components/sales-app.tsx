@@ -62,7 +62,12 @@ import OperationsWorkspace from "./operations-workspace";
 import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
-type WorkspacePage = Page | "operations";
+import {
+  operationEntries,
+  operationEntry,
+  entrySection,
+  type WorkspacePage,
+} from "@/lib/workspace-navigation";
 export type ModalState = {
   type:
     | "order"
@@ -97,10 +102,17 @@ const navigation = [
   { id: "payments", label: "المدفوعات", icon: Wallet },
   { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
   { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
-  { id: "operations", label: "مركز التشغيل", icon: Layers3 },
+  ...operationEntries.map(([id, label]) => ({ id, label, icon: Layers3 })),
 ] as const;
 const pageNames: Record<WorkspacePage, string> = {
-  operations: "مركز التشغيل",
+  ...Object.fromEntries(operationEntries),
+  operations: "مركز العمليات",
+  intake: "استقبال طلبات العميلات",
+  advisor: "المستشار التجاري",
+  wallets: "المحافظ والتسويات",
+  purchase: "الشراء",
+  shipping: "الشحن والتسليم",
+  extension: "إضافة Chrome",
   dashboard: "لوحة التحكم",
   orders: "إدارة الطلبات",
   customers: "العملاء",
@@ -118,10 +130,14 @@ type InstallPrompt = Event & {
 export default function SalesApp({
   operationsPort: suppliedOperationsPort,
   productionOperations = false,
+  initialPage = "dashboard",
+  release,
   workspace,
 }: {
   operationsPort?: OperationsPort;
   productionOperations?: boolean;
+  initialPage?: WorkspacePage;
+  release?: string;
   workspace?: WorkspaceConnection;
 } = {}) {
   const operationsPort = useMemo(
@@ -139,7 +155,7 @@ export default function SalesApp({
       active: false,
       permissions: { add: false, payment: false, delete: false, profit: false },
     }),
-    [page, setPage] = useState<WorkspacePage>("dashboard"),
+    [page, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
     [ready, setReady] = useState(false),
@@ -260,7 +276,17 @@ export default function SalesApp({
       throw error;
     }
   };
+  useEffect(() => {
+    const entry = operationEntry(
+      new URLSearchParams(location.search).get("workspace"),
+    );
+    if (entry) setPage(entry);
+  }, []);
   const navigate = (p: WorkspacePage) => {
+    const url = new URL(location.href);
+    if (operationEntry(p)) url.searchParams.set("workspace", p);
+    else url.searchParams.delete("workspace");
+    history.replaceState(null, "", url);
     setPage(p);
     setSearch("");
     setMobileMenu(false);
@@ -477,7 +503,7 @@ export default function SalesApp({
       </AuthShell>
     );
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-app-release={release}>
       {mobileMenu && (
         <div className="sidebar-overlay" onClick={() => setMobileMenu(false)} />
       )}
@@ -564,6 +590,7 @@ export default function SalesApp({
           </button>
         </nav>
         <div className="sidebar-bottom">
+          {release && <small dir="ltr">ASOOM · {release.slice(0, 7)}</small>}
           <button className="sidebar-logout" onClick={logout} disabled={busy}>
             <LogOut size={19} />
             <span>{busy ? "جارٍ الخروج…" : "تسجيل الخروج"}</span>
@@ -761,21 +788,80 @@ export default function SalesApp({
           )}
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
-              <Dashboard {...props} />
-            ) : page === "operations" ? (
               <>
-                <OperationsWorkspace
-                  {...props}
-                  port={connectedOperationsPort}
-                />
-                {(workspace || productionOperations) && (
-                  <IntegratedDesk
-                    data={data}
-                    profile={profile}
-                    reload={load}
-                    production={productionOperations}
+                {(productionOperations || workspace) && (
+                  <section
+                    className="panel"
+                    aria-label="واجهات التشغيل الجديدة"
+                  >
+                    <h2>مركز العمليات والواجهات الجديدة</h2>
+                    <div className="ops-actions">
+                      {operationEntries.map(([id, label]) => (
+                        <button
+                          key={id}
+                          className="btn secondary"
+                          onClick={() => navigate(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                <Dashboard {...props} />
+              </>
+            ) : operationEntry(page) ? (
+              <>
+                {page === "extension" && (
+                  <section className="panel" aria-label="تثبيت إضافة Chrome">
+                    <h2>إضافة Chrome — مساعد الشراء اليدوي</h2>
+                    <a
+                      className="btn primary"
+                      href="/downloads/asoom-purchase-extension.zip"
+                      download
+                    >
+                      تنزيل إضافة Chrome
+                    </a>
+                    <p>
+                      فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
+                      واختاري «تحميل إضافة غير مضغوطة».
+                    </p>
+                    <p>
+                      اختاري الطلب أدناه ثم «الشراء» لإنشاء إقران مؤقت. أدخلي
+                      عنوان هذا الموقع في الإضافة. لا تقرأ الإضافة كلمات المرور
+                      أو ملفات الارتباط، ولا تنفذ شراءً تلقائيًا.
+                    </p>
+                  </section>
+                )}
+                {!["intake", "wallets"].includes(page) && (
+                  <OperationsWorkspace
+                    key={page}
+                    {...props}
+                    initialSection={entrySection(operationEntry(page)!)}
+                    port={connectedOperationsPort}
                   />
                 )}
+                {(workspace || productionOperations) &&
+                  ["operations", "intake", "wallets", "advisor"].includes(
+                    page,
+                  ) && (
+                    <IntegratedDesk
+                      key={page}
+                      view={
+                        page === "intake"
+                          ? "intake"
+                          : page === "wallets"
+                            ? "finance"
+                            : page === "advisor"
+                              ? "advisor"
+                              : "all"
+                      }
+                      data={data}
+                      profile={profile}
+                      reload={load}
+                      production={productionOperations}
+                    />
+                  )}
               </>
             ) : page === "orders" ? (
               <OrdersView {...props} />
