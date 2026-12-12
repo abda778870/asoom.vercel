@@ -101,14 +101,11 @@ export interface TrashRecord {
   paymentCount: number;
   blockedReason: string | null;
 }
-export type FrozenInvoice = {
-  order: Order;
-  customer: Customer;
-  price: import("./v2/invoice-pricing").InvoicePrice;
-  approvedAt: string;
-};
 export interface AppData {
-  invoices?: Record<string, FrozenInvoice>;
+  invoices?: Record<
+    string,
+    import("./operations/frozen-invoice-document").FrozenInvoice
+  >;
   itemImagesReady?: boolean;
   trash?: TrashRecord[];
   integration?: { telegramConfigured: boolean; pendingImages: number };

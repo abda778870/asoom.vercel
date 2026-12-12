@@ -1,6 +1,6 @@
 {
   "purpose": "Explicit original-system UI overlays. Immutable150-file manifest is unchanged; strict checker still reports REVIEW_REQUIRED. Does not certify unseen private engines.",
-  "feature": "Approved original UI plus opt-in local server integration of imported engines",
+  "feature": "Approved original UI plus original-project/auth/table engine integration; immutable baseline remains unchanged",
   "files": [
     {
       "path": "eslint.config.mjs",
@@ -13,14 +13,29 @@
       "reason": "Externalize PGlite server dependency for the explicitly gated local integration runtime."
     },
     {
+      "path": "package-lock.json",
+      "sha256": "82436fe9204ae9474da00ebdce5f2a3a8a1f2c43724d8fc9645ee88a771bfff4",
+      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI."
+    },
+    {
       "path": "package.json",
-      "sha256": "32f18b6f5f5742d5ec3bd1c008f0f44126576e8b549f08c5f65786590e981c8b",
-      "reason": "Include imported advisor subdirectory tests; no dependency or build/deploy script change."
+      "sha256": "3cecfc824100fe0558515491445ccaeaca953c0525f03a7a8d99d7ca241a2a07",
+      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration."
+    },
+    {
+      "path": "src/app/api/cron/archive/route.ts",
+      "sha256": "28ae1daee435cf263427fee40ac0fe6cfcfb543a0beca4cc769fa3b8ae6cc58f",
+      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron."
+    },
+    {
+      "path": "src/app/api/data/route.ts",
+      "sha256": "8d25d2ad856b8607202776c1172e60095bddd2e605134fc20e4f28c602d05f2b",
+      "reason": "Add signed original media URLs for frozen approved invoices; preserve original authentication and mutation RPCs."
     },
     {
       "path": "src/app/page.tsx",
-      "sha256": "812acbee201d1b11ea4ac855ae494dd42842e9446693aab37c8f59b733deb6f9",
-      "reason": "Explicit server-only isolated preview switch; default original SalesApp remains unchanged when off."
+      "sha256": "862a865b91af6619ee542d460e96177ac4fa3629c6added8e2099e6fc6c0111d",
+      "reason": "Explicit original-project production flag mounts original-bearer engine companion; local preview stays isolated."
     },
     {
       "path": "src/components/forms.tsx",
@@ -29,13 +44,18 @@
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "aa67633ed74af0f845db6498b9823bab36fddda86296170f8c846a99ee9e9fdd",
-      "reason": "Explicit workspace transport injection reuses original shell, login, forms and logout; cloud connections untouched by default."
+      "sha256": "aab6e5cb6cd0729aa0f6898040f94deca3e94b15caae2aad228ed1a56e80149b",
+      "reason": "Preserve original login/shell/forms/logout; attach original-bearer engine companion and frozen net invoice viewer."
     },
     {
       "path": "src/components/views.tsx",
       "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
       "reason": "Previously approved original order-query UI changes."
+    },
+    {
+      "path": "src/lib/domain.ts",
+      "sha256": "b5f3e842e5951d941fc32d00ec5a2108a4d72b530031a0da4552c856be309469",
+      "reason": "Optional typed frozen-invoice transport field through the operations adapter, without executing pricing/mapping in original domain."
     }
   ]
 }

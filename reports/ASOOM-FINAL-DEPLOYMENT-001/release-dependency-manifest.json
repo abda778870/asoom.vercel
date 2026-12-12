@@ -60,6 +60,21 @@
       "path": "tests/helpers/v2-browser.ts",
       "sha256": "231c17dd65e93bbecbf63ce0a53d1783aceea6e0f625cbdb2ffc8cf781ff7a1f",
       "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "scripts/v2/preview-legacy-lines.mjs",
+      "sha256": "644c9fc0e0e84965e8763ee129d9d7a2bf2df98a75d4b9a0b016991c38f5a6e0",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "tests/fixtures/v2/basic.json",
+      "sha256": "00c62bf0f7948eb7f7dc537d140f9e2e9e333bd2a578bae39c697b910ac0d0b5",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
+    },
+    {
+      "path": "tests/fixtures/v2/deny-network.mjs",
+      "sha256": "a5ff0b743bf1c5f41f0eaedece7c62a60c7cfb914dd32fe5fcfdba8447384409",
+      "reference": "recovery/v2-recovery-001-reference/verified-source-reference.tar.gz"
     }
   ]
 }

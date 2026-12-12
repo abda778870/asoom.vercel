@@ -1,7 +1,14 @@
-import type { AppData, FrozenInvoice } from "./domain";
-import { orderDocument } from "./sales-document";
-import { moneyToDecimal } from "./v2/exact-money";
-import { currencyExponent } from "./v2/financial-policy";
+import type { AppData, Order, Customer } from "../domain";
+import type { InvoicePrice } from "../v2/invoice-pricing";
+export type FrozenInvoice = {
+  order: Order;
+  customer: Customer;
+  price: InvoicePrice;
+  approvedAt: string;
+};
+import { orderDocument } from "../sales-document";
+import { moneyToDecimal } from "../v2/exact-money";
+import { currencyExponent } from "../v2/financial-policy";
 
 /** One frozen projection for original SalesApp and engines; gross unit prices stay explicit. */
 export function frozenInvoiceDocument(

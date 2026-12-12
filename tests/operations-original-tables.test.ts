@@ -860,7 +860,7 @@ test("per-item discount freezes net line allocations without rewriting gross uni
     assert.ok(invoice);
     assert.equal(invoice.order.cost, undefined);
     const { frozenInvoiceDocument } =
-      await import("../src/lib/frozen-invoice-document");
+      await import("../src/lib/operations/frozen-invoice-document");
     const doc = frozenInvoiceDocument(invoice, loaded.data.payments);
     assert.equal(doc.total, 90);
     assert.equal(doc.paid, 90);

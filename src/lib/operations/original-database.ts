@@ -27,9 +27,9 @@ export function originalTablesDatabase(
     work: (tx: OperationsQuery) => Promise<T>,
   ): Promise<T> {
     return base.transaction(async (raw) => {
-      // Same global lifecycle lock used by original app_command/recycle_record. All reads of
-      // original tables and sidecar metadata, the row delta, audit and dedupe share this transaction.
-      await raw.query("select pg_advisory_xact_lock(731904822)");
+      // Acquire the original lifecycle lock only when accessing canonical workspace data.
+      // Private upload chunking / Telegram network waits must never block all original payments.
+      let lifecycleLocked = false;
       let original: Awaited<ReturnType<typeof readOriginalAppData>> | undefined;
       let hydrated: State | undefined;
       const me = actor();
@@ -39,6 +39,10 @@ export function originalTablesDatabase(
           if (
             /^select body from workspace where id=1(?: for update)?$/.test(sql)
           ) {
+            if (!lifecycleLocked) {
+              await raw.query("select pg_advisory_xact_lock(731904822)");
+              lifecycleLocked = true;
+            }
             const result = await raw.query<{ body: State }>(sql, params);
             if (!result.rows[0])
               throw Error("ORIGINAL_WORKSPACE_NOT_PROVISIONED");

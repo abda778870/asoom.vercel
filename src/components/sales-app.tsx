@@ -1,5 +1,5 @@
 "use client";
-import { frozenInvoiceDocument } from "@/lib/frozen-invoice-document";
+import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
 import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";

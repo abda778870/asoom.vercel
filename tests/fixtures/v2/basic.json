@@ -1,0 +1,33 @@
+{
+  "fixtureOnly": true,
+  "order": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "customerId": "20000000-0000-4000-8000-000000000001",
+    "product": "طلب اصطناعي لا يخص عميلًا حقيقيًا",
+    "details": "نص محفوظ دون تعديل",
+    "quantity": 3,
+    "pricingMode": "manual",
+    "total": 73.25,
+    "cost": null,
+    "currency": "SAR",
+    "image": "fixture/order-general.jpg",
+    "items": [
+      {
+        "name": "  قميص تجريبي  ",
+        "details": "  القماش والمقاس كما أُدخلا  ",
+        "size": "M",
+        "color": "أزرق",
+        "quantity": 2,
+        "unitPrice": 0,
+        "cost": null,
+        "image": "fixture/line-original.jpg"
+      },
+      {
+        "name": "بنطال اصطناعي",
+        "details": "لا SKU ولا صورة",
+        "quantity": 1,
+        "unitPrice": null
+      }
+    ]
+  }
+}
