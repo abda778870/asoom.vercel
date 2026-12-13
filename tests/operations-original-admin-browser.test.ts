@@ -557,6 +557,27 @@ for (const width of [360, 1280]) {
       throw new Error(
         JSON.stringify({
           failure: (error as Error).message,
+          layout: await page.evaluate(() => ({
+            width: innerWidth,
+            height: innerHeight,
+            visibility: document.visibilityState,
+            ready: document.readyState,
+            card: (() => {
+              const e = document.querySelector(".customer-card");
+              if (!e) return null;
+              const r = e.getBoundingClientRect(),
+                s = getComputedStyle(e);
+              return {
+                x: r.x,
+                y: r.y,
+                w: r.width,
+                h: r.height,
+                display: s.display,
+                visibility: s.visibility,
+                transform: s.transform,
+              };
+            })(),
+          })),
           errors,
           recentPaths: calls.slice(-8).map((c) => c.path),
           headings: await page.locator("h1,h2,h3,h4").allTextContents(),

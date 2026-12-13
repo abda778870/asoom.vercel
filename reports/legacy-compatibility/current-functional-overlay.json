@@ -24,8 +24,8 @@
     },
     {
       "path": "package.json",
-      "sha256": "d8426cf522b4076db69b7f20d1bd93f9dde09598694be29df0cc504e29d43c3b",
-      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained."
+      "sha256": "b415e0759a748619816ceede6ce8ff4b5295aaf5bc753779779a0af7d5dbd202",
+      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. Run every existing test with one worker to avoid competing software-rendered Chromium processes on CI; no test/assertion skipped."
     },
     {
       "path": "src/app/api/cron/archive/route.ts",

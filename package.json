@@ -8,7 +8,7 @@
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts tests/**/*.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts tests/**/*.test.ts",
     "test:e2e": "node scripts/smoke-test.mjs",
     "format": "prettier --write src tests scripts/*.mjs *.json *.mjs *.ts .github/workflows/*.yml README.md",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
