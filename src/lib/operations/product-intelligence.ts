@@ -3,7 +3,10 @@ import { operationsContext } from "./production-context";
 import type { Profile } from "../domain";
 import { productIdentity, type ProductAttributes } from "../intake/product";
 import { variantFromDetails } from "../intake/variant";
-import { observePublicLink } from "../intake/link-analysis";
+import {
+  observePublicLink,
+  type LinkObservation,
+} from "../intake/link-analysis";
 import {
   suggestSale,
   validatePricingPolicy,
@@ -186,10 +189,19 @@ export async function intelligenceHttp(
     );
     const row = r.rows[0];
     if (!row) throw Error("ITEM_NOT_FOUND");
-    const observation =
-      p.fetchLink === true && row.body.url
-        ? await observePublicLink(row.body.url)
-        : undefined;
+    let observation: LinkObservation | undefined;
+    if (p.fetchLink === true && row.body.url) {
+      try {
+        observation = await observePublicLink(row.body.url);
+      } catch {
+        observation = {
+          url: row.body.url,
+          at: new Date().toISOString(),
+          warning:
+            "التحليل الآلي مخصص لروابط SHEIN العامة؛ نستخدم البيانات المرجعية والصورة للروابط الأخرى دون جلبها.",
+        };
+      }
+    }
     // Customer-entered fields are never silently replaced by fetched data or old library prices.
     const product = { ...row.body };
     for (const key of [

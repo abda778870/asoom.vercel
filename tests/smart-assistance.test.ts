@@ -363,6 +363,19 @@ test("actual authenticated HTTP: prospective policy versions/overrides, intake s
   assert.deepEqual(after.data.orders, before.data.orders);
   assert.deepEqual(after.data.payments, before.data.payments);
   assert.ok(after.intelligence?.library[requestId + ":" + itemId]);
+  await db.query(
+    "update intake_items set body=jsonb_set(body,'{url}',$1::jsonb) where request_id=$2 and id=$3",
+    [JSON.stringify("https://example.org/product"), requestId, itemId],
+  );
+  const other = await call("intelligence/analyze", {
+    requestId,
+    itemId,
+    operationId: randomUUID(),
+    fetchLink: true,
+  });
+  assert.equal(other.r.status, 200);
+  assert.equal(other.b.proposal.unitPrice, "130.00");
+  assert.match(other.b.observation.warning, /دون جلبها/);
   result = await call("intelligence/library?q=" + encodeURIComponent("فستان"));
   assert.equal(result.b.count, 1);
   result = await call("purchase-journey");
