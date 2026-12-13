@@ -477,6 +477,9 @@ for (const width of [360, 1280]) {
       // Reapply viewport emulation after the full document reload before media-query-dependent controls.
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => innerWidth), width);
+      // These are client-side history transitions, not document navigations. Keep real pointer
+      // actionability checks, but use the explicit URL/heading/data assertions below for completion.
+      // Headless Chromium can otherwise wait on a stale scheduled navigation after reload.
       await page.bringToFront();
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
@@ -484,11 +487,11 @@ for (const width of [360, 1280]) {
       if (width === 360)
         await page
           .getByRole("button", { name: "فتح القائمة", exact: true })
-          .click();
+          .click({ noWaitAfter: true });
       await page
         .locator("aside")
         .getByRole("button", { name: "العملاء", exact: true })
-        .click();
+        .click({ noWaitAfter: true });
       // Reload can restore the old world's scroll position in headless Chromium.
       // Target the named customer's actual card and scroll it into view before a normal pointer click.
       // No forced click/evaluate-click, removed assertions or synthetic financial bypass.
@@ -502,7 +505,7 @@ for (const width of [360, 1280]) {
       await page.bringToFront();
       await customerCard
         .getByRole("button", { name: "ملف العميلة", exact: true })
-        .click();
+        .click({ noWaitAfter: true });
       await page
         .getByRole("heading", {
           name: data.customers[0].name,
@@ -521,7 +524,7 @@ for (const width of [360, 1280]) {
       );
       await page
         .getByRole("button", { name: "روابط الاستقبال", exact: true })
-        .click();
+        .click({ noWaitAfter: true });
       await page.getByLabel("العميلة", { exact: true }).waitFor();
       assert.equal(
         await page
