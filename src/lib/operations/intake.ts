@@ -1,3 +1,8 @@
+import {
+  safeProductAttributes,
+  productDescription,
+  type ProductAttributes,
+} from "../intake/product";
 import { operationsContext } from "./production-context";
 import { archiveIntakeUpload } from "./intake-archive";
 /** Customer-only intake: paged rows and resumable byte chunks, never the staff workspace. */
@@ -69,7 +74,7 @@ export async function intakeAdmin(
       );
       if (
         r.rows[0]?.customer_id !== customer.id ||
-        r.rows[0]?.state !== "draft"
+        !["draft", "submitted"].includes(r.rows[0]?.state || "")
       )
         throw Error("REQUEST_NOT_EDITABLE");
       await tx.query("delete from intake_invites where request_id=$1", [id]);
@@ -204,7 +209,12 @@ export async function intakeAdmin(
         throw Error("SUBMIT_REQUEST_FIRST");
       const selected = await tx.query<{
         id: string;
-        body: { uploadId: string; url: string; quantity: number; note: string };
+        body: ProductAttributes & {
+          uploadId: string;
+          url: string;
+          quantity: number;
+          note: string;
+        };
         pricing: { currency: string; minor: string; name: string };
         processed_quantity: number;
       }>(
@@ -218,7 +228,13 @@ export async function intakeAdmin(
       const state = workspace.rows[0].body;
       let totalMinor = BigInt(0);
       const items = [];
+      const converted: {
+        item: (typeof selected.rows)[number];
+        quantity: number;
+      }[] = [];
+      let remainingQuantity = 10000;
       for (const item of selected.rows) {
+        if (remainingQuantity === 0) break;
         let image: string | undefined;
         if (item.body.uploadId) {
           if (operationsContext()) {
@@ -242,9 +258,11 @@ export async function intakeAdmin(
           }
         }
         const quantity = Math.min(
-          10000,
+          remainingQuantity,
           item.body.quantity - item.processed_quantity,
         );
+        remainingQuantity -= quantity;
+        converted.push({ item, quantity });
         totalMinor += units(item.pricing.minor) * BigInt(quantity);
         items.push({
           name: item.pricing.name,
@@ -255,9 +273,7 @@ export async function intakeAdmin(
               currencyExponent(currency),
             ),
           ),
-          details: [item.body.note, item.body.url, "مرجع استقبال: " + item.id]
-            .filter(Boolean)
-            .join(" · "),
+          details: productDescription(item.body, item.id),
           ...(image ? { image } : {}),
         });
       }
@@ -279,15 +295,21 @@ export async function intakeAdmin(
         status: "pending",
         paymentMethod: "delivery",
       });
+      const flow = state.flows[orderId];
+      flow.products = Object.fromEntries(
+        flow.lines.map((line, index) => [
+          line.lineId,
+          {
+            ...safeProductAttributes(converted[index].item.body),
+            url: converted[index].item.body.url,
+          },
+        ]),
+      );
       state.revision++;
       await tx.query("update workspace set body=$1 where id=1", [
         JSON.stringify(state),
       ]);
-      for (const row of selected.rows) {
-        const quantity = Math.min(
-          10000,
-          row.body.quantity - row.processed_quantity,
-        );
+      for (const { item: row, quantity } of converted) {
         await tx.query(
           "update intake_items set order_id=$1,processed_quantity=processed_quantity+$4 where request_id=$2 and id=$3",
           [orderId, requestId, row.id, quantity],
@@ -320,6 +342,13 @@ export async function intakeAdmin(
     return reply(result);
   }
   if (path === "requests" && request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    const cursor = Number(params.get("cursor") || 0);
+    if (!Number.isSafeInteger(cursor) || cursor < 0)
+      throw Error("INVALID_CURSOR");
+    const customerId = params.get("customerId")
+      ? identifier(params.get("customerId"))
+      : null;
     const rows = await db.query<{
       id: string;
       customer_id: string;
@@ -328,11 +357,13 @@ export async function intakeAdmin(
       created_at: string;
       submitted_at: string | null;
     }>(
-      `select r.id,r.customer_id,r.state,r.created_at,r.submitted_at,(select count(*)::int from intake_items i where i.request_id=r.id) as count from intake_requests r order by r.created_at desc limit 50`,
+      `select r.id,r.customer_id,r.state,r.created_at,r.submitted_at,(select count(*)::int from intake_items i where i.request_id=r.id) as count from intake_requests r where ($1::text is null or r.customer_id::text=$1::text) order by r.created_at desc,r.id desc limit 51 offset $2`,
+      [customerId, cursor],
     );
     const state = await readState();
     return reply({
-      requests: rows.rows.map((r) => ({
+      nextCursor: rows.rows.length > 50 ? cursor + 50 : null,
+      requests: rows.rows.slice(0, 50).map((r) => ({
         ...r,
         customerName:
           state.data.customers.find((c) => c.id === r.customer_id)?.name ||
@@ -357,8 +388,33 @@ export async function intakeAdmin(
     const input = await body(request),
       id = identifier(input.requestId);
     await db.transaction(async (tx) => {
+      await tx.query("select id from intake_requests where id=$1 for update", [
+        id,
+      ]);
       await tx.query("delete from intake_invites where request_id=$1", [id]);
       await tx.query("delete from intake_sessions where request_id=$1", [id]);
+      await tx.query(
+        "delete from customer_sessions where order_id in(select order_id from intake_allocations where request_id=$1)",
+        [id],
+      );
+      const allocations = await tx.query<{ order_id: string }>(
+        "select distinct order_id from intake_allocations where request_id=$1",
+        [id],
+      );
+      if (allocations.rows.length) {
+        const state = (
+          await tx.query<{ body: State }>(
+            "select body from workspace where id=1 for update",
+          )
+        ).rows[0].body;
+        state.customerLinks = state.customerLinks?.filter(
+          (l) => !allocations.rows.some((a) => a.order_id === l.orderId),
+        );
+        state.revision++;
+        await tx.query("update workspace set body=$1 where id=1", [
+          JSON.stringify(state),
+        ]);
+      }
       await tx.query(
         "insert into audit(actor,action,target) values($1,$2,$3)",
         [actor.id, "intake.revoke", id],
@@ -393,6 +449,23 @@ async function intakePage(request: Request, id: string, admin = false) {
     "select seq,id,body,pricing,order_id,processed_quantity from intake_items where request_id=$1 and seq>$2 order by seq limit 25",
     [id, cursor],
   );
+  const orderCursor = Number(
+    new URL(request.url).searchParams.get("ordersCursor") || 0,
+  );
+  if (!Number.isSafeInteger(orderCursor) || orderCursor < 0)
+    throw Error("INVALID_CURSOR");
+  const allocations = await db.query<{ order_id: string }>(
+    "select distinct order_id from intake_allocations where request_id=$1 order by order_id limit 26 offset $2",
+    [id, orderCursor],
+  );
+  const owned = allocations.rows
+    .slice(0, 25)
+    .map((a) =>
+      state.data.orders.find(
+        (o) => o.id === a.order_id && o.customerId === r.customer_id,
+      ),
+    )
+    .filter((o): o is NonNullable<typeof o> => !!o);
   const count = await db.query<{ count: number }>(
     "select count(*)::int as count from intake_items where request_id=$1",
     [id],
@@ -402,6 +475,20 @@ async function intakePage(request: Request, id: string, admin = false) {
     customerName: customer?.name || "العميلة",
     state: r.state,
     count: count.rows[0].count,
+    ordersNextCursor: allocations.rows.length > 25 ? orderCursor + 25 : null,
+    orders: owned.map((o) => ({
+      id: o.id,
+      number: o.number,
+      status: o.status,
+      approved: !!state.flows[o.id]?.approved,
+      total:
+        moneyToDecimal(
+          state.flows[o.id]?.price.netTotal || exact(o.currency, o.total),
+          currencyExponent(o.currency),
+        ) +
+        " " +
+        o.currency,
+    })),
     items: items.rows.map((i) => ({
       id: i.id,
       ...i.body,
@@ -509,6 +596,46 @@ export async function intakeCustomer(request: Request, segments: string[]) {
     ]);
     return reply({ confirmed: true }, 200, {
       "Set-Cookie": `${COOKIE}=; HttpOnly; Path=/api/operations/intake/customer; Max-Age=0${cookieAttributes(request)}`,
+    });
+  }
+  if (path === "open-order" && request.method === "POST") {
+    const p = await body(request),
+      orderId = identifier(p.orderId);
+    return db.transaction(async (tx) => {
+      await tx.query("select id from intake_requests where id=$1 for update", [
+        id,
+      ]);
+      const active = await tx.query(
+        "select 1 from intake_sessions where token_hash=$1 and request_id=$2 and expires_at>$3",
+        [hash(token), id, Date.now()],
+      );
+      if (!active.rows.length) throw Error("UNAUTHORIZED");
+      const allowed = await tx.query<{ customer_id: string }>(
+        "select r.customer_id from intake_requests r join intake_allocations a on a.request_id=r.id where r.id=$1 and a.order_id=$2 limit 1",
+        [id, orderId],
+      );
+      const state = (
+        await tx.query<{ body: State }>("select body from workspace where id=1")
+      ).rows[0].body;
+      const order = state.data.orders.find(
+        (o) =>
+          o.id === orderId && o.customerId === allowed.rows[0]?.customer_id,
+      );
+      if (!order || !state.flows[order.id]?.approved)
+        throw Error("APPROVED_OWN_ORDER_REQUIRED");
+      const orderToken = randomBytes(32).toString("hex"),
+        csrf = randomBytes(32).toString("hex");
+      await tx.query(
+        "insert into customer_sessions(token_hash,csrf,order_id,expires_at) values($1,$2,$3,$4)",
+        [hash(orderToken), csrf, order.id, Date.now() + 28800000],
+      );
+      await tx.query(
+        "insert into audit(actor,action,target) values($1,$2,$3)",
+        ["intake-customer", "intake.order-session.opened", order.id],
+      );
+      return reply({ path: "/development/request" }, 200, {
+        "Set-Cookie": `asoom_local_customer=${orderToken}; HttpOnly; Path=/api/operations/customer; Max-Age=28800${cookieAttributes(request)}`,
+      });
     });
   }
   // Lock the intake request around every mutation, so final submit cannot race new products/chunks.
@@ -684,6 +811,7 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         if (!u.rows.length) throw Error("UPLOAD_INCOMPLETE");
       }
       const payload = {
+        ...safeProductAttributes(p),
         url,
         uploadId: upload,
         quantity,
@@ -704,7 +832,12 @@ export async function intakeCustomer(request: Request, segments: string[]) {
           previous.url !== url ||
           previous.uploadId !== upload ||
           previous.quantity !== quantity ||
-          previous.note !== payload.note
+          previous.note !== payload.note ||
+          JSON.stringify(
+            safeProductAttributes(
+              previous as unknown as Record<string, unknown>,
+            ),
+          ) !== JSON.stringify(safeProductAttributes(payload))
         )
           throw Error("ITEM_REUSED");
       }
@@ -713,6 +846,71 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         [item, id, JSON.stringify(payload)],
       );
       return reply({ confirmed: true, id: item });
+    }
+    if (segments[0] === "item" && segments[1] && request.method === "PUT") {
+      const itemId = identifier(segments[1]),
+        p = await body(request);
+      const row = await tx.query<{ body: Record<string, unknown> }>(
+        "select body from intake_items where request_id=$1 and id=$2 for update",
+        [id, itemId],
+      );
+      const previous = row.rows[0]?.body;
+      if (!previous) throw Error("ITEM_NOT_FOUND");
+      const revision = Number(previous.revision || 0);
+      const quantity = Number(p.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000)
+        throw Error("INVALID_QUANTITY");
+      const url = productLink(p.url);
+      if (!url && !previous.uploadId) throw Error("PHOTO_OR_LINK_REQUIRED");
+      const payload = {
+        ...previous,
+        ...safeProductAttributes(p),
+        url,
+        quantity,
+        note: typeof p.note === "string" ? p.note.slice(0, 2000) : "",
+        revision: revision + 1,
+      };
+      if (p.expectedRevision !== revision) {
+        // A lost response may be retried, but a changed/stale edit must never overwrite.
+        const same =
+          previous.url === payload.url &&
+          previous.quantity === payload.quantity &&
+          previous.note === payload.note &&
+          JSON.stringify(safeProductAttributes(previous)) ===
+            JSON.stringify(safeProductAttributes(payload));
+        if (p.expectedRevision === revision - 1 && same)
+          return reply({ confirmed: true, revision });
+        throw Error("ITEM_CHANGED_REFRESH_REQUIRED");
+      }
+      await tx.query(
+        "update intake_items set body=$1 where request_id=$2 and id=$3",
+        [JSON.stringify(payload), id, itemId],
+      );
+      await tx.query(
+        "insert into audit(actor,action,target) values($1,$2,$3)",
+        ["intake-customer", "intake.item.updated", itemId],
+      );
+      return reply({ confirmed: true, revision: revision + 1 });
+    }
+    if (segments[0] === "item" && segments[1] && request.method === "DELETE") {
+      const itemId = identifier(segments[1]),
+        p = await body(request);
+      const row = await tx.query<{ body: Record<string, unknown> }>(
+        "select body from intake_items where request_id=$1 and id=$2 for update",
+        [id, itemId],
+      );
+      if (!row.rows[0]) return reply({ confirmed: true });
+      if (p.expectedRevision !== Number(row.rows[0].body.revision || 0))
+        throw Error("ITEM_CHANGED_REFRESH_REQUIRED");
+      await tx.query("delete from intake_items where request_id=$1 and id=$2", [
+        id,
+        itemId,
+      ]);
+      await tx.query(
+        "insert into audit(actor,action,target) values($1,$2,$3)",
+        ["intake-customer", "intake.item.removed", itemId],
+      );
+      return reply({ confirmed: true });
     }
     if (path === "submit" && request.method === "POST") {
       const count = await tx.query<{ n: number }>(

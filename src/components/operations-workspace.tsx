@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ViewProps } from "./sales-app";
+import CopyShare from "./copy-share";
 import { Badge, Empty, Modal } from "./ui";
 import {
   canManageWork,
@@ -107,12 +108,15 @@ export default function OperationsWorkspace(
   props: ViewProps & {
     port?: OperationsPort;
     initialSection?: OperationSection;
+    initialOrderId?: string;
   },
 ) {
   const { data, profile, open, port } = props;
   const [text, setText] = useState("");
   const [filter, setFilter] = useState("all");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(
+    props.initialOrderId || null,
+  );
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [section, setSection] = useState<OperationSection>(
     props.initialSection || "overview",
@@ -712,22 +716,33 @@ function EnginePanelContent({
       </div>
       <p>{panel.summary}</p>
       {message && (
-        <p role="status" className="ops-note">
-          <Check size={16} />
-          {message}
+        <div className="ops-note">
+          <p role="status">
+            <Check size={16} />
+            {message}
+          </p>
           {message.match(/\/development\/request#token=[a-f0-9-]+/) && (
-            <a
-              className="btn secondary"
-              href={
-                message.match(/\/development\/request#token=[a-f0-9-]+/)![0]
+            <CopyShare
+              text={
+                new URL(
+                  message.match(/\/development\/request#token=[a-f0-9-]+/)![0],
+                  location.origin,
+                ).href
               }
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              فتح مساحة العميل الخاصة
-            </a>
+              label="نسخ رابط العميلة الخاص"
+              share
+              privateLink
+            />
           )}
-        </p>
+          {message.match(/صالح لخمس دقائق ولمرة واحدة: ([a-f0-9-]+)/) && (
+            <CopyShare
+              text={
+                message.match(/صالح لخمس دقائق ولمرة واحدة: ([a-f0-9-]+)/)![1]
+              }
+              label="نسخ رمز الإقران"
+            />
+          )}
+        </div>
       )}
       <div className="ops-facts">
         {panel.facts.map((fact, index) => (
@@ -742,6 +757,13 @@ function EnginePanelContent({
               <span>{record.status}</span>
             </div>
             <p>{record.detail}</p>
+            {record.evidenceId && (
+              <ProofEvidence
+                port={port}
+                orderId={orderId}
+                imageId={record.evidenceId}
+              />
+            )}
           </article>
         ))}
       </div>
@@ -929,5 +951,72 @@ function ActionDialog({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Fetch via the existing authorized port; never put the original admin bearer token in a URL. */
+function ProofEvidence({
+  port,
+  orderId,
+  imageId,
+}: {
+  port: OperationsPort;
+  orderId: string;
+  imageId: string;
+}) {
+  const [url, setUrl] = useState(""),
+    [error, setError] = useState(""),
+    [requested, setRequested] = useState(false);
+  useEffect(() => {
+    if (!requested || !port.readEvidence) return;
+    const controller = new AbortController();
+    let objectUrl = "";
+    port
+      .readEvidence(orderId, imageId, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError("تعذر تحميل صورة الإثبات الخاصة؛ لم تُسجل دفعة من فتحها.");
+          setRequested(false);
+        }
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [requested, port, orderId, imageId]);
+  return (
+    <div>
+      {error && <p role="status">{error}</p>}
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer">
+          <img
+            src={url}
+            alt="صورة إثبات الحوالة — للمراجعة وليست دفعة معتمدة"
+            style={{
+              width: 220,
+              maxWidth: "100%",
+              height: 220,
+              objectFit: "contain",
+            }}
+          />
+        </a>
+      ) : (
+        <button
+          className="btn secondary"
+          disabled={requested || !port.readEvidence}
+          onClick={() => {
+            setError("");
+            setRequested(true);
+          }}
+        >
+          {requested ? "تحميل الإثبات الخاص…" : "عرض صورة الإثبات الخاصة"}
+        </button>
+      )}
+    </div>
   );
 }

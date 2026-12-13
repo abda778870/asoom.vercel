@@ -11,6 +11,7 @@ const config = [
       "node_modules/**",
       ".arena/**",
       ".cache/**",
+      "public/ocr-assets/**", // Generated, locked upstream OCR runtime; not application source.
       "next-env.d.ts",
     ],
   },

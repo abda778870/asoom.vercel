@@ -1,7 +1,11 @@
+import { operationsContext } from "./production-context";
+import { customerWalletBalance } from "./advanced";
+import { variantFromDetails } from "../intake/variant";
+import { units } from "../v2/exact-money";
 import { randomBytes } from "node:crypto";
 import { body, reply, sameOrigin, cookieAttributes } from "./http";
 import { operationsDb, hash, readState, transact, type State } from "./store";
-import { getOrder, display, submitCustomerProof, text } from "./service";
+import { getOrder, display, submitCustomerProof, text, exact } from "./service";
 import { money } from "../v2/exact-money";
 import type { Profile } from "../domain";
 const COOKIE = "asoom_local_customer";
@@ -59,6 +63,41 @@ export async function customerHttp(request: Request, segments: string[]) {
   const state = await readState();
   const { order, flow } = getOrder(state, session.order_id);
   const customer = state.data.customers.find((c) => c.id === order.customerId);
+  if (segments[0] === "product-image" && request.method === "GET") {
+    if (!/^(0|[1-9]\d*)$/.test(segments[1] || "")) throw Error("INVALID_IMAGE");
+    const image = (flow.document?.order || order).items?.[Number(segments[1])]
+      ?.image;
+    if (!image) return reply({ error: "NOT_FOUND" }, 404);
+    if (operationsContext()) {
+      const { connection } = await (
+        await import("../telegram-settings")
+      ).readTelegramSettings();
+      if (!connection) throw Error("ORIGINAL_TELEGRAM_ARCHIVE_REQUIRED");
+      return (await import("./customer-image")).confirmedCustomerImage(
+        db,
+        image,
+        connection,
+      );
+    }
+    const bytes = await db.query<{ bytes: Uint8Array }>(
+      "select bytes from private_media where path=$1",
+      [image],
+    );
+    if (!bytes.rows[0]) return reply({ error: "NOT_FOUND" }, 404);
+    return new Response(Buffer.from(bytes.rows[0].bytes), {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+  const paidMinor = state.data.payments
+    .filter((p) => p.orderId === order.id)
+    .reduce(
+      (n, p) => n + units(exact(order.currency, p.amount).minor),
+      BigInt(0),
+    );
   if (path === "request" && request.method === "GET")
     return reply({
       csrf: session.csrf,
@@ -68,11 +107,47 @@ export async function customerHttp(request: Request, segments: string[]) {
       product: order.product,
       quantity: order.quantity,
       total: display(flow.price.netTotal),
+      paidAmount: display(money(order.currency, paidMinor)),
+      remainingAmount: display(
+        money(
+          order.currency,
+          units(flow.price.netTotal.minor) > paidMinor
+            ? units(flow.price.netTotal.minor) - paidMinor
+            : BigInt(0),
+        ),
+      ),
+      wallet: display(
+        customerWalletBalance(state, order.customerId, order.currency),
+      ),
+      discount: display(flow.price.discountTotal),
       invoiceApproved: flow.approved,
-      lines: flow.price.lines.map((l) => ({
+      lines: flow.price.lines.map((l, index) => ({
         name: flow.lines.find((x) => x.lineId === l.lineId)!.name,
         quantity: l.quantity,
         total: display(l.net),
+        discount: display(
+          money(
+            order.currency,
+            units(l.lineDiscount.minor) + units(l.invoiceDiscountShare.minor),
+          ),
+        ),
+        size:
+          (
+            flow.products?.[l.lineId] ||
+            variantFromDetails(
+              order.items?.[index]?.details || order.details || "",
+            )
+          ).size || "",
+        color:
+          (
+            flow.products?.[l.lineId] ||
+            variantFromDetails(
+              order.items?.[index]?.details || order.details || "",
+            )
+          ).color || "",
+        ...((flow.document?.order || order).items?.[index]?.image
+          ? { imageUrl: "/api/operations/customer/product-image/" + index }
+          : {}),
       })),
       payments: state.data.payments
         .filter((p) => p.orderId === order.id)
@@ -85,11 +160,20 @@ export async function customerHttp(request: Request, segments: string[]) {
         reference: t.reference,
         state: t.state,
         amount: display(t.amount),
+        ...(flow.transferProofs?.[t.id]
+          ? {
+              imageUrl:
+                "/api/operations/customer/proof-image/" +
+                flow.transferProofs[t.id],
+            }
+          : {}),
       })),
       parcels: flow.parcels.map((p) => ({
         quantity: p.quantity,
         delivered: p.deliveredQuantity,
         stage: p.stage,
+        carrier: p.carrier || "",
+        tracking: p.tracking || "",
       })),
       returns: flow.returns.map((r) => ({
         quantity: r.quantity,
@@ -97,6 +181,22 @@ export async function customerHttp(request: Request, segments: string[]) {
         amount: display(money(order.currency, BigInt(r.amountMinor))),
       })),
     });
+  if (segments[0] === "proof-image" && segments.length === 2) {
+    const media = await import("./proof-media");
+    if (request.method === "GET")
+      return media.proofImageResponse(state, order.id, segments[1]);
+    if (request.method === "POST") {
+      if (!flow.approved) throw Error("INVOICE_NOT_APPROVED");
+      return reply(
+        await media.saveCustomerProofImage(
+          request,
+          order.id,
+          segments[1],
+          order.customerId,
+        ),
+      );
+    }
+  }
   if (path === "proof" && request.method === "POST") {
     const input = await body(request);
     const actor: Profile = {

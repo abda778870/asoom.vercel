@@ -9,18 +9,46 @@ interface RequestView {
   product: string;
   quantity: number;
   total: string;
+  paidAmount?: string;
+  remainingAmount?: string;
+  wallet?: string;
+  discount?: string;
   invoiceApproved: boolean;
   csrf: string;
-  lines: { name: string; quantity: number; total: string }[];
+  lines: {
+    name: string;
+    quantity: number;
+    total: string;
+    discount?: string;
+    imageUrl?: string;
+    size?: string;
+    color?: string;
+  }[];
   payments: { amount: number; currency: string; at: string }[];
-  transfers: { reference: string; state: string; amount: string }[];
-  parcels: { quantity: number; delivered: number; stage: string }[];
+  transfers: {
+    reference: string;
+    state: string;
+    amount: string;
+    imageUrl?: string;
+  }[];
+  parcels: {
+    quantity: number;
+    delivered: number;
+    stage: string;
+    carrier?: string;
+    tracking?: string;
+  }[];
   returns: { quantity: number; state: string; amount: string }[];
 }
 export default function IntegratedCustomer() {
   const [data, setData] = useState<RequestView | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const proofUpload = useRef<{
+    file: File;
+    id: string;
+    confirmed: boolean;
+  } | null>(null);
   const started = useRef(false),
     csrf = useRef(""),
     pending = useRef<{ fingerprint: string; operationId: string } | null>(null);
@@ -34,10 +62,15 @@ export default function IntegratedCustomer() {
       credentials: "same-origin",
       cache: "no-store",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type":
+          body instanceof File
+            ? "application/octet-stream"
+            : "application/json",
         "X-ASOOM-CSRF": csrf.current,
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : { body: body instanceof File ? body : JSON.stringify(body) }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "تعذر تأكيد العملية.");
@@ -78,7 +111,8 @@ export default function IntegratedCustomer() {
       <header>
         <Brand />
         <p>
-          مساحتك الخاصة — معاينة تكامل معزولة، دون بيانات أو مدفوعات حقيقية.
+          مساحتك الخاصة لمتابعة الطلب والفاتورة والشحن. إثبات التحويل ينتظر
+          مراجعة الإدارة ولا يؤكد الدفع.
         </p>
       </header>
       {message && <p role="status">{message}</p>}
@@ -140,16 +174,50 @@ export default function IntegratedCustomer() {
             <h2>فاتورتك وبنودك</h2>
             {data.lines.map((line, index) => (
               <article key={index}>
+                {line.imageUrl && (
+                  <img
+                    src={line.imageUrl}
+                    alt={line.name}
+                    loading="lazy"
+                    style={{
+                      width: 160,
+                      maxWidth: "100%",
+                      height: 180,
+                      objectFit: "contain",
+                    }}
+                  />
+                )}
                 <h3>{line.name}</h3>
+                {(line.size || line.color) && (
+                  <p>
+                    المقاس: {line.size || "غير محدد"} · اللون:{" "}
+                    {line.color || "غير محدد"}
+                  </p>
+                )}
+                {line.discount && (
+                  <p>الخصم المثبت لهذا البند: {line.discount}</p>
+                )}
                 <p>
                   الكمية {line.quantity} · {line.total}
                 </p>
               </article>
             ))}
-            <button onClick={() => window.print()}>طباعة ملخص طلبك</button>
+            <p>إجمالي الخصم: {data.discount || "لا خصم مثبت"}</p>
+            <p>
+              المدفوع: {data.paidAmount} · المتبقي: {data.remainingAmount}
+            </p>
+            <button onClick={() => window.print()}>
+              طباعة ملخص طلبك أو حفظ PDF
+            </button>
           </section>
           <section className="customer-request-summary">
-            <h2>التحصيل والمراجعة</h2>
+            <h2>التحصيل والمحفظة</h2>
+            {data.wallet && (
+              <p>
+                رصيد محفظتك بعملة هذا الطلب: {data.wallet} — مستقل عن إجمالي
+                التحصيل والمتبقي.
+              </p>
+            )}
             {data.payments.length ? (
               data.payments.map((p, index) => (
                 <p key={index}>
@@ -164,11 +232,17 @@ export default function IntegratedCustomer() {
               <p key={index}>
                 مرجع {t.reference} · {t.amount} ·{" "}
                 {t.state === "approved" ? "معتمد" : "بانتظار مراجعة الإدارة"}
+                {t.imageUrl && (
+                  <a href={t.imageUrl} target="_blank" rel="noreferrer">
+                    {" "}
+                    · مشاهدة صورة الإثبات الخاصة
+                  </a>
+                )}
               </p>
             ))}
           </section>
           <section className="customer-request-summary">
-            <h2>إرسال مرجع حوالة للمراجعة</h2>
+            <h2>إرسال إثبات حوالة للمراجعة</h2>
             <p>
               هذا إثبات بيانات فقط وليس دفعة معتمدة، ولا يغيّر حالة التحصيل
               تلقائيًا.
@@ -178,10 +252,14 @@ export default function IntegratedCustomer() {
               onSubmit={async (event) => {
                 event.preventDefault();
                 if (busy) return;
-                const values = Object.fromEntries(
-                  new FormData(event.currentTarget),
-                );
-                const fingerprint = JSON.stringify(values);
+                const form = event.currentTarget;
+                const formData = new FormData(form);
+                formData.delete("proofImage");
+                const values = Object.fromEntries(formData);
+                const fingerprint = JSON.stringify({
+                  ...values,
+                  proofImageId: proofUpload.current?.id,
+                });
                 if (pending.current?.fingerprint !== fingerprint)
                   pending.current = {
                     fingerprint,
@@ -190,15 +268,28 @@ export default function IntegratedCustomer() {
                 setBusy(true);
                 setMessage("");
                 try {
+                  const upload = proofUpload.current;
+                  if (upload && !upload.confirmed) {
+                    const saved = await api<{
+                      confirmed: boolean;
+                      imageId: string;
+                    }>("proof-image/" + upload.id, "POST", upload.file);
+                    if (saved.confirmed !== true || saved.imageId !== upload.id)
+                      throw Error("لم يؤكد الخادم حفظ الصورة الخاصة.");
+                    upload.confirmed = true;
+                  }
                   const result = await api<{
                     confirmed: true;
                     message: string;
                   }>("proof", "POST", {
                     ...values,
+                    ...(upload ? { proofImageId: upload.id } : {}),
                     operationId: pending.current.operationId,
                   });
                   setMessage(result.message);
                   pending.current = null;
+                  proofUpload.current = null;
+                  form.reset();
                   await load();
                 } catch (error) {
                   setMessage(
@@ -233,6 +324,32 @@ export default function IntegratedCustomer() {
                     pattern="[0-9]+(\.[0-9]+)?"
                   />
                 </label>
+                <label>
+                  صورة الحوالة (اختيارية، JPG / PNG / WebP، حتى 2MB)
+                  <input
+                    type="file"
+                    name="proofImage"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      if (file && file.size > 2 * 1024 * 1024) {
+                        setMessage(
+                          "الصورة أكبر من 2MB؛ اختاري نسخة أصغر واضحة.",
+                        );
+                        e.currentTarget.value = "";
+                        proofUpload.current = null;
+                        return;
+                      }
+                      proofUpload.current = file
+                        ? { file, id: crypto.randomUUID(), confirmed: false }
+                        : null;
+                    }}
+                  />
+                </label>
+                <p>
+                  تظل الصورة خاصة بطلبك وبالإدارة المخولة. حفظ الصورة لا يعتمد
+                  أي دفعة؛ تُحفظ مراجع الأرشيف بعد تأكيده فقط.
+                </p>
                 <button type="submit">إرسال للمراجعة</button>
               </fieldset>
             </form>
@@ -248,6 +365,8 @@ export default function IntegratedCustomer() {
                     : p.stage === "in-parcel"
                       ? "معبأ وفي المتابعة"
                       : "قيد التجهيز"}
+                  {p.carrier && <> · الناقل: {p.carrier}</>}
+                  {p.tracking && <> · رقم التتبع: {p.tracking}</>}
                 </p>
               ))
             ) : (

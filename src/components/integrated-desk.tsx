@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { formatExact } from "@/lib/operations/format-exact";
+import CopyShare from "./copy-share";
+import type { ProductAttributes } from "@/lib/intake/product";
 import type { AppData, Profile } from "@/lib/domain";
 import type { OperationAction } from "@/lib/operations-ui";
 import type { advancedPanel } from "@/lib/operations/advanced";
@@ -16,7 +19,7 @@ type IntakePage = {
   state: string;
   customerName: string;
   count: number;
-  items: {
+  items: (Partial<ProductAttributes> & {
     id: string;
     imageUrl?: string;
     url: string;
@@ -25,7 +28,7 @@ type IntakePage = {
     orderId?: string;
     processedQuantity?: number;
     pricing?: { currency: string; minor: string; name: string };
-  }[];
+  })[];
   nextCursor: number | null;
 };
 type Scheduled = {
@@ -49,27 +52,46 @@ export default function IntegratedDesk({
   reload,
   production = false,
   view = "all",
+  customerId,
+  focus,
+  initialOrderId,
 }: {
   data: AppData;
   profile: Profile;
   reload: () => Promise<void>;
   production?: boolean;
   view?: "all" | "intake" | "finance" | "advisor";
+  customerId?: string;
+  focus?: string;
+  initialOrderId?: string;
 }) {
   const [inbox, setInbox] = useState<Inbox>([]),
-    [customer, setCustomer] = useState(data.customers[0]?.id || ""),
+    [customer, setCustomer] = useState(
+      customerId || data.customers[0]?.id || "",
+    ),
     [invite, setInvite] = useState<{
       path: string;
+      requestId: string;
       phone: string;
       customerName: string;
     } | null>(null),
     [request, setRequest] = useState<IntakePage | null>(null),
-    [order, setOrder] = useState(data.orders[0]?.id || ""),
+    [order, setOrder] = useState(
+      initialOrderId ||
+        data.orders.find((o) => !customerId || o.customerId === customerId)
+          ?.id ||
+        "",
+    ),
     [panel, setPanel] = useState<Panel | null>(null),
     [action, setAction] = useState<OperationAction | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [schedules, setSchedules] = useState<Scheduled | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState(
+    view === "advisor" ? "opportunity." : "wallet.",
+  );
+  const activeGroup = focus || selectedGroup;
+  const [preview, setPreview] = useState<IntakePage | null>(null);
   const csrf = useRef(""),
     pending = useRef<{ fingerprint: string; operationId: string } | null>(null);
   async function api<T>(
@@ -93,15 +115,26 @@ export default function IntegratedDesk({
     if (!r.ok) throw Error(p.error || "تعذر التأكيد.");
     return p;
   }
-  async function refresh() {
+  const [inboxCursor, setInboxCursor] = useState(0),
+    [inboxNext, setInboxNext] = useState<number | null>(null);
+  async function refresh(cursor = inboxCursor) {
     if (!production) {
       const workspace = await api<{ csrf: string }>("workspace");
       csrf.current = workspace.csrf;
     }
-    setInbox(
-      (await api<{ requests: Inbox }>("intake/admin/requests")).requests,
-    );
-    setSchedules(await api<Scheduled>("schedules"));
+    if (view === "intake" || view === "all") {
+      const params = new URLSearchParams();
+      if (customerId) params.set("customerId", customerId);
+      if (cursor) params.set("cursor", String(cursor));
+      const result = await api<{ requests: Inbox; nextCursor?: number | null }>(
+        "intake/admin/requests" + (params.size ? "?" + params : ""),
+      );
+      setInbox(result.requests);
+      setInboxNext(result.nextCursor ?? null);
+      setInboxCursor(cursor);
+    }
+    if (view === "advisor" || view === "all")
+      setSchedules(await api<Scheduled>("schedules"));
   }
   async function loadPanel(id = order) {
     if (!id) return;
@@ -111,7 +144,7 @@ export default function IntegratedDesk({
     if (profile.role === "admin") refresh().catch((e) => setMessage(e.message));
   }, [profile.id]);
   useEffect(() => {
-    if (profile.role === "admin" && order)
+    if (view !== "intake" && profile.role === "admin" && order)
       loadPanel(order).catch((e) => setMessage(e.message));
   }, [order, profile.id]);
   if (profile.role !== "admin") return null;
@@ -141,10 +174,21 @@ export default function IntegratedDesk({
     ["campaign.", "A5 الحملات والقياس"],
   ];
   return (
-    <section className="operations-workspace" aria-label="استكمال التشغيل">
+    <section
+      className="operations-workspace operations-desk"
+      aria-label="استكمال التشغيل"
+    >
       <section className="panel ops-intro">
         <div>
-          <h2>استقبال طلبات العميلات والعمليات المتقدمة</h2>
+          <h2>
+            {view === "intake"
+              ? "روابط العميلات ومراجعة الوارد"
+              : view === "finance"
+                ? "الأرصدة والتسويات"
+                : view === "advisor"
+                  ? "قرارات مبنية على البيانات"
+                  : "استكمال التشغيل"}
+          </h2>
           <p>
             مساحة الإدارة فقط؛ العميلة تستخدم رابطها المنفصل ولا ترى لوحة العمل
             أو تكاليف المورد. الحفظ والتدقيق على الخادم.
@@ -176,14 +220,17 @@ export default function IntegratedDesk({
             <label>
               العميلة
               <select
+                aria-label="العميلة"
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
               >
-                {data.customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {data.customers
+                  .filter((c) => !customerId || c.id === customerId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
             </label>
             <button
@@ -208,14 +255,19 @@ export default function IntegratedDesk({
                   {invite.customerName} — صلاحية الفتح الأول سبعة أيام، والجلسة
                   سبعة أيام. الرابط سري.
                 </p>
-                <a
+                <button
                   className="btn secondary"
-                  href={invite.path}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  disabled={busy}
+                  onClick={() =>
+                    void task(async () =>
+                      setPreview(
+                        await api("intake/admin/request/" + invite.requestId),
+                      ),
+                    )
+                  }
                 >
-                  فتح بوابة العميلة
-                </a>
+                  معاينة طلب العميلة دون استهلاك الرابط
+                </button>
                 <button
                   className="btn secondary"
                   onClick={async () => {
@@ -226,13 +278,27 @@ export default function IntegratedDesk({
                       setMessage("نُسخ الرابط الخاص.");
                     } catch {
                       setMessage(
-                        "تعذر النسخ؛ استخدمي زر فتح البوابة ثم انسخي العنوان قبل فتحه لأول مرة.",
+                        "تعذر النسخ؛ يمكنك تحديد الرابط المعروض أدناه ونسخه يدويًا.",
                       );
                     }
                   }}
                 >
                   نسخ الرابط الكامل للهاتف
                 </button>
+                <details>
+                  <summary>إظهار الرابط للنسخ اليدوي</summary>
+                  <input
+                    aria-label="الرابط الخاص"
+                    readOnly
+                    value={
+                      typeof location !== "undefined"
+                        ? new URL(invite.path, location.origin).href
+                        : invite.path
+                    }
+                    dir="ltr"
+                    style={{ width: "100%" }}
+                  />
+                </details>
                 <button
                   className="btn primary"
                   onClick={async () => {
@@ -260,6 +326,41 @@ export default function IntegratedDesk({
               </div>
             )}
           </section>
+          {preview && (
+            <section
+              className="panel purchase-helper"
+              aria-label="معاينة العميلة الآمنة"
+            >
+              <h3>معاينة {preview.customerName}</h3>
+              <p>
+                معاينة إدارية للبيانات التي أرسلتها العميلة؛ لم نفتح رمزها ولم
+                نستهلك الرابط. لا تظهر هنا تكاليف المورد أو التسعير الإداري.
+              </p>
+              {preview.items.map((i) => (
+                <article className="intake-reference" key={i.id}>
+                  {i.imageUrl && (
+                    <PrivateIntakeImage
+                      url={i.imageUrl}
+                      production={production}
+                    />
+                  )}
+                  <h4>{i.name || "منتج"}</h4>
+                  <p>
+                    المقاس: {i.size || "غير محدد"} · اللون:{" "}
+                    {i.color || "غير محدد"} · الكمية: {i.quantity}
+                  </p>
+                  <p>{i.note}</p>
+                </article>
+              ))}
+              {!preview.items.length && <p>لم تضف العميلة منتجات بعد.</p>}
+              <button
+                className="btn secondary"
+                onClick={() => setPreview(null)}
+              >
+                إغلاق المعاينة
+              </button>
+            </section>
+          )}
           <section className="panel">
             <h3>الطلبات الواردة من بوابة العميلة</h3>
             {!inbox.length && <p>لم تُنشأ طلبات استقبال بعد.</p>}
@@ -287,7 +388,7 @@ export default function IntegratedDesk({
                 >
                   عرض الطلب الوارد
                 </button>
-                {r.state === "draft" && (
+                {["draft", "submitted"].includes(r.state) && (
                   <button
                     className="btn secondary"
                     disabled={busy}
@@ -303,7 +404,9 @@ export default function IntegratedDesk({
                       })
                     }
                   >
-                    رابط استكمال لنفس الطلب
+                    {r.state === "draft"
+                      ? "رابط استكمال لنفس الطلب"
+                      : "تجديد رابط متابعة الطلب والفواتير"}
                   </button>
                 )}
                 <button
@@ -324,6 +427,24 @@ export default function IntegratedDesk({
                 </button>
               </article>
             ))}
+            <div className="ops-actions">
+              <button
+                className="btn secondary"
+                disabled={busy || inboxCursor === 0}
+                onClick={() =>
+                  void task(() => refresh(Math.max(0, inboxCursor - 50)))
+                }
+              >
+                الوارد السابق
+              </button>
+              <button
+                className="btn secondary"
+                disabled={busy || inboxNext === null}
+                onClick={() => void task(() => refresh(inboxNext!))}
+              >
+                المزيد من طلبات الاستقبال
+              </button>
+            </div>
             {request && (
               <div>
                 <h4>
@@ -349,8 +470,34 @@ export default function IntegratedDesk({
                       </a>
                     )}
                     <p>
+                      {i.name && <strong>{i.name} · </strong>}
+                      {i.size && <>المقاس: {i.size} · </>}
+                      {i.color && <>اللون: {i.color} · </>}
                       {i.note} · الكمية {i.quantity}
                     </p>
+                    {i.referencePrice && (
+                      <p>
+                        سعر مرجعي غير معتمد: {i.referencePrice}{" "}
+                        {i.referenceCurrency || "عملة غير محددة"}
+                      </p>
+                    )}
+                    {i.extraction && (
+                      <details>
+                        <summary>
+                          مصدر الصورة والثقة{" "}
+                          {Math.round(i.extraction.confidence)}% — مراجعة بشرية
+                        </summary>
+                        <p>{new Date(i.extraction.at).toLocaleString("ar")}</p>
+                        <p style={{ whiteSpace: "pre-wrap" }}>
+                          {i.extraction.text}
+                        </p>
+                        {i.extraction.candidates.map((c, n) => (
+                          <p key={n}>
+                            {c.amount} {c.currency} ({c.label})
+                          </p>
+                        ))}
+                      </details>
+                    )}
                     <small>مرجع دائم: {i.id}</small>
                     {i.orderId ? (
                       <p>
@@ -390,6 +537,7 @@ export default function IntegratedDesk({
                               maxLength={160}
                               defaultValue={
                                 i.pricing?.name ||
+                                i.name ||
                                 i.note ||
                                 "منتج من طلب العميلة"
                               }
@@ -536,7 +684,51 @@ export default function IntegratedDesk({
       )}
       {view !== "intake" && (
         <section className="panel">
-          <h3>المحافظ والتسويات والمستشار التجاري</h3>
+          <h3>
+            {view === "advisor"
+              ? "تحليل النشاط والقرارات"
+              : "محفظة العميلة وتسويات الطلب"}
+          </h3>
+          {!focus && (
+            <div
+              className="ops-section-tabs"
+              role="group"
+              aria-label="أقسام التسويات والمستشار"
+            >
+              {groups
+                .filter(([prefix]) =>
+                  view === "advisor"
+                    ? /^(opportunity|target|consent|campaign)\./.test(prefix)
+                    : !/^(opportunity|target|consent|campaign)\./.test(prefix),
+                )
+                .map(([prefix, label]) => (
+                  <button
+                    type="button"
+                    key={prefix}
+                    aria-pressed={activeGroup === prefix}
+                    className={activeGroup === prefix ? "active" : ""}
+                    onClick={() => {
+                      setSelectedGroup(prefix);
+                      setAction(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              {view === "advisor" && (
+                <button
+                  type="button"
+                  aria-pressed={activeGroup === "reports"}
+                  onClick={() => {
+                    setSelectedGroup("reports");
+                    setAction(null);
+                  }}
+                >
+                  التقارير والجدولة
+                </button>
+              )}
+            </div>
+          )}
           <label>
             الطلب
             <select
@@ -547,36 +739,47 @@ export default function IntegratedDesk({
               }}
             >
               <option value="">اختاري طلبًا</option>
-              {data.orders.map((o) => (
-                <option key={o.id} value={o.id}>
-                  #AS-{o.number} —{" "}
-                  {data.customers.find((c) => c.id === o.customerId)?.name}
-                </option>
-              ))}
+              {data.orders
+                .filter((o) => !customerId || o.customerId === customerId)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    #AS-{o.number} —{" "}
+                    {data.customers.find((c) => c.id === o.customerId)?.name}
+                  </option>
+                ))}
             </select>
           </label>
           {panel && panel.orderId === order && (
             <>
-              <div className="ops-facts">
+              <div className="ops-facts desk-facts">
                 <p>عملة مستقلة: {panel.currency}</p>
-                <p>المحفظة: {panel.facts.wallet}</p>
-                <p>التزام الفائض المتاح: {panel.facts.excess}</p>
-                <p>إيراد مسلم بأصغر وحدة نقدية: {panel.facts.revenue}</p>
-                <p>ردود موثقة: {panel.facts.refunds}</p>
+                {view !== "advisor" && (
+                  <>
+                    <p>المحفظة: {panel.facts.wallet}</p>
+                    <p>التزام الفائض المتاح: {panel.facts.excess}</p>
+                  </>
+                )}
+                <p>إيراد مسلم: {panel.facts.revenueDisplay}</p>
+                <p>ردود موثقة: {panel.facts.refundsDisplay}</p>
                 <p>
                   هامش بعد الردود قبل استرداد تكلفة المورد:{" "}
-                  {panel.facts.profit ??
+                  {panel.facts.profitDisplay ??
                     "غير مكتمل — تكلفة مجهولة أو تسليم جزئي"}
                 </p>
                 <p>السيولة ليست الربح. {panel.facts.liquidity.warning}</p>
                 {panel.facts.loss && (
                   <p>
                     خسارة معلنة؛ الجزء غير المفسر بأدلة:{" "}
-                    {panel.facts.loss.unexplainedMinor}. لا نفترض سببًا.
+                    {formatExact(
+                      panel.currency,
+                      panel.facts.loss.unexplainedMinor,
+                    )}
+                    . لا نفترض سببًا.
                   </p>
                 )}
               </div>
               {groups
+                .filter(([prefix]) => view === "all" || prefix === activeGroup)
                 .filter(([prefix]) =>
                   view === "advisor"
                     ? /^(opportunity|target|consent|campaign)\./.test(prefix)
@@ -585,7 +788,7 @@ export default function IntegratedDesk({
                       : true,
                 )
                 .map(([prefix, label]) => (
-                  <details key={prefix} open={view !== "all"}>
+                  <details key={prefix} open={prefix === activeGroup}>
                     <summary>{label}</summary>
                     <div className="ops-actions">
                       {panel.actions
@@ -616,6 +819,15 @@ export default function IntegratedDesk({
                           String(fd.get(f.id) || ""),
                         ]),
                       ) as Record<string, string>;
+                    if (action.id === "supplier.match")
+                      values.lines = JSON.stringify(
+                        panel.supplierLines.map((l) => ({
+                          lineId: l.lineId,
+                          amount: String(
+                            fd.get("supplier-cost:" + l.lineId) || "",
+                          ),
+                        })),
+                      );
                     void task(async () => {
                       const input = {
                           orderId: order,
@@ -645,27 +857,48 @@ export default function IntegratedDesk({
                   <h4>
                     {action.label} — {panel.currency}
                   </h4>
-                  {action.fields.map((f) => (
-                    <label key={f.id}>
-                      {f.label}
-                      {f.kind === "select" ? (
-                        <select name={f.id} required>
-                          {f.options?.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <textarea
-                          name={f.id}
-                          required
-                          maxLength={20000}
-                          rows={f.id === "lines" ? 4 : 2}
-                        />
-                      )}
-                    </label>
-                  ))}
+                  {action.fields.map((f) =>
+                    f.id === "lines" && action.id === "supplier.match" ? (
+                      <fieldset key={f.id}>
+                        <legend>
+                          تكلفة بنود فاتورة المورد قبل الكوبون —{" "}
+                          {panel.currency}
+                        </legend>
+                        {panel.supplierLines.map((l) => (
+                          <label key={l.lineId}>
+                            {l.name} · كمية {l.quantity}
+                            <input
+                              name={"supplier-cost:" + l.lineId}
+                              required
+                              inputMode="decimal"
+                              placeholder="تكلفة مجموع البند"
+                            />
+                          </label>
+                        ))}
+                      </fieldset>
+                    ) : (
+                      <label key={f.id}>
+                        {f.label}
+                        {f.kind === "select" ? (
+                          <select name={f.id} aria-label={f.label} required>
+                            {f.options?.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <textarea
+                            aria-label={f.label}
+                            name={f.id}
+                            required
+                            maxLength={20000}
+                            rows={f.id === "lines" ? 4 : 2}
+                          />
+                        )}
+                      </label>
+                    ),
+                  )}
                   <label>
                     <input type="checkbox" required />
                     {action.confirmation}
@@ -682,101 +915,153 @@ export default function IntegratedDesk({
                   </button>
                 </form>
               )}
-              <details>
-                <summary>حركات المحفظة ولقطات الصرف والتسويات</summary>
-                <pre
-                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                >
-                  {JSON.stringify(
-                    {
-                      movements: panel.movements,
-                      discharges: panel.discharges,
-                      fx: panel.fx,
-                      settlements: panel.settlements,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
-              <details>
-                <summary>A3 — الأدلة والقرارات البشرية</summary>
-                {panel.suggestions.map((s) => (
-                  <article key={s.key}>
-                    <p>
-                      {s.kind} · إصدار {s.version} · ينتهي {s.validUntil} · ثقة
-                      قاعدة {s.confidenceBasisPoints / 100}% وليست تنبؤًا
-                    </p>
-                    {s.evidence.map((e, i) => (
-                      <p key={i}>
-                        {e.detail} — {e.ref}
+              {(view === "all" || view === "finance") && (
+                <details>
+                  <summary>حركات المحفظة ولقطات الصرف والتسويات</summary>
+                  {!panel.movements.length &&
+                    !panel.fx.length &&
+                    !panel.settlements.length && (
+                      <p>لا توجد حركات موثقة بعد.</p>
+                    )}
+                  {panel.movements.map((m) => (
+                    <article className="intake-reference" key={m.id}>
+                      <p>
+                        {m.kind === "withdrawal"
+                          ? "سحب"
+                          : m.kind === "refund"
+                            ? "رد للمحفظة"
+                            : "إيداع"}{" "}
+                        · {formatExact(m.currency, m.minor)}
                       </p>
-                    ))}
-                    <p>
-                      القرار:{" "}
-                      {panel.decisions.find((d) => d.suggestionKey === s.key)
-                        ?.action || "بانتظار المراجعة"}
-                      . لا تنفيذ آلي.
+                      <p>
+                        المرجع: {m.reference} · الموافقة:{" "}
+                        {m.consent || "غير مطلوبة لهذا الإجراء"}
+                      </p>
+                      <p>{new Date(m.at).toLocaleString("ar")}</p>
+                    </article>
+                  ))}
+                  {panel.fx.map((f) => (
+                    <p key={f.id}>
+                      لقطة صرف {f.from} ← {f.to} · {f.numerator}/{f.denominator}{" "}
+                      · مرجع {f.approvalRef}
                     </p>
-                  </article>
-                ))}
-              </details>
-              <details>
-                <summary>A4 — الأهداف وتقدم الإيراد المسلم</summary>
-                {panel.targets.map((t) => (
-                  <p key={t.id}>
-                    {t.period.from} — {t.period.to}: الهدف {t.targetMinor}{" "}
-                    {t.currency} (أصغر وحدة)؛ الإنجاز{" "}
-                    {t.progress
-                      ? t.progress.attainmentBasisPoints / 100
-                      : "غير مكتمل"}
-                    %؛ الفرق {t.progress?.varianceMinor ?? "غير مكتمل"}؛ المصدر{" "}
-                    {t.source}
+                  ))}
+                  {panel.settlements.map((x, i) => (
+                    <article className="intake-reference" key={i}>
+                      <h4>مطابقة المورد {x.invoice.id}</h4>
+                      <p>
+                        التكلفة المثبتة:{" "}
+                        {formatExact(panel.currency, x.costMinor)} ·{" "}
+                        {x.result.matched ? "متطابقة" : "تحتاج مراجعة"}
+                      </p>
+                      {(x.result.couponAllocation || []).map((l) => (
+                        <p key={l.key}>
+                          {panel.supplierLines.find((x) => x.lineId === l.key)
+                            ?.name || l.key}
+                          : حصة الكوبون {formatExact(panel.currency, l.minor)} ·
+                          تكلفة مشتركة{" "}
+                          {formatExact(
+                            panel.currency,
+                            x.shared.find((x) => x.key === l.key)?.minor || "0",
+                          )}
+                        </p>
+                      ))}
+                    </article>
+                  ))}
+                </details>
+              )}
+              {(view === "all" || activeGroup === "opportunity.") && (
+                <details open>
+                  <summary>A3 — الأدلة والقرارات البشرية</summary>
+                  {panel.suggestions.map((s) => (
+                    <article key={s.key}>
+                      <p>
+                        {s.kind} · إصدار {s.version} · ينتهي {s.validUntil} ·
+                        ثقة قاعدة {s.confidenceBasisPoints / 100}% وليست تنبؤًا
+                      </p>
+                      {s.evidence.map((e, i) => (
+                        <p key={i}>
+                          {e.detail} — {e.ref}
+                        </p>
+                      ))}
+                      <p>
+                        القرار:{" "}
+                        {panel.decisions.find((d) => d.suggestionKey === s.key)
+                          ?.action || "بانتظار المراجعة"}
+                        . لا تنفيذ آلي.
+                      </p>
+                    </article>
+                  ))}
+                </details>
+              )}
+              {(view === "all" || activeGroup === "target.") && (
+                <details open>
+                  <summary>A4 — الأهداف وتقدم الإيراد المسلم</summary>
+                  {panel.targets.map((t) => (
+                    <p key={t.id}>
+                      {t.period.from} — {t.period.to}: الهدف{" "}
+                      {formatExact(t.currency, t.targetMinor)}؛ الإنجاز{" "}
+                      {t.progress
+                        ? t.progress.attainmentBasisPoints / 100
+                        : "غير مكتمل"}
+                      %؛ الفرق{" "}
+                      {t.progress
+                        ? formatExact(t.currency, t.progress.varianceMinor)
+                        : "غير مكتمل"}
+                      ؛ المصدر: الكميات المسلمة والتكلفة المثبتة لهذا الطلب، لا
+                      التحصيل.
+                    </p>
+                  ))}
+                </details>
+              )}
+              {(view === "all" ||
+                ["consent.", "campaign."].includes(activeGroup)) && (
+                <details open>
+                  <summary>A5 — الحملات والموافقة والقياس</summary>
+                  <p>
+                    موافقة التسويق الحالية:{" "}
+                    {panel.consent ? "موثقة" : "غير متاحة / انسحاب"}. لا إرسال
+                    تلقائي.
                   </p>
-                ))}
-              </details>
-              <details>
-                <summary>A5 — الحملات والموافقة والقياس</summary>
-                <p>
-                  موافقة التسويق الحالية:{" "}
-                  {panel.consent ? "موثقة" : "غير متاحة / انسحاب"}. لا إرسال
-                  تلقائي.
-                </p>
-                {panel.campaigns.map((c) => (
-                  <article key={c.id}>
-                    <h4>{c.name}</h4>
-                    <p>{c.message}</p>
-                    <p>
-                      الجمهور المؤهل الآن: {c.eligible.length}؛ التسليم مجهول
-                      دون إيصال مزود. القياس: {JSON.stringify(c.measurement)}
-                    </p>
-                    <button
-                      className="btn secondary"
-                      disabled={!c.eligible.length}
-                      onClick={async () => {
-                        const target = window.open("about:blank", "_blank");
-                        if (target) target.opener = null;
-                        try {
-                          const share = await api<{ url: string }>(
-                            "advanced/share",
-                            "POST",
-                            { orderId: order, campaignId: c.id },
-                          );
-                          if (target) target.location.href = share.url;
-                          setMessage(
-                            "فتح مشاركة يدوية بعد فحص الموافقة الحالية؛ لا ادعاء إرسال.",
-                          );
-                        } catch (e) {
-                          target?.close();
-                          setMessage((e as Error).message);
-                        }
-                      }}
-                    >
-                      مشاركة يدوية للقالب المعتمد
-                    </button>
-                  </article>
-                ))}
-              </details>
+                  {panel.campaigns.map((c) => (
+                    <article key={c.id}>
+                      <h4>{c.name}</h4>
+                      <p>{c.message}</p>
+                      <p>
+                        الجمهور المؤهل الآن: {c.eligible.length}؛ التسليم مجهول
+                        دون إيصال مزود. القياس:{" "}
+                        {c.measurement
+                          ? "توجد تحويلات موثقة بالإسناد؛ لا تعني وصول الرسالة"
+                          : "لم يسجل إسناد تحويلات بعد"}
+                      </p>
+                      <button
+                        className="btn secondary"
+                        disabled={!c.eligible.length}
+                        onClick={async () => {
+                          const target = window.open("about:blank", "_blank");
+                          if (target) target.opener = null;
+                          try {
+                            const share = await api<{ url: string }>(
+                              "advanced/share",
+                              "POST",
+                              { orderId: order, campaignId: c.id },
+                            );
+                            if (target) target.location.href = share.url;
+                            setMessage(
+                              "فتح مشاركة يدوية بعد فحص الموافقة الحالية؛ لا ادعاء إرسال.",
+                            );
+                          } catch (e) {
+                            target?.close();
+                            setMessage((e as Error).message);
+                          }
+                        }}
+                      >
+                        مشاركة يدوية للقالب المعتمد
+                      </button>
+                    </article>
+                  ))}
+                </details>
+              )}
             </>
           )}
         </section>
@@ -819,7 +1104,8 @@ export default function IntegratedDesk({
           </button>
         </section>
       )}
-      {(view === "all" || view === "advisor") && (
+      {(view === "all" ||
+        (view === "advisor" && activeGroup === "reports")) && (
         <section className="panel">
           <h3>جدولة تقارير داخلية من الحقائق</h3>
           <p>
@@ -914,6 +1200,14 @@ export default function IntegratedDesk({
                 <p key={i}>{l}</p>
               ))}
               <p>التقرير متاح داخليًا؛ الإرسال الخارجي غير مفعل.</p>
+              <CopyShare
+                text={[
+                  r.artifact.title,
+                  r.artifact.generatedAt,
+                  ...r.artifact.lines,
+                ].join("\n")}
+                label="نسخ التقرير"
+              />
             </article>
           ))}
         </section>

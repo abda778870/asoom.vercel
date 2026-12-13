@@ -1,21 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Brand } from "./ui";
-type Queued = {
-  id: string;
-  file?: File;
-  url: string;
-  note: string;
-  quantity: number;
+import { statusLabel, type Status } from "@/lib/domain";
+import IntakeProductCard, { type IntakeCard } from "./intake-product-card";
+import { createProductReader } from "@/lib/intake/ocr-client";
+import { productIdentity } from "@/lib/intake/product";
+type Queued = IntakeCard & {
   done?: boolean;
+  saved?: boolean;
+  localOrder?: number;
 };
-type Item = {
-  id: string;
-  imageUrl?: string;
-  url: string;
-  note: string;
-  quantity: number;
-};
+type Item = IntakeCard;
 type Page = {
   requestId: string;
   customerName: string;
@@ -23,6 +18,14 @@ type Page = {
   count: number;
   items: Item[];
   nextCursor: number | null;
+  orders?: {
+    id: string;
+    number: number;
+    status: Status;
+    approved: boolean;
+    total: string;
+  }[];
+  ordersNextCursor?: number | null;
 };
 async function queueStore(
   requestId: string,
@@ -49,7 +52,8 @@ async function queueStore(
         if (mode === "get")
           rows = (req.result as { requestId: string; item: Queued }[])
             .filter((r) => r.requestId === requestId)
-            .map((r) => r.item);
+            .map((r) => r.item)
+            .sort((a, b) => (a.localOrder || 0) - (b.localOrder || 0));
       };
       tx.oncomplete = () => {
         db.close();
@@ -74,6 +78,94 @@ export default function CustomerIntake() {
     started = useRef(false),
     paused = useRef(false);
   const queue = useRef<Queued[]>([]);
+  const [cards, setCards] = useState<Queued[]>([]),
+    [reading, setReading] = useState(""),
+    [ocrBusy, setOcrBusy] = useState(false);
+  const refreshCards = () => {
+    setCards([...queue.current]);
+    setQueued(queue.current.filter((i) => !i.done).length);
+  };
+  const persistence = useRef(Promise.resolve());
+  const readerAbort = useRef<AbortController | null>(null);
+  const [localPending, setLocalPending] = useState(0);
+  useEffect(() => {
+    const handler = (event: BeforeUnloadEvent) => {
+      if (localPending || busy || ocrBusy) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [localPending, busy, ocrBusy]);
+  function updateCard(item: Queued) {
+    queue.current = queue.current.map((i) => (i.id === item.id ? item : i));
+    refreshCards();
+    setLocalPending((n) => n + 1);
+    persistence.current = persistence.current
+      .then(() => queueStore(requestId.current, "put", item))
+      .then(() => {})
+      .catch(() => {
+        setMessage(
+          "تعذر الحفظ على الجهاز؛ أبقي هذه الصفحة مفتوحة وأعيدي المحاولة.",
+        );
+      })
+      .finally(() => setLocalPending((n) => Math.max(0, n - 1)));
+  }
+  async function readCards(items: Queued[]) {
+    if (ocrBusy || working.current) return;
+    setOcrBusy(true);
+    const controller = new AbortController();
+    readerAbort.current = controller;
+    let reader: Awaited<ReturnType<typeof createProductReader>> | undefined;
+    try {
+      setProgress("تجهيز قارئ الصور المحلي؛ التحميل الأول قد يستغرق وقتًا.");
+      reader = await createProductReader(
+        (f) => setProgress(`قراءة الصورة ${Math.round(f * 100)}%`),
+        controller.signal,
+      );
+      for (let n = 0; n < items.length; n++) {
+        const item = items[n];
+        if (controller.signal.aborted) break;
+        if (!item.file) continue;
+        setReading(item.id);
+        setProgress(`قراءة المنتج ${n + 1} من ${items.length}`);
+        try {
+          const result = await reader.read(item.file);
+          const current = queue.current.find((i) => i.id === item.id);
+          if (!current) continue;
+          updateCard({
+            ...current,
+            ...Object.fromEntries(
+              Object.entries(result).filter(
+                ([k, v]) =>
+                  k === "extraction" || (!current[k as keyof Queued] && v),
+              ),
+            ),
+          });
+        } catch {
+          if (controller.signal.aborted) break;
+          setMessage(
+            "تعذرت قراءة إحدى الصور؛ يمكنك كتابة بياناتها يدويًا أو إعادة المحاولة.",
+          );
+        }
+      }
+      setProgress(
+        controller.signal.aborted
+          ? "توقفت القراءة. بقيت الصور والبيانات محفوظة للمراجعة."
+          : "انتهت قراءة الصور. راجعي المقاس واللون والأسعار المحتملة قبل الحفظ.",
+      );
+    } catch {
+      setMessage(
+        "لم يجهز قارئ الصور. أعيدي المحاولة عند توفر الاتصال لتحميل الملفات المحلية، أو أدخلي البيانات يدويًا.",
+      );
+    } finally {
+      await reader?.close();
+      readerAbort.current = null;
+      setReading("");
+      setOcrBusy(false);
+    }
+  }
   async function api<T>(
     path: string,
     method = "GET",
@@ -97,13 +189,31 @@ export default function CustomerIntake() {
     if (!r.ok) throw Error(p.error || "تعذر تأكيد الحفظ.");
     return p;
   }
-  async function load(cursor?: number) {
-    const p = await api<Page>("request" + (cursor ? "?cursor=" + cursor : ""));
+  async function load(cursor?: number, ordersCursor?: number) {
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", String(cursor));
+    if (ordersCursor) params.set("ordersCursor", String(ordersCursor));
+    const p = await api<Page>("request" + (params.size ? "?" + params : ""));
     setData(p);
     return p;
   }
   async function processQueue() {
-    if (working.current) return;
+    if (working.current || ocrBusy) return;
+    if (
+      queue.current.some(
+        (i) =>
+          !i.done &&
+          (!Number.isSafeInteger(i.quantity) ||
+            i.quantity < 1 ||
+            i.quantity > 1000000 ||
+            (i.url && !productIdentity(i.url)) ||
+            (!i.file && !i.url)),
+      )
+    ) {
+      setMessage("راجعي رابط وكمية كل منتج قبل الحفظ.");
+      return;
+    }
+    await persistence.current;
     working.current = true;
     paused.current = false;
     setBusy(true);
@@ -155,19 +265,28 @@ export default function CustomerIntake() {
             await api("upload/complete", "POST", { id: uploadId });
           }
         }
-        await api("item", "POST", {
-          id: item.id,
-          uploadId,
-          url: item.url,
-          quantity: item.quantity,
-          note: item.note,
-        });
+        await api(
+          item.saved ? "item/" + item.id : "item",
+          item.saved ? "PUT" : "POST",
+          {
+            ...item,
+            file: undefined,
+            expectedRevision: item.revision || 0,
+            id: item.id,
+            uploadId,
+            url: item.url,
+            quantity: item.quantity,
+            note: item.note,
+          },
+        );
         item.done = true;
         await queueStore(requestId.current, "delete", item);
-        setQueued((q) => Math.max(0, q - 1));
+        queue.current = queue.current.filter((i) => i.id !== item.id);
+        refreshCards();
         setProgress("أكد الخادم حفظ المنتج.");
       }
       queue.current = queue.current.filter((i) => !i.done);
+      refreshCards();
       await load();
       setMessage(
         paused.current
@@ -201,8 +320,9 @@ export default function CustomerIntake() {
       requestId.current = session.requestId;
       const page = await load();
       queue.current = await queueStore(session.requestId, "get");
-      setQueued(queue.current.length);
-      if (page.state === "draft" && queue.current.length) await processQueue();
+      refreshCards();
+      if (page.state === "draft" && queue.current.length)
+        setMessage("استعدنا مسودتك من هذا الجهاز. راجعيها ثم استكملي الحفظ.");
     })().catch(() =>
       setMessage(
         "افتحي رابطك الخاص من الإدارة. عند انتهاء الجلسة اطلبي رابط استكمال جديدًا.",
@@ -210,11 +330,17 @@ export default function CustomerIntake() {
     );
     return () => {
       paused.current = true;
+      readerAbort.current?.abort();
     };
   }, []);
   async function add(items: Queued[]) {
     try {
+      let localOrder = queue.current.reduce(
+        (max, i) => Math.max(max, (i.localOrder || 0) + 1),
+        Date.now(),
+      );
       for (const item of items) {
+        item.localOrder = localOrder++;
         if (item.file && item.file.size > 20 * 1024 * 1024)
           throw Error(
             "الصورة أكبر من 20MB؛ اختاري نسخة أصغر. لا يوجد حد إجمالي لعدد المنتجات.",
@@ -223,7 +349,8 @@ export default function CustomerIntake() {
         queue.current.push(item);
         setQueued((q) => q + 1);
       }
-      await processQueue();
+      refreshCards();
+      if (items.some((i) => i.file)) void readCards(items);
     } catch (e) {
       setMessage(
         "تعذر حفظ بعض العناصر على الجهاز: " +
@@ -240,8 +367,7 @@ export default function CustomerIntake() {
       <Brand />
       <h1>طلبك الخاص</h1>
       <p>
-        بوابة العميلة فقط — ليست لوحة الإدارة. معاينة معزولة؛ استخدمي بيانات
-        تجريبية.
+        أهلاً بك في ASOOM WORLDS. هذا رابط طلبك الخاص؛ لا تشاركيه مع الآخرين.
       </p>
       {message && <p role="status">{message}</p>}
       {data && (
@@ -253,14 +379,67 @@ export default function CustomerIntake() {
               ? "مسودة قابلة للاستكمال"
               : "استلمت الإدارة الطلب"}
           </p>
+          {data.state !== "draft" && (
+            <section className="customer-request-summary">
+              <h2>فواتيرك ومتابعة الشراء والشحن</h2>
+              <button className="btn secondary" onClick={() => void load()}>
+                تحديث حالة الطلب
+              </button>
+              {!data.orders?.length && (
+                <p>
+                  طلبك لدى الإدارة للمراجعة. تظهر الفواتير هنا بعد تسجيل
+                  المنتجات واعتمادها.
+                </p>
+              )}
+              {data.orders?.map((o) => (
+                <article className="intake-reference" key={o.id}>
+                  <h3>طلب #AS-{o.number}</h3>
+                  <p>
+                    {statusLabel[o.status]} ·{" "}
+                    {o.approved ? "فاتورة معتمدة" : "قيد المراجعة"} · {o.total}
+                  </p>
+                  <button
+                    className="btn primary"
+                    disabled={busy || !o.approved}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        const result = await api<{ path: string }>(
+                          "open-order",
+                          "POST",
+                          { orderId: o.id },
+                        );
+                        if (result.path !== "/development/request")
+                          throw Error("تعذر مطابقة المسار الآمن.");
+                        location.assign(result.path);
+                      } catch (e) {
+                        setMessage((e as Error).message);
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    الفاتورة والمدفوعات والشحن
+                  </button>
+                </article>
+              ))}
+              {data.ordersNextCursor && (
+                <button
+                  className="btn secondary"
+                  onClick={() => void load(undefined, data.ordersNextCursor!)}
+                >
+                  المزيد من الفواتير
+                </button>
+              )}
+            </section>
+          )}
           {data.state === "draft" && (
             <section className="customer-request-summary">
               <h2>أضيفي صورًا أو روابط أو الاثنين معًا</h2>
               <p>
-                لا حد إجمالي ثابت للمنتجات. نعالج الصور واحدة تلو الأخرى بأجزاء
-                مؤكدة. الحفظ التلقائي على الخادم؛ تبقى الملفات المعلقة في هذا
-                المتصفح إلى أن يؤكد حفظها. لا تغلقي المتصفح قبل تأكيد الحفظ على
-                الجهاز. لا يوجد رفع في الخلفية بعد إغلاقه.
+                كل صورة أو رابط يُضاف كبطاقة مستقلة بمقاس ولون وكمية. لإرفاق رابط
+                بالصورة ألصقيه داخل بطاقتها؛ لن نربط الصور والروابط عشوائيًا.
+                تُحفظ المسودة على هذا الجهاز، وتُقرأ الصور محليًا دون إرسالها إلى
+                خدمة OCR خارجية. لا تغلقي الصفحة أثناء الرفع.{" "}
               </p>
               <form
                 onSubmit={async (e) => {
@@ -275,15 +454,21 @@ export default function CustomerIntake() {
                       .map((s) => s.trim())
                       .filter(Boolean);
                   if (!files.length && !links.length) return;
-                  const items: Queued[] = [];
-                  for (let i = 0; i < Math.max(files.length, links.length); i++)
-                    items.push({
+                  const items: Queued[] = [
+                    ...files.map((file) => ({
                       id: crypto.randomUUID(),
-                      file: files[i],
-                      url: links[i] || "",
-                      note: String(fd.get("note") || ""),
-                      quantity: Number(fd.get("quantity") || 1),
-                    });
+                      file,
+                      url: "",
+                      note: "",
+                      quantity: 1,
+                    })),
+                    ...links.map((url) => ({
+                      id: crypto.randomUUID(),
+                      url,
+                      note: "",
+                      quantity: 1,
+                    })),
+                  ];
                   form.reset();
                   await add(items);
                 }}
@@ -295,32 +480,54 @@ export default function CustomerIntake() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                     multiple
-                    disabled={busy}
+                    disabled={busy || ocrBusy}
                   />
                 </label>
                 <label>
                   روابط المنتجات — رابط في كل سطر
-                  <textarea name="links" rows={4} disabled={busy} />
+                  <textarea name="links" rows={4} disabled={busy || ocrBusy} />
                 </label>
-                <label>
-                  ملاحظات المقاس واللون
-                  <textarea name="note" maxLength={2000} disabled={busy} />
-                </label>
-                <label>
-                  الكمية لكل منتج
-                  <input
-                    name="quantity"
-                    type="number"
-                    min={1}
-                    max={1000000}
-                    defaultValue={1}
-                    disabled={busy}
-                  />
-                </label>
-                <button className="btn primary" disabled={busy}>
-                  إضافة وحفظ تلقائي
+                <button className="btn primary" disabled={busy || ocrBusy}>
+                  إضافة للمراجعة
                 </button>
               </form>
+              {cards.length > 0 && (
+                <p role="status">
+                  {localPending
+                    ? "جارٍ حفظ المسودة على الجهاز…"
+                    : "المسودة محفوظة على هذا الجهاز"}
+                </p>
+              )}
+              {cards.map((item, index) => (
+                <IntakeProductCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  disabled={busy || ocrBusy}
+                  onChange={updateCard}
+                  onRemoveLabel={
+                    item.saved ? "إلغاء التعديل" : "حذف من المسودة"
+                  }
+                  onRemove={async () => {
+                    await persistence.current;
+                    await queueStore(requestId.current, "delete", item);
+                    queue.current = queue.current.filter(
+                      (i) => i.id !== item.id,
+                    );
+                    refreshCards();
+                  }}
+                  onRead={() => void readCards([item])}
+                  reading={reading === item.id}
+                />
+              ))}
+              {ocrBusy && (
+                <button
+                  className="btn secondary"
+                  onClick={() => readerAbort.current?.abort()}
+                >
+                  إيقاف القراءة مع حفظ المسودة
+                </button>
+              )}
               <p aria-live="polite">
                 {progress} · {queued} بانتظار تأكيد الحفظ
               </p>
@@ -339,13 +546,13 @@ export default function CustomerIntake() {
                     className="btn secondary"
                     onClick={() => void processQueue()}
                   >
-                    استكمال الرفع المحفوظ
+                    حفظ المنتجات المراجعة / استكمال الرفع
                   </button>
                 )
               )}
               <button
                 className="btn primary"
-                disabled={busy || queued > 0 || data.count === 0}
+                disabled={busy || ocrBusy || queued > 0 || data.count === 0}
                 onClick={async () => {
                   try {
                     const r = await api<{ message: string }>(
@@ -366,27 +573,41 @@ export default function CustomerIntake() {
           )}
           <section className="customer-request-summary">
             <h2>منتجات محفوظة — 25 في الصفحة</h2>
-            {data.items.map((i) => (
-              <article key={i.id}>
-                {i.imageUrl && (
-                  <img
-                    src={i.imageUrl}
-                    alt="صورة المنتج المحفوظة"
-                    style={{ maxWidth: "100%", width: 180 }}
-                  />
-                )}
-                {i.url && (
-                  <p>
-                    <a href={i.url} target="_blank" rel="noreferrer noopener">
-                      رابط المنتج
-                    </a>
-                  </p>
-                )}
-                <p>
-                  {i.note} · الكمية {i.quantity}
-                </p>
-              </article>
-            ))}
+            {data.items
+              .filter((i) => !cards.some((c) => c.id === i.id))
+              .map((i, index) => (
+                <IntakeProductCard
+                  key={i.id}
+                  item={i}
+                  index={index}
+                  saved
+                  onRemove={
+                    data.state === "draft"
+                      ? async () => {
+                          if (!window.confirm("حذف هذا المنتج من مسودة الطلب؟"))
+                            return;
+                          setBusy(true);
+                          try {
+                            await api("item/" + i.id, "DELETE", {
+                              expectedRevision: i.revision || 0,
+                            });
+                            await load();
+                          } catch (e) {
+                            setMessage((e as Error).message);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }
+                      : undefined
+                  }
+                  disabled={data.state !== "draft" || busy || ocrBusy}
+                  onChange={(item) => {
+                    const edit = { ...item, saved: true };
+                    queue.current.push(edit);
+                    updateCard(edit);
+                  }}
+                />
+              ))}
             <button className="btn secondary" onClick={() => void load()}>
               الصفحة الأولى
             </button>
@@ -401,8 +622,9 @@ export default function CustomerIntake() {
           </section>
           <button
             className="btn secondary"
-            disabled={busy}
+            disabled={busy || ocrBusy}
             onClick={async () => {
+              await persistence.current;
               await api("logout", "POST", {});
               setData(null);
               setMessage(

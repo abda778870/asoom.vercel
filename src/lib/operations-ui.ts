@@ -23,7 +23,13 @@ export interface OperationPanel {
   title: string;
   summary: string;
   facts: { label: string; value: string }[];
-  records: { id: string; title: string; status: string; detail: string }[];
+  records: {
+    id: string;
+    title: string;
+    status: string;
+    detail: string;
+    evidenceId?: string;
+  }[];
   actions: OperationAction[];
 }
 export interface OperationAction {
@@ -41,6 +47,11 @@ export interface OperationAction {
   }[];
 }
 export interface OperationsPort {
+  readEvidence?(
+    orderId: string,
+    imageId: string,
+    signal: AbortSignal,
+  ): Promise<Blob>;
   /** Must enforce session/ownership/capabilities on the server and redact costs there. */
   load(
     orderId: string,

@@ -27,7 +27,7 @@ export type MarginResult =
       status: "known";
       /** هامش الوحدة النقدية (إيراد − تكلفة). */
       marginMinor: string;
-      /** نسبة الهامش بالأساس (0..10000 = 0..100%). */
+      /** نسبة الهامش بالأساس؛ سالبة عند الخسارة، 10000 = 100%. */
       marginBasisPoints: number;
       /** حد الخصم الآمن بالأساس قبل الوصول لهامش صفر. */
       maxSafeDiscountBasisPoints: number;
@@ -46,21 +46,30 @@ export function computeMargin(input: MarginInput): MarginResult {
   const rev = units(input.netRevenue.minor);
   if (rev <= BigInt(0))
     return { status: "non-positive-revenue", reason: "revenue<=0" };
-  if (input.cost === null) return { status: "unknown-cost", reason: "cost-null" };
-  if (input.cost.currency !== input.currency) throw new MoneyError("MIXED_CURRENCIES");
+  if (input.cost === null)
+    return { status: "unknown-cost", reason: "cost-null" };
+  if (input.cost.currency !== input.currency)
+    throw new MoneyError("MIXED_CURRENCIES");
 
   const cost = units(input.cost.minor);
   const margin = rev - cost;
   // basis points = margin / revenue * 10000, HALF_UP
   const bp = Number(
-    roundRatio(margin * BigInt(10000), rev, DISCOUNT_ROUNDING),
+    (margin < BigInt(0) ? -BigInt(1) : BigInt(1)) *
+      roundRatio(
+        (margin < BigInt(0) ? -margin : margin) * BigInt(10000),
+        rev,
+        DISCOUNT_ROUNDING,
+      ),
   );
-  // max safe discount basis points = same as margin bp (discount down to zero profit)
+  // A displayed HALF_UP ratio may round UP past break-even. A safe discount
+  // is conservative at whole-basis-point precision; never round it upward.
   return {
     status: "known",
     marginMinor: margin.toString(),
     marginBasisPoints: bp,
-    maxSafeDiscountBasisPoints: Math.max(0, bp),
+    maxSafeDiscountBasisPoints:
+      margin > BigInt(0) ? Number((margin * BigInt(10000)) / rev) : 0,
   };
 }
 
@@ -89,7 +98,10 @@ export function simulateScenarios(input: {
 }): ScenarioResult[] {
   currencyExponent(input.currency);
   if (input.cost === null) throw new MoneyError("UNKNOWN_COST");
-  if (input.netRevenue.currency !== input.currency || input.cost.currency !== input.currency)
+  if (
+    input.netRevenue.currency !== input.currency ||
+    input.cost.currency !== input.currency
+  )
     throw new MoneyError("MIXED_CURRENCIES");
   const rev = units(input.netRevenue.minor);
   const cost = units(input.cost.minor);

@@ -1,3 +1,5 @@
+import { formatExact } from "./format-exact";
+import { fulfilledLineQuantity, fullyFulfilled } from "./fulfillment";
 /** Application wiring only. Financial/advisor rules come from the imported pure engines. */
 import { randomUUID } from "node:crypto";
 import { hash, type State, type Flow } from "./store";
@@ -143,6 +145,14 @@ function wallet(a: AdvancedData, customerId: string, currency: string) {
   if (!w.reconcile().balanced) throw Error("WALLET_UNBALANCED");
   return w;
 }
+/** Only a scoped balance; portal callers must bind customerId/currency to their server-authenticated order. */
+export function customerWalletBalance(
+  s: State,
+  customerId: string,
+  currency: string,
+) {
+  return wallet(advanced(s), customerId, currency).balance();
+}
 function referenceUnused(s: State, ref: string) {
   const a = advanced(s);
   if (
@@ -211,9 +221,7 @@ export function recognizedRevenue(o: Order, f: Flow, approvedPaid: string) {
       units(
         computeRecognition({
           approvedNetTotal: f.approved ? l.net : money(o.currency, BigInt(0)),
-          deliveredQuantity: f.parcels
-            .filter((p) => p.lineId === l.lineId)
-            .reduce((n, p) => n + p.deliveredQuantity, 0),
+          deliveredQuantity: fulfilledLineQuantity(f, l.lineId),
           orderedQuantity: l.quantity,
           advancesReceived: money(
             o.currency,
@@ -228,12 +236,7 @@ export function advancedFacts(s: State, id: string) {
   const { order: o, flow: f } = getOrder(s, id),
     a = advanced(s),
     revenue = recognizedRevenue(o, f, approvedPaidFor(s, o));
-  const full = f.lines.every(
-    (l) =>
-      f.parcels
-        .filter((p) => p.lineId === l.lineId)
-        .reduce((n, p) => n + p.deliveredQuantity, 0) === l.quantity,
-  );
+  const full = fullyFulfilled(f);
   const refunds = f.returns
     .filter((r) => r.state === "settled")
     .reduce((n, r) => n + units(r.amountMinor), BigInt(0));
@@ -454,10 +457,19 @@ export function advancedPanel(s: State, p: Profile, id: string) {
   for (const x of a.attributions) ledger.attribute(x);
   return {
     orderId: id,
+    supplierLines: f.lines.map((l) => ({
+      lineId: l.lineId,
+      name: l.name,
+      quantity: l.quantity,
+    })),
     revision: String(s.revision),
     currency: o.currency,
     facts: {
       ...facts,
+      revenueDisplay: formatExact(o.currency, facts.revenue),
+      refundsDisplay: formatExact(o.currency, facts.refunds),
+      profitDisplay:
+        facts.profit === null ? null : formatExact(o.currency, facts.profit),
       wallet: display(facts.wallet),
       excess: display(money(o.currency, units(f.excessMinor))),
     },
@@ -662,8 +674,9 @@ export function advancedExecute(
     });
   } else if (cmd === "supplier.match") {
     if (
+      s.supplierBatches?.some((b) => b.reference === text(v.reference, 200)) ||
       a.settlements.some(
-        (x) => x.orderId === o.id || x.invoice.id === v.reference,
+        (x) => x.orderId === o.id || x.invoice.id === text(v.reference, 200),
       )
     )
       throw Error("SUPPLIER_ALREADY_SETTLED");
@@ -675,12 +688,18 @@ export function advancedExecute(
     )
       throw Error("ALL_LINES_REQUIRED");
     if (
-      !f.lines.every(
-        (l) =>
-          f.reservations
-            .filter((r) => r.lineId === l.lineId)
-            .reduce((n, r) => n + r.purchasedQuantity, 0) === l.quantity,
-      )
+      !f.lines
+        .filter(
+          (l) =>
+            f.price.lines.find((x) => x.lineId === l.lineId)?.feeClass ===
+            "product",
+        )
+        .every(
+          (l) =>
+            f.reservations
+              .filter((r) => r.lineId === l.lineId)
+              .reduce((n, r) => n + r.purchasedQuantity, 0) === l.quantity,
+        )
     )
       throw Error("PURCHASE_NOT_COMPLETE");
     const invoice: SupplierInvoice = {

@@ -1,6 +1,13 @@
 "use client";
-import { type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import ImagePicker from "./image-picker";
+import { variantFromDetails, editVariantDetail } from "@/lib/intake/variant";
 import { ItemDraft, MAX_ORDER_ITEMS, PricingMode } from "@/lib/order-items";
 import { currencyLabel, Currency, money } from "@/lib/domain";
 export default function OrderItemsEditor({
@@ -81,6 +88,10 @@ export default function OrderItemsEditor({
               onChange={(e) => update(row.key, "name", e.target.value)}
             />
           </label>
+          <OrderVariantFields
+            details={row.details}
+            onChange={(details) => update(row.key, "details", details)}
+          />
           <label>
             التفاصيل / المقاس (اختياري)
             <textarea
@@ -179,5 +190,63 @@ export function draftTotal(rows: ItemDraft[]) {
           (Number(row.quantity) || 0),
       0,
     ) / 100
+  );
+}
+
+function OrderVariantFields({
+  details,
+  onChange,
+}: {
+  details: string;
+  onChange: (details: string) => void;
+}) {
+  const [fields, setFields] = useState(() => variantFromDetails(details)),
+    last = useRef(details);
+  useEffect(() => {
+    if (last.current !== details) {
+      last.current = details;
+      setFields(variantFromDetails(details));
+    }
+  }, [details]);
+  const change = (field: "size" | "color" | "url", value: string) => {
+    setFields((current) => ({ ...current, [field]: value }));
+    const next = editVariantDetail(details, field, value);
+    last.current = next;
+    onChange(next);
+  };
+  return (
+    <>
+      <div className="form-grid">
+        <label>
+          المقاس
+          <input
+            value={fields.size}
+            maxLength={80}
+            placeholder="M أو 38"
+            onChange={(e) => change("size", e.target.value)}
+          />
+        </label>
+        <label>
+          اللون
+          <input
+            value={fields.color}
+            maxLength={80}
+            placeholder="مثل أسود"
+            onChange={(e) => change("color", e.target.value)}
+          />
+        </label>
+      </div>
+      <label>
+        رابط هذا المنتج
+        <input
+          type="url"
+          dir="ltr"
+          value={fields.url}
+          maxLength={2500}
+          placeholder="https://…"
+          onChange={(e) => change("url", e.target.value)}
+        />
+      </label>
+    </>
   );
 }

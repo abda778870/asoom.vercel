@@ -16,6 +16,22 @@ import type { InternalList } from "../v2/purchase-assistant";
 import type { PairingGrant } from "../v2/extension-contract";
 
 export type Flow = {
+  purchaseProgress?: import("../v2/purchase-assistant").ProgressSnapshot;
+  proofImages?: Record<
+    string,
+    { path: string; originalPath: string; sha256: string; at: string }
+  >;
+  transferProofs?: Record<string, string>;
+  fulfilledFees?: Record<string, { at: string; by: string; reference: string }>;
+  pricingPolicy?: {
+    lineDiscounts: Record<string, import("../v2/invoice-pricing").LineDiscount>;
+    invoiceDiscount: import("../v2/invoice-pricing").InvoiceDiscount;
+    feeClasses: Record<string, import("../v2/financial-policy").FeeClass>;
+  };
+  products?: Record<
+    string,
+    Partial<import("../intake/product").ProductAttributes> & { url?: string }
+  >;
   document?: { order: Order; customer: Customer };
   lines: (LineInput & { name: string })[];
   price: InvoicePrice;
@@ -25,7 +41,14 @@ export type Flow = {
   approvalReason?: string;
   reservations: (Reservation & { lineId: string; supplierRef?: string })[];
   group: PurchaseGroup;
-  parcels: (Parcel & { lineId: string; reservationId: string })[];
+  parcels: (Parcel & {
+    lineId: string;
+    reservationId: string;
+    carrier?: string;
+    tracking?: string;
+    trackingUpdatedAt?: string;
+    trackingBy?: string;
+  })[];
   returns: {
     id: string;
     lineId: string;
@@ -40,6 +63,7 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  supplierBatches?: import("./supplier-batch").SupplierBatch[];
   receiptApplications?: {
     id: string;
     orderId: string;

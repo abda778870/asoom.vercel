@@ -39,6 +39,23 @@ export function createProductionOperationsPort(
     return result as T;
   }
   return {
+    async readEvidence(orderId, imageId, signal) {
+      const token = await getAccessToken();
+      if (!token) throw Error("يرجى تسجيل الدخول أولاً");
+      const response = await transport(
+        `/api/operations/proof-media/${encodeURIComponent(orderId)}/${encodeURIComponent(imageId)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+          signal,
+        },
+      );
+      if (!response.ok || response.headers.get("content-type") !== "image/jpeg")
+        throw Error("تعذر تحميل الإثبات الخاص.");
+      return response.blob();
+    },
     load(orderId, section, signal, query) {
       const params = new URLSearchParams({
         orderId,

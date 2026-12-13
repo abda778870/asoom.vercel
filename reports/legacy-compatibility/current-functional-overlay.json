@@ -9,8 +9,8 @@
     },
     {
       "path": "eslint.config.mjs",
-      "sha256": "fc24070085e91f54ac8384c81a528219976038bc3dc07b31838870e4bb535d0b",
-      "reason": "Ignore extracted incoming review snapshot under .cache, not application source."
+      "sha256": "bf2df41acd15bd48fed5793bc1a1175e5f3640ffaa119ea97bcdd05cc963dc0c",
+      "reason": "Ignore extracted incoming review snapshot under .cache, not application source. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
     },
     {
       "path": "next.config.ts",
@@ -19,13 +19,13 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "82436fe9204ae9474da00ebdce5f2a3a8a1f2c43724d8fc9645ee88a771bfff4",
-      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI."
+      "sha256": "d6a85ed4a41491defc0e088d75eb09e5fa27d56c8eafdf7f36573dce2168ab03",
+      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
     },
     {
       "path": "package.json",
-      "sha256": "3cecfc824100fe0558515491445ccaeaca953c0525f03a7a8d99d7ca241a2a07",
-      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration."
+      "sha256": "f7ff7901d98a79d878df5e3647197565280df37cb5cfb65efa9e1be84774074f",
+      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
     },
     {
       "path": "src/app/api/cron/archive/route.ts",
@@ -44,23 +44,33 @@
     },
     {
       "path": "src/components/forms.tsx",
-      "sha256": "1305f0eed89b81518a6f8b31ca54281d795160d7b7b731a923b05b4a427ab065",
-      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged."
+      "sha256": "a3ef774110c555fce707c6a9c3f3585f7883bb94ede6f2e8aab00bd3efb58a8b",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "458cd3c10b23b7ca60adf4478395d0bee5489fd80355855eefe84e5904c3207b",
-      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign."
+      "sha256": "8bfcf0812fcd58d365edf54b1cc087a7d96d3962c1945a54c200215222780d76",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged."
     },
     {
       "path": "src/components/views.tsx",
-      "sha256": "f14391ec8e128fbfe4431906f89fedbc55f0e856d5f567e4f04496c195af725f",
-      "reason": "Previously approved original order-query UI changes."
+      "sha256": "c2d5eb93e057a0e6bd8ab95ca9dae8eea4ae1f8e2e288494efe820bd60aef30c",
+      "reason": "Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
     },
     {
       "path": "src/lib/domain.ts",
       "sha256": "b5f3e842e5951d941fc32d00ec5a2108a4d72b530031a0da4552c856be309469",
       "reason": "Optional typed frozen-invoice transport field through the operations adapter, without executing pricing/mapping in original domain."
+    },
+    {
+      "path": ".gitignore",
+      "reason": "Approved UX reorganization integrating existing operations engines; original data, identity and brand retained.",
+      "sha256": "4720c5ab1fab3416096cc86dfb3a0a2c1295d0d4c863f7d8bb2d7a2f535b0d1e"
+    },
+    {
+      "path": "src/components/order-items-editor.tsx",
+      "reason": "Explicit per-product size, color and link controls persist in original details without schema/data/auth changes.",
+      "sha256": "5621a09092a8f350cb7457f529d95b8334a1d6c7b2b11adf17d1f50e05cf9408"
     }
   ]
 }

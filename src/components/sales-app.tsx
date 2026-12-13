@@ -1,6 +1,9 @@
 "use client";
 import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
+import PurchaseWorkspace, { PurchaseHelp } from "./purchase-workspace";
+import FinanceWorkspace from "./finance-workspace";
+import AdvisorWorkspace from "./advisor-workspace";
 import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
@@ -59,6 +62,9 @@ import {
 } from "./views";
 import Forms from "./forms";
 import OperationsWorkspace from "./operations-workspace";
+import OperationsHome from "./operations-home";
+import ProductHistory from "./product-history";
+import CustomerWorkspace from "./customer-workspace";
 import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
@@ -80,9 +86,17 @@ export type ModalState = {
     | "department"
     | "help";
   order?: Order;
+  seedProduct?: {
+    name: string;
+    details: string;
+    imagePath?: string;
+    imageUrl?: string;
+  };
   id?: string;
 } | null;
 export interface ViewProps {
+  onOpenCustomer?: (id: string) => void;
+  onReload?: () => Promise<void>;
   invoiceDocument?: WorkspaceConnection["invoiceDocument"];
   uploadImage?: (image: string, caption: string) => Promise<string>;
   data: AppData;
@@ -102,7 +116,9 @@ const navigation = [
   { id: "payments", label: "المدفوعات", icon: Wallet },
   { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
   { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
-  ...operationEntries.map(([id, label]) => ({ id, label, icon: Layers3 })),
+  ...operationEntries
+    .filter(([id]) => id !== "extension")
+    .map(([id, label]) => ({ id, label, icon: Layers3 })),
 ] as const;
 const pageNames: Record<WorkspacePage, string> = {
   ...Object.fromEntries(operationEntries),
@@ -113,6 +129,10 @@ const pageNames: Record<WorkspacePage, string> = {
   purchase: "الشراء",
   shipping: "الشحن والتسليم",
   extension: "إضافة Chrome",
+  catalog: "مكتبة المنتجات",
+  pricing: "التسعير",
+  invoices: "الفواتير",
+  returns: "المرتجعات",
   dashboard: "لوحة التحكم",
   orders: "إدارة الطلبات",
   customers: "العملاء",
@@ -155,6 +175,9 @@ export default function SalesApp({
       active: false,
       permissions: { add: false, payment: false, delete: false, profit: false },
     }),
+    [purchaseOrder, setPurchaseOrder] = useState<string | undefined>(undefined),
+    [workflowTask, setWorkflowTask] = useState<string | null>(null),
+    [selectedCustomer, setSelectedCustomer] = useState<string | null>(null),
     [page, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
@@ -277,22 +300,66 @@ export default function SalesApp({
     }
   };
   useEffect(() => {
-    const entry = operationEntry(
-      new URLSearchParams(location.search).get("workspace"),
-    );
-    if (entry) setPage(entry);
+    const restore = () => {
+      const params = new URLSearchParams(location.search),
+        entry = operationEntry(params.get("workspace")),
+        legacy = params.get("page");
+      if (entry) setPage(entry);
+      else if (
+        legacy &&
+        [
+          "dashboard",
+          "orders",
+          "customers",
+          "payments",
+          "batches",
+          "reports",
+          "activity",
+          "settings",
+          "trash",
+        ].includes(legacy)
+      )
+        setPage(legacy as Page);
+      else setPage(initialPage);
+      setSelectedCustomer(params.get("customer"));
+      setPurchaseOrder(params.get("order") || undefined);
+      setWorkflowTask(params.get("task"));
+      setMobileMenu(false);
+      setNotifications(false);
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
   }, []);
   const navigate = (p: WorkspacePage) => {
     const url = new URL(location.href);
-    if (operationEntry(p)) url.searchParams.set("workspace", p);
-    else url.searchParams.delete("workspace");
-    history.replaceState(null, "", url);
+    if (operationEntry(p)) {
+      url.searchParams.set("workspace", p);
+      url.searchParams.delete("page");
+    } else {
+      url.searchParams.delete("workspace");
+      url.searchParams.set("page", p);
+    }
+    url.searchParams.delete("customer");
+    url.searchParams.delete("order");
+    url.searchParams.delete("task");
+    setWorkflowTask(null);
+    setPurchaseOrder(undefined);
+    history.pushState(null, "", url);
     setPage(p);
+    setSelectedCustomer(null);
     setSearch("");
     setMobileMenu(false);
     setNotifications(false);
   };
   const props: ViewProps = {
+    onOpenCustomer: (id) => {
+      const url = new URL(location.href);
+      url.searchParams.set("customer", id);
+      history.pushState(null, "", url);
+      setSelectedCustomer(id);
+    },
+    onReload: load,
     invoiceDocument:
       workspace?.invoiceDocument ||
       ((id: string) =>
@@ -794,79 +861,110 @@ export default function SalesApp({
                     className="panel"
                     aria-label="واجهات التشغيل الجديدة"
                   >
-                    <h2>مركز العمليات والواجهات الجديدة</h2>
-                    <div className="ops-actions">
-                      {operationEntries.map(([id, label]) => (
-                        <button
-                          key={id}
-                          className="btn secondary"
-                          onClick={() => navigate(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <h2>مساحة العمل اليومية</h2>
+                    <p>
+                      الاستقبال والتسعير والشراء والتسليم — كل مهمة في مساحتها.
+                    </p>
+                    <button
+                      className="btn secondary"
+                      onClick={() => navigate("operations")}
+                    >
+                      فتح مركز العمليات
+                    </button>
                   </section>
                 )}
                 <Dashboard {...props} />
               </>
             ) : operationEntry(page) ? (
               <>
-                {page === "extension" && (
-                  <section className="panel" aria-label="تثبيت إضافة Chrome">
-                    <h2>إضافة Chrome — مساعد الشراء اليدوي</h2>
-                    <a
-                      className="btn primary"
-                      href="/downloads/asoom-purchase-extension.zip"
-                      download
-                    >
-                      تنزيل إضافة Chrome
-                    </a>
-                    <p>
-                      فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
-                      واختاري «تحميل إضافة غير مضغوطة».
-                    </p>
-                    <p>
-                      اختاري الطلب أدناه ثم «الشراء» لإنشاء إقران مؤقت. أدخلي
-                      عنوان هذا الموقع في الإضافة. لا تقرأ الإضافة كلمات المرور
-                      أو ملفات الارتباط، ولا تنفذ شراءً تلقائيًا.
-                    </p>
-                  </section>
+                <nav className="operation-breadcrumb" aria-label="مسار التنقل">
+                  <button onClick={() => navigate("dashboard")}>
+                    الرئيسية
+                  </button>
+                  <span> / </span>
+                  {page !== "operations" && (
+                    <>
+                      <button onClick={() => navigate("operations")}>
+                        مركز العمليات
+                      </button>
+                      <span> / </span>
+                    </>
+                  )}
+                  <strong>{pageNames[page]}</strong>
+                </nav>
+                {page === "operations" ? (
+                  <OperationsHome navigate={navigate} />
+                ) : page === "catalog" ? (
+                  <ProductHistory {...props} />
+                ) : null}
+                {page === "purchase" && (workspace || productionOperations) && (
+                  <PurchaseWorkspace
+                    key={`purchase-${purchaseOrder || "all"}`}
+                    {...props}
+                    port={connectedOperationsPort}
+                    production={productionOperations}
+                    initialOrderId={purchaseOrder}
+                  />
                 )}
-                {!["intake", "wallets"].includes(page) && (
+                {page === "extension" && <PurchaseHelp />}
+                {![
+                  "operations",
+                  "purchase",
+                  "catalog",
+                  "intake",
+                  "wallets",
+                  "advisor",
+                ].includes(page) && (
                   <OperationsWorkspace
-                    key={`order-${page}`}
+                    key={`order-${page}-${purchaseOrder || ""}`}
                     {...props}
                     initialSection={entrySection(operationEntry(page)!)}
+                    initialOrderId={purchaseOrder}
                     port={connectedOperationsPort}
                   />
                 )}
-                {(workspace || productionOperations) &&
-                  ["operations", "intake", "wallets", "advisor"].includes(
-                    page,
-                  ) && (
-                    <IntegratedDesk
-                      key={`desk-${page}`}
-                      view={
-                        page === "intake"
-                          ? "intake"
-                          : page === "wallets"
-                            ? "finance"
-                            : page === "advisor"
-                              ? "advisor"
-                              : "all"
-                      }
-                      data={data}
-                      profile={profile}
-                      reload={load}
-                      production={productionOperations}
-                    />
-                  )}
+                {page === "advisor" && (
+                  <AdvisorWorkspace
+                    {...props}
+                    production={productionOperations}
+                    port={connectedOperationsPort}
+                  />
+                )}
+                {(workspace || productionOperations) && page === "wallets" && (
+                  <FinanceWorkspace
+                    key={`finance-${purchaseOrder || "all"}-${workflowTask || ""}`}
+                    {...props}
+                    production={productionOperations}
+                    port={connectedOperationsPort}
+                    initialOrderId={purchaseOrder}
+                    initialTask={workflowTask}
+                  />
+                )}
+                {(workspace || productionOperations) && page === "intake" && (
+                  <IntegratedDesk
+                    key="desk-intake"
+                    view="intake"
+                    data={data}
+                    profile={profile}
+                    reload={load}
+                    production={productionOperations}
+                  />
+                )}
               </>
             ) : page === "orders" ? (
               <OrdersView {...props} />
             ) : page === "customers" ? (
-              <CustomersView {...props} />
+              selectedCustomer ? (
+                <CustomerWorkspace
+                  {...props}
+                  customerId={selectedCustomer}
+                  onBack={() => navigate("customers")}
+                  operationsEnabled={Boolean(workspace || productionOperations)}
+                  production={productionOperations}
+                />
+              ) : (
+                <CustomersView {...props} />
+              )
             ) : page === "payments" ? (
               <PaymentsView {...props} />
             ) : page === "batches" ? (

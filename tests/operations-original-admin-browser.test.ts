@@ -2,12 +2,19 @@
 // No preview WorkspaceConnection, local preview cookies, production credentials or remote calls.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync } from "node:fs";
 import { build } from "esbuild";
+import { createServer } from "node:http";
 import { chromium } from "@playwright/test";
 import { offlineBrowserOptions } from "./helpers/v2-browser";
 import { createSalesFixture } from "./fixtures/sales";
-import { newFlow, panelFor } from "../src/lib/operations/service";
+import {
+  newFlow,
+  panelFor,
+  executeEngine,
+} from "../src/lib/operations/service";
+import { businessOverview } from "../src/lib/operations/business-overview";
+import { purchaseOverview } from "../src/lib/operations/purchase-overview";
 import { advancedPanel } from "../src/lib/operations/advanced";
 import type { State } from "../src/lib/operations/store";
 import type { EngineSection } from "../src/lib/operations-ui";
@@ -17,6 +24,15 @@ for (const width of [360, 1280]) {
   test(`original admin Chromium${width}: all released interfaces are reachable without preview login`, async () => {
     const data = createSalesFixture(),
       profile = data.profiles[0];
+    data.orders[0].pricingMode = "per_item";
+    data.orders[0].items = [
+      {
+        name: data.orders[0].product,
+        details: data.orders[0].details,
+        quantity: 1,
+        unitPrice: data.orders[0].total,
+      },
+    ];
     const state: State = {
       revision: 1,
       data,
@@ -63,89 +79,187 @@ for (const width of [360, 1280]) {
       browser = await chromium.launch(support.options);
     const context = await browser.newContext({
         viewport: { width, height: 900 },
+        reducedMotion: "reduce",
+        serviceWorkers: "block",
       }),
       page = await context.newPage();
     const calls: { path: string; auth: string | undefined; method: string }[] =
         [],
       errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    try {
-      await context.route("**/*", async (route) => {
-        const request = route.request(),
-          u = new URL(request.url());
-        if (u.pathname === "/")
+    // Serve the synthetic provider over real HTTP: interception of navigation +
+    // fetch during reload was nondeterministic under parallel CI workers.
+    const serveRequest = async (route: {
+      request: () => {
+        url: () => string;
+        headers: () => { authorization: string | undefined };
+        method: () => string;
+        postDataJSON: () => Parameters<typeof executeEngine>[2];
+      };
+      fulfill: (input: {
+        status?: number;
+        contentType?: string;
+        body?: string;
+        json?: unknown;
+      }) => Promise<void>;
+    }) => {
+      const request = route.request(),
+        u = new URL(request.url());
+      if (u.pathname === "/")
+        return route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
+        });
+      if (u.pathname === "/fixture.js")
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: bundle.outputFiles[0].text,
+        });
+      if (u.pathname.startsWith("/api/")) {
+        calls.push({
+          path: u.pathname + u.search,
+          auth: request.headers().authorization,
+          method: request.method(),
+        });
+        if (u.pathname === "/api/data")
+          return route.fulfill({ json: { data, profile } });
+        if (u.pathname === "/api/operations/business-overview")
           return route.fulfill({
-            contentType: "text/html",
-            body: `<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
+            json: businessOverview(state, profile, {
+              from: new Date(Date.now() - 29 * 86400000)
+                .toISOString()
+                .slice(0, 10),
+              to: new Date().toISOString().slice(0, 10),
+            }),
           });
-        if (u.pathname === "/fixture.js")
-          return route.fulfill({
-            contentType: "text/javascript",
-            body: bundle.outputFiles[0].text,
-          });
-        if (u.pathname.startsWith("/api/")) {
-          calls.push({
-            path: u.pathname + u.search,
-            auth: request.headers().authorization,
-            method: request.method(),
-          });
-          if (u.pathname === "/api/data")
-            return route.fulfill({ json: { data, profile } });
-          if (u.pathname === "/api/operations/intake/admin/requests")
-            return route.fulfill({ json: { requests: [] } });
-          if (u.pathname === "/api/operations/intake/admin/invite")
-            return route.fulfill({
-              json: {
-                path: "/development/submit#token=" + "a".repeat(64),
-                phone: "967777000111",
-                customerName: "عميلة اختبار صناعية",
-              },
-            });
-          if (u.pathname === "/api/operations/schedules")
-            return route.fulfill({ json: { jobs: [], runs: [] } });
-          if (u.pathname === "/api/operations/advanced")
-            return route.fulfill({
-              json: advancedPanel(
-                state,
-                profile,
-                u.searchParams.get("orderId")!,
-              ),
-            });
-          if (u.pathname === "/api/operations/panel")
-            return route.fulfill({
-              json: panelFor(
-                state,
-                profile,
-                u.searchParams.get("orderId")!,
-                u.searchParams.get("section")! as EngineSection,
-              ),
-            });
-          errors.push("Unexpected API " + u.pathname);
-          return route.fulfill({
-            status: 404,
-            json: { error: "UNEXPECTED_TEST_PATH" },
-          });
+        if (u.pathname === "/api/operations/execute") {
+          const input = request.postDataJSON();
+          const result = executeEngine(state, profile, input);
+          state.revision++;
+          return route.fulfill({ json: result });
         }
-        return route.fulfill({ status: 404, body: "" });
-      });
+        if (u.pathname === "/api/operations/purchase-overview")
+          return route.fulfill({ json: purchaseOverview(state, profile) });
+        if (u.pathname === "/api/operations/intake/admin/requests")
+          return route.fulfill({ json: { requests: [] } });
+        if (u.pathname === "/api/operations/intake/admin/invite")
+          return route.fulfill({
+            json: {
+              path: "/development/submit#token=" + "a".repeat(64),
+              phone: "967777000111",
+              customerName: "عميلة اختبار صناعية",
+            },
+          });
+        if (u.pathname === "/api/operations/schedules")
+          return route.fulfill({ json: { jobs: [], runs: [] } });
+        if (u.pathname === "/api/operations/advanced")
+          return route.fulfill({
+            json: advancedPanel(state, profile, u.searchParams.get("orderId")!),
+          });
+        if (u.pathname === "/api/operations/panel")
+          return route.fulfill({
+            json: panelFor(
+              state,
+              profile,
+              u.searchParams.get("orderId")!,
+              u.searchParams.get("section")! as EngineSection,
+            ),
+          });
+        errors.push("Unexpected API " + u.pathname);
+        return route.fulfill({
+          status: 404,
+          json: { error: "UNEXPECTED_TEST_PATH" },
+        });
+      }
+      return route.fulfill({ status: 404, body: "" });
+    };
+    const server = createServer(async (req, res) => {
+      try {
+        const chunks: Buffer[] = [];
+        for await (const part of req) chunks.push(Buffer.from(part));
+        const body = Buffer.concat(chunks).toString();
+        await serveRequest({
+          request: () => ({
+            url: () => `http://${req.headers.host}${req.url}`,
+            headers: () => ({ authorization: req.headers.authorization }),
+            method: () => req.method || "GET",
+            postDataJSON: () => JSON.parse(body),
+          }),
+          fulfill: async (input) => {
+            res.statusCode = input.status || 200;
+            res.setHeader("Cache-Control", "no-store");
+            res.setHeader(
+              "Content-Type",
+              input.contentType ||
+                ("json" in input ? "application/json" : "text/plain"),
+            );
+            res.end(
+              "json" in input ? JSON.stringify(input.json) : input.body || "",
+            );
+          },
+        });
+      } catch (error) {
+        errors.push(String(error));
+        res.statusCode = 500;
+        res.end("Synthetic test server failure");
+      }
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    try {
       page.setDefaultTimeout(30000);
-      await page.goto("https://original-ui-fixture.invalid/");
+      await page.goto(origin + "/");
       await page
-        .getByRole("heading", { name: "مركز العمليات والواجهات الجديدة" })
+        .getByRole("heading", { name: "مساحة العمل اليومية" })
         .waitFor();
       for (const [id, label] of operationEntries) {
-        if (width === 360)
+        if (id === "extension") {
+          assert.equal(
+            await page
+              .locator("aside")
+              .getByRole("button", { name: label, exact: true })
+              .count(),
+            0,
+            "Chrome is subordinate, not a main navigation destination",
+          );
+          await page.goto(origin + "/?workspace=extension");
+        } else {
+          if (width === 360)
+            await page
+              .getByRole("button", { name: "فتح القائمة", exact: true })
+              .click();
           await page
-            .getByRole("button", { name: "فتح القائمة", exact: true })
+            .locator("aside")
+            .getByRole("button", { name: label, exact: true })
             .click();
-        await page
-          .locator("aside")
-          .getByRole("button", { name: label, exact: true })
-          .click();
+        }
         assert.equal(new URL(page.url()).searchParams.get("workspace"), id);
         await page
           .getByRole("heading", { name: label, exact: true, level: 1 })
           .waitFor();
+        if (id === "catalog") {
+          await page
+            .getByRole("button", {
+              name: "استخدام في طلب جديد بسعر جديد",
+              exact: true,
+            })
+            .first()
+            .click();
+          const dialog = page.getByRole("dialog");
+          await dialog
+            .getByRole("heading", { name: "إضافة طلب جديد", exact: true })
+            .waitFor();
+          assert.equal(
+            await dialog.getByLabel("اسم المنتج", { exact: true }).inputValue(),
+            data.orders[0].product,
+          );
+          await dialog
+            .getByRole("button", { name: "إغلاق", exact: true })
+            .first()
+            .click();
+        }
         if (id === "intake") {
           await page
             .getByRole("button", {
@@ -154,7 +268,10 @@ for (const width of [360, 1280]) {
             })
             .click();
           await page
-            .getByRole("link", { name: "فتح بوابة العميلة", exact: true })
+            .getByRole("button", {
+              name: "معاينة طلب العميلة دون استهلاك الرابط",
+              exact: true,
+            })
             .waitFor();
         }
         if (id === "wallets") {
@@ -169,7 +286,38 @@ for (const width of [360, 1280]) {
             .getByRole("button", { name: "إلغاء", exact: true })
             .click();
         }
-        if (["purchase", "shipping", "advisor", "extension"].includes(id)) {
+        if (id === "wallets") {
+          await page
+            .getByRole("button", {
+              name: "التحصيل والحوالات والإثباتات",
+              exact: true,
+            })
+            .click();
+          await page.locator(".ops-order-row").first().click();
+          await page
+            .getByRole("heading", { name: "الحوالات والتحصيل", exact: true })
+            .waitFor();
+          assert.ok(calls.some((c) => c.path.includes("section=transfers")));
+        }
+        if (id === "purchase")
+          await page
+            .getByRole("button", { name: "الحجوزات وتقدم الشراء", exact: true })
+            .click();
+        if (id === "advisor")
+          await page
+            .getByText("استشارة مرتبطة بطلب محدد", { exact: true })
+            .click();
+        if (
+          [
+            "purchase",
+            "shipping",
+            "advisor",
+            "extension",
+            "pricing",
+            "invoices",
+            "returns",
+          ].includes(id)
+        ) {
           const row = page.locator(".ops-order-row").first();
           await row.focus();
           await row.press("Enter");
@@ -197,6 +345,62 @@ for (const width of [360, 1280]) {
             ),
           );
         }
+        if (id === "pricing") {
+          await page
+            .getByRole("button", {
+              name: "خصم وتصنيف البند — " + data.orders[0].product,
+              exact: true,
+            })
+            .click();
+          let dialog = page.getByRole("dialog");
+          await dialog
+            .getByLabel("تصنيف البند", { exact: true })
+            .selectOption("product");
+          await dialog
+            .getByLabel("نوع خصم هذا البند", { exact: true })
+            .selectOption("percent");
+          await dialog
+            .getByLabel("قيمة الخصم على مجموع البند (0 دون خصم)", {
+              exact: true,
+            })
+            .fill("5");
+          await dialog.getByRole("checkbox").check();
+          await dialog
+            .getByRole("button", { name: "تأكيد وإرسال", exact: true })
+            .click();
+          await dialog.waitFor({ state: "hidden" });
+          assert.equal(
+            state.flows[data.orders[0].id].pricingPolicy?.lineDiscounts[
+              state.flows[data.orders[0].id].lines[0].lineId
+            ].kind,
+            "percent",
+          );
+          await page
+            .getByRole("button", {
+              name: "حفظ تسعير وخصم الفاتورة",
+              exact: true,
+            })
+            .click();
+          dialog = page.getByRole("dialog");
+          await dialog
+            .getByLabel("نوع خصم الفاتورة", { exact: true })
+            .selectOption("percent");
+          await dialog
+            .getByLabel(
+              "قيمة الخصم (10 تعني 10% عند اختيار النسبة؛ 0 دون خصم)",
+              { exact: true },
+            )
+            .fill("10");
+          await dialog.getByRole("checkbox").check();
+          await dialog
+            .getByRole("button", { name: "تأكيد وإرسال", exact: true })
+            .click();
+          await dialog.waitFor({ state: "hidden" });
+          assert.equal(
+            state.flows[data.orders[0].id].price.netTotal.minor,
+            "24367",
+          );
+        }
         if (id === "extension") {
           await page
             .getByRole("button", {
@@ -215,10 +419,19 @@ for (const width of [360, 1280]) {
             .click();
           assert.equal(
             await page
-              .getByRole("link", { name: "تنزيل إضافة Chrome", exact: true })
+              .locator('a[href="/downloads/asoom-purchase-extension.zip"]')
               .getAttribute("href"),
             "/downloads/asoom-purchase-extension.zip",
           );
+        }
+        if (id === "extension" && width === 360) {
+          assert.equal(
+            await page
+              .getByRole("link", { name: "تنزيل إضافة Chrome", exact: true })
+              .count(),
+            0,
+          );
+          await page.getByText("على الهاتف:", { exact: false }).waitFor();
         }
         assert.equal(
           await page
@@ -247,17 +460,76 @@ for (const width of [360, 1280]) {
         ),
       );
       assert.deepEqual(errors, []);
-      await page.reload();
+      await page.reload({ waitUntil: "commit" });
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
         .waitFor();
+      if (width === 360)
+        await page
+          .getByRole("button", { name: "فتح القائمة", exact: true })
+          .click();
+      await page
+        .locator("aside")
+        .getByRole("button", { name: "العملاء", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "ملف العميلة", exact: true })
+        .first()
+        .click();
+      await page
+        .getByRole("heading", {
+          name: data.customers[0].name,
+          exact: true,
+          level: 2,
+        })
+        .waitFor();
+      const mine = data.orders.filter(
+        (o) => o.customerId === data.customers[0].id,
+      ).length;
+      assert.equal(
+        await page
+          .getByRole("button", { name: "عرض الفاتورة ومشاركتها", exact: true })
+          .count(),
+        mine,
+      );
+      await page
+        .getByRole("button", { name: "روابط الاستقبال", exact: true })
+        .click();
+      await page.getByLabel("العميلة", { exact: true }).waitFor();
+      assert.equal(
+        await page
+          .getByLabel("العميلة", { exact: true })
+          .locator("option")
+          .count(),
+        1,
+        "profile does not accidentally issue links for another customer",
+      );
+      assert.equal(
+        await page.getByLabel("العميلة", { exact: true }).inputValue(),
+        data.customers[0].id,
+      );
+      assert.ok(
+        calls.some((c) =>
+          c.path.includes(
+            "/intake/admin/requests?customerId=" + data.customers[0].id,
+          ),
+        ),
+      );
+      assert.deepEqual(errors, []);
     } catch (error) {
+      mkdirSync(".cache/final-ux", { recursive: true });
+      await page
+        .screenshot({
+          path: `.cache/final-ux/original-failure-${width}.png`,
+          fullPage: true,
+        })
+        .catch(() => {});
       throw new Error(
         JSON.stringify({
           failure: (error as Error).message,
           errors,
           recentPaths: calls.slice(-8).map((c) => c.path),
-          headings: await page.locator("h4").allTextContents(),
+          headings: await page.locator("h1,h2,h3,h4").allTextContents(),
           alerts: await page.getByRole("alert").allTextContents(),
         }),
       );
@@ -265,6 +537,9 @@ for (const width of [360, 1280]) {
       await context.close();
       await browser.close();
       support.cleanup();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
     }
   });
 }

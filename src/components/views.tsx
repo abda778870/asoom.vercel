@@ -547,6 +547,14 @@ export function CustomersView(props: ViewProps) {
                 >
                   كشف حساب
                 </button>
+                {props.onOpenCustomer && (
+                  <button
+                    className="btn primary"
+                    onClick={() => props.onOpenCustomer?.(c.id)}
+                  >
+                    ملف العميلة
+                  </button>
+                )}
                 <button
                   className="btn secondary"
                   onClick={() => open({ type: "customer", id: c.id })}

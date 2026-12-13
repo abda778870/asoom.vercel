@@ -571,11 +571,90 @@ test("customer intake accepts >100 products, actual image bytes and resumable ch
   };
   ok(await call("intake/customer/item", "POST", both, cc));
   ok(await call("intake/customer/item", "POST", both, cc));
+  const edit = {
+    ...both,
+    expectedRevision: 0,
+    size: "M",
+    color: "أسود",
+    name: "فستان",
+    referencePrice: "39.01",
+    referenceCurrency: "USD",
+    extraction: {
+      text: "$39.01\n$53.60",
+      confidence: 64,
+      at: "2026-11-28T12:00:00Z",
+    },
+  };
+  const editPath = "intake/customer/item/" + both.id;
+  ok(await call(editPath, "PUT", edit, cc));
+  ok(await call(editPath, "PUT", edit, cc)); // exact lost-response retry
+  assert.notEqual(
+    (await call(editPath, "PUT", { ...edit, color: "أبيض" }, cc)).status,
+    200,
+  );
+  assert.notEqual(
+    (
+      await call(
+        editPath,
+        "PUT",
+        { ...edit, expectedRevision: 1 },
+        { cookie: "", csrf: "" },
+      )
+    ).status,
+    200,
+  );
+  const editedPage = await call(
+    "intake/customer/request",
+    "GET",
+    undefined,
+    cc,
+  );
+  const edited = editedPage.body.items.find(
+    (item: { id: string }) => item.id === both.id,
+  );
+  assert.equal(edited.size, "M");
+  assert.equal(edited.color, "أسود");
+  assert.equal(edited.revision, 1);
+  assert.equal(edited.extraction.needsReview, true);
+
   ok(
     await call(
       "intake/customer/item",
       "POST",
       { id: randomUUID(), uploadId, quantity: 1, note: "صورة فقط" },
+      cc,
+    ),
+  );
+  const removable = {
+    id: randomUUID(),
+    url: "https://example.invalid/removed",
+    quantity: 1,
+  };
+  ok(await call("intake/customer/item", "POST", removable, cc));
+  assert.notEqual(
+    (
+      await call(
+        "intake/customer/item/" + removable.id,
+        "DELETE",
+        { expectedRevision: 5 },
+        cc,
+      )
+    ).status,
+    200,
+  );
+  ok(
+    await call(
+      "intake/customer/item/" + removable.id,
+      "DELETE",
+      { expectedRevision: 0 },
+      cc,
+    ),
+  );
+  ok(
+    await call(
+      "intake/customer/item/" + removable.id,
+      "DELETE",
+      { expectedRevision: 0 },
       cc,
     ),
   );
@@ -634,6 +713,11 @@ test("customer intake accepts >100 products, actual image bytes and resumable ch
     409,
   );
   ok(await call("intake/customer/submit", "POST", {}, cc));
+  assert.notEqual(
+    (await call(editPath, "PUT", { ...edit, expectedRevision: 1 }, cc)).status,
+    200,
+    "submitted product cannot be changed",
+  );
   assert.equal(
     (
       await call(
@@ -926,5 +1010,72 @@ test("portable backup restores a new database with immutable IDs, byte-exact ima
       )
     ).status,
     403,
+  );
+});
+
+test("large per-product quantities convert progressively within original order bounds, preserving size/color metadata", async () => {
+  await login();
+  const state = await readState(),
+    customerId = state.data.customers[0].id;
+  const invite = await call("intake/admin/invite", "POST", { customerId });
+  ok(invite);
+  const ex = await call("intake/customer/exchange", "POST", {
+    token: invite.body.path.split("#token=")[1],
+  });
+  ok(ex);
+  const cc = { cookie: ex.cookie!.split(";")[0], csrf: ex.body.csrf },
+    itemId = randomUUID();
+  ok(
+    await call(
+      "intake/customer/item",
+      "POST",
+      {
+        id: itemId,
+        url: "https://ar.shein.com/Dress-p-123456.html",
+        quantity: 20001,
+        note: "",
+        size: "M",
+        color: "أسود",
+      },
+      cc,
+    ),
+  );
+  ok(await call("intake/customer/submit", "POST", {}, cc));
+  ok(
+    await call("intake/admin/price", "POST", {
+      requestId: invite.body.requestId,
+      itemId,
+      name: "large fixture",
+      unitPrice: "1",
+      currency: "SAR",
+    }),
+  );
+  const created: string[] = [];
+  for (const expected of [10000, 10000, 1]) {
+    const orderId = randomUUID(),
+      input = {
+        requestId: invite.body.requestId,
+        orderId,
+        currency: "SAR",
+        departmentId: state.data.departments[0].id,
+      };
+    ok(await call("intake/admin/create-order", "POST", input));
+    ok(await call("intake/admin/create-order", "POST", input));
+    created.push(orderId);
+    const current = await readState(),
+      o = current.data.orders.find((o) => o.id === orderId)!;
+    assert.equal(o.quantity, expected);
+    assert.match(o.items![0].details, /المقاس: M.*اللون: أسود/);
+    const flow = current.flows[orderId];
+    assert.equal(flow.products?.[flow.lines[0].lineId].size, "M");
+  }
+  const page = await call("intake/admin/request/" + invite.body.requestId);
+  assert.equal(page.body.items[0].processedQuantity, 20001);
+  const result = await call("purchase-overview");
+  ok(result);
+  assert.ok(
+    result.body.groups.some((g: { owners: { orderId: string }[] }) =>
+      g.owners.some((o) => created.includes(o.orderId)),
+    ),
   );
 });
