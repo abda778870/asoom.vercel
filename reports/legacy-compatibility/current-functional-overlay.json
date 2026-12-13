@@ -19,18 +19,18 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "d6a85ed4a41491defc0e088d75eb09e5fa27d56c8eafdf7f36573dce2168ab03",
-      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
+      "sha256": "9e3ee610699de702e4cdafb127359f583726688035991484890f183bb952b429",
+      "reason": "Reviewed original dependency lock plus pg/@types/pg for the original PostgreSQL adapter; no replacement of the original framework or UI. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained."
     },
     {
       "path": "package.json",
-      "sha256": "f7ff7901d98a79d878df5e3647197565280df37cb5cfb65efa9e1be84774074f",
-      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
+      "sha256": "b415e0759a748619816ceede6ce8ff4b5295aaf5bc753779779a0af7d5dbd202",
+      "reason": "Preserve original application/build/deploy scripts; include imported advisor tests and pg/@types/pg for verified-TLS original-database integration. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. Run every existing test with one worker to avoid competing software-rendered Chromium processes on CI; no test/assertion skipped."
     },
     {
       "path": "src/app/api/cron/archive/route.ts",
-      "sha256": "28ae1daee435cf263427fee40ac0fe6cfcfb543a0beca4cc769fa3b8ae6cc58f",
-      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron."
+      "sha256": "ecc1c1ff1d52228e1a46723fd35e01faec9445db8a39c3095a039bdf87fbd4c0",
+      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. Explicit timeout budget for the existing cron plus bounded intake/archive notification work."
     },
     {
       "path": "src/app/api/data/route.ts",
@@ -49,8 +49,8 @@
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "8bfcf0812fcd58d365edf54b1cc087a7d96d3962c1945a54c200215222780d76",
-      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged."
+      "sha256": "3bc5cd9315879d5e11daa5c392527d1d2d2ea3b19ab0aafd7e015824b0ce7709",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained."
     },
     {
       "path": "src/components/views.tsx",

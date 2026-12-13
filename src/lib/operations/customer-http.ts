@@ -1,3 +1,4 @@
+import { customerAnswers } from "./customer-answers";
 import { operationsContext } from "./production-context";
 import { customerWalletBalance } from "./advanced";
 import { variantFromDetails } from "../intake/variant";
@@ -101,6 +102,7 @@ export async function customerHttp(request: Request, segments: string[]) {
   if (path === "request" && request.method === "GET")
     return reply({
       csrf: session.csrf,
+      answers: customerAnswers(state, order.id),
       number: order.number,
       status: order.status,
       customerName: flow.document?.customer.name || customer?.name || "العميل",

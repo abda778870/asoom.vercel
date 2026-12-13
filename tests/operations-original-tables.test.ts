@@ -1,4 +1,5 @@
 import test from "node:test";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,12 @@ import {
   readOriginalAppData,
 } from "../src/lib/operations/original-data";
 import { originalTablesDatabase } from "../src/lib/operations/original-database";
-import { archiveIntakeUpload } from "../src/lib/operations/intake-archive";
+import { archiveLinkImage } from "../src/lib/operations/link-image";
+import { confirmedCustomerImage } from "../src/lib/operations/customer-image";
+import {
+  archiveIntakeUpload,
+  retryIntakeArchives,
+} from "../src/lib/operations/intake-archive";
 import { executeEngine, legacyCommand } from "../src/lib/operations/service";
 
 async function fixture() {
@@ -313,6 +319,52 @@ test("external original-table edits change revision and are flagged for review i
     ).rows[0].body;
     assert.notEqual(a.revision, b.revision);
     assert.deepEqual(b.originalConflicts, [f.order]);
+    const originalBeforeMetadata = await readOriginalAppData(f.base);
+    await f.canonical.transaction(async (tx) => {
+      const state = (
+        await tx.query<{ body: State }>(
+          "select body from workspace where id=1 for update",
+        )
+      ).rows[0].body;
+      state.intelligence = {
+        version: 1,
+        policies: {
+          global: {
+            currency: "SAR",
+            method: "markup",
+            profitBps: 2000,
+            shipping: "0",
+            fee: "0",
+            minimumProfit: "0",
+            roundTo: "0.01",
+            rates: { SAR: "1" },
+          },
+        },
+        library: {},
+      };
+      state.purchaseJourneys = {
+        [f.actor.id]: {
+          version: 1,
+          currentId: "",
+          visited: {},
+          at: new Date().toISOString(),
+        },
+      };
+      state.revision++;
+      await tx.query("update workspace set body=$1 where id=1", [
+        JSON.stringify(state),
+      ]);
+    });
+    assert.deepEqual(await readOriginalAppData(f.base), originalBeforeMetadata);
+    const metadata = (
+      await f.canonical.query<{ body: State }>(
+        "select body from workspace where id=1",
+      )
+    ).rows[0].body;
+    assert.equal(metadata.intelligence?.version, 1);
+    assert.equal(metadata.purchaseJourneys?.[f.actor.id].version, 1);
+    assert.deepEqual(metadata.originalConflicts, [f.order]);
+
     await assert.rejects(
       () =>
         f.canonical.transaction(async (tx) => {
@@ -656,10 +708,18 @@ test("Telegram confirms exact original bytes and separate derivative before adop
     await f.db.exec(
       readFileSync("supabase/production/003_intake_archive.sql", "utf8"),
     );
+
+    await f.db.exec(
+      readFileSync("supabase/production/004_smart_assistance.sql", "utf8"),
+    );
     const req = randomUUID(),
       upload = randomUUID(),
-      original = Buffer.from([137, 80, 78, 71, 1, 2, 3, 4, 5]),
-      thumbnail = Buffer.from([255, 216, 255, 7, 8, 9]);
+      original = await sharp({
+        create: { width: 12, height: 8, channels: 3, background: "red" },
+      })
+        .png()
+        .toBuffer(),
+      thumbnail = await sharp(original).jpeg().toBuffer();
     await f.db.query(
       "insert into intake_requests(id,customer_id,state) values($1,$2,'submitted')",
       [req, f.customer],
@@ -745,6 +805,72 @@ test("Telegram confirms exact original bytes and separate derivative before adop
       "image/png",
     ]);
     assert.ok(rows.every((r) => r.status === "sent"));
+    const cleared = (
+      await f.db.query<{
+        original: Uint8Array | null;
+        thumbnail: Uint8Array | null;
+        image_hash: string;
+      }>(
+        "select original,thumbnail,image_hash from intake_uploads where id=$1",
+        [upload],
+      )
+    ).rows[0];
+    assert.equal(cleared.original, null);
+    assert.equal(cleared.thumbnail, null);
+    assert.match(cleared.image_hash, /^[a-f0-9]{16}$/);
+    const readback = (async (u: unknown) =>
+      String(u).includes("/getFile")
+        ? new Response(
+            JSON.stringify({
+              ok: true,
+              result: {
+                file_path: "documents/file.jpg",
+                file_size: thumbnail.length,
+              },
+            }),
+          )
+        : new Response(thumbnail)) as typeof fetch;
+    const image = await confirmedCustomerImage(
+      f.base,
+      path,
+      connection,
+      readback,
+    );
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), thumbnail);
+    await assert.rejects(
+      () =>
+        confirmedCustomerImage(
+          f.base,
+          path,
+          { ...connection, token: "999999:" + "a".repeat(30) },
+          readback,
+        ),
+      /UNCONFIRMED/,
+    );
+    const abandoned = randomUUID();
+    await f.db.query(
+      "insert into intake_uploads(id,request_id,fingerprint,total,mime,ready,original,thumbnail) values($1,$2,$3,$4,'image/png',true,$5,$6)",
+      [
+        abandoned,
+        req,
+        createHash("sha256").update(original).digest("hex"),
+        original.length,
+        original,
+        thumbnail,
+      ],
+    );
+    const retried = await retryIntakeArchives(f.base, connection, transport);
+    assert.deepEqual(retried, { processed: 1, confirmed: 1 });
+    assert.equal(
+      (
+        await f.db.query(
+          "select id from intake_uploads where id=$1 and original is null and thumbnail is null",
+          [abandoned],
+        )
+      ).rows.length,
+      1,
+    );
+    const sentBeforeCorruption = sent.length;
     await f.db.query("update intake_uploads set original=$1", [
       Buffer.from("corrupt"),
     ]);
@@ -760,7 +886,7 @@ test("Telegram confirms exact original bytes and separate derivative before adop
         ),
       /CHECKSUM/,
     );
-    assert.equal(sent.length, 3);
+    assert.equal(sent.length, sentBeforeCorruption);
   } finally {
     await f.db.close();
   }
@@ -1001,6 +1127,106 @@ test("original canonical pricing integrates product-then-invoice discounts, excl
       ).rows[0].available,
       true,
       "confirmed proof remains accessible through original authorized media system",
+    );
+  } finally {
+    await f.db.close();
+  }
+});
+
+test("public supplier image uses scoped intake, confirms original/display in existing Telegram before byte cleanup, never replaces a customer image", async () => {
+  const f = await fixture();
+  try {
+    await f.db.exec(
+      readFileSync("supabase/production/003_intake_archive.sql", "utf8"),
+    );
+    await f.db.exec(
+      readFileSync("supabase/production/004_smart_assistance.sql", "utf8"),
+    );
+    const requestId = randomUUID(),
+      itemId = randomUUID(),
+      bytes = await sharp({
+        create: { width: 12, height: 12, channels: 3, background: "blue" },
+      })
+        .png()
+        .toBuffer();
+    await f.db.query(
+      "insert into intake_requests(id,customer_id) values($1,$2)",
+      [requestId, f.customer],
+    );
+    await f.db.query(
+      "insert into intake_items(id,request_id,body) values($1,$2,$3)",
+      [
+        itemId,
+        requestId,
+        JSON.stringify({
+          name: "منتج رابط",
+          url: "https://ar.shein.com/Dress-p-12345.html",
+          quantity: 1,
+        }),
+      ],
+    );
+    let documents = 0;
+    const transport = (async (u, init) => {
+      if (String(u).startsWith("https://img.ltwebstatic.com/"))
+        return new Response(bytes, {
+          headers: { "content-type": "image/png" },
+        });
+      const file = (init!.body as FormData).get("document") as File;
+      documents++;
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          result: {
+            message_id: 100 + documents,
+            document: {
+              file_id: "FILE_" + documents,
+              file_unique_id: "UNIQUE_" + documents,
+              file_size: file.size,
+            },
+          },
+        }),
+      );
+    }) as typeof fetch;
+    const connection = { token: "123456:" + "a".repeat(30), chatId: "-123456" };
+    const result = await archiveLinkImage(
+      f.base,
+      requestId,
+      itemId,
+      "https://img.ltwebstatic.com/product.png",
+      connection,
+      transport,
+    );
+    assert.equal(documents, 2);
+    const upload = (
+      await f.db.query<{
+        original: Uint8Array | null;
+        thumbnail: Uint8Array | null;
+        image_hash: string;
+      }>(
+        "select original,thumbnail,image_hash from intake_uploads where id=$1",
+        [result.uploadId],
+      )
+    ).rows[0];
+    assert.equal(upload.original, null);
+    assert.equal(upload.thumbnail, null);
+    assert.equal(upload.image_hash, result.imageHash);
+    const again = await archiveLinkImage(
+      f.base,
+      requestId,
+      itemId,
+      "https://img.ltwebstatic.com/other.png",
+      connection,
+      transport,
+    );
+    assert.equal(again.uploadId, result.uploadId);
+    assert.equal(documents, 2);
+    assert.equal(
+      (
+        await f.db.query("select id from intake_uploads where request_id=$1", [
+          requestId,
+        ])
+      ).rows.length,
+      1,
     );
   } finally {
     await f.db.close();

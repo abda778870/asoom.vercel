@@ -264,6 +264,10 @@ export default function CustomerIntake() {
             if (paused.current) break;
             await api("upload/complete", "POST", { id: uploadId });
           }
+          setProgress(
+            "تأكيد الأرشفة الدائمة في تليجرام قبل إزالة الملف المؤقت…",
+          );
+          await api("upload/archive", "POST", { id: uploadId });
         }
         await api(
           item.saved ? "item/" + item.id : "item",

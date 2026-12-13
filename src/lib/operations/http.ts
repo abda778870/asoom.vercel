@@ -141,9 +141,43 @@ export async function operationsHttp(
       const actor = delegated
         ? undefined
         : await authenticateOriginalOperations(request);
-      return await withProductionOperations(actor, () =>
-        operationsHttp(request, segments),
-      );
+      return await withProductionOperations(actor, async () => {
+        const response = await operationsHttp(request, segments);
+        // The outbox is independent of the financial commit; background send never changes the result.
+        if (
+          response.ok &&
+          request.method === "POST" &&
+          [
+            "engine",
+            "execute",
+            "advanced",
+            "command",
+            "customer",
+            "intake",
+          ].includes(segments[0])
+        ) {
+          try {
+            await (
+              await import("./smart-notifications")
+            ).collectNotifications();
+            const { after } = await import("next/server");
+            after(async () => {
+              try {
+                await withProductionOperations(actor, () =>
+                  import("./smart-notifications").then((m) =>
+                    m.tickNotifications(),
+                  ),
+                );
+              } catch {
+                /* Authorized cron/tick retains recovery. */
+              }
+            });
+          } catch {
+            /* Never roll back an already committed financial action. */
+          }
+        }
+        return response;
+      });
     } catch (error) {
       if (
         (error as { status?: number }).status === 401 ||
@@ -216,6 +250,18 @@ export async function operationsHttp(
       request.headers.get("x-asoom-csrf") !== s.csrf
     )
       throw new Error("CSRF_DENIED");
+    if (path.startsWith("notifications/"))
+      return await (
+        await import("./smart-notifications")
+      ).notificationsHttp(request, segments.slice(1).join("/"), s.profile);
+    if (path === "purchase-journey")
+      return await (
+        await import("./purchase-journey")
+      ).journeyHttp(request, s.profile);
+    if (path.startsWith("intelligence/"))
+      return await (
+        await import("./product-intelligence")
+      ).intelligenceHttp(request, segments.slice(1), s.profile);
     if (path === "schedules" || path.startsWith("schedules/"))
       return await (
         await import("./scheduler")

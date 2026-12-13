@@ -151,6 +151,26 @@ export default function AdvisorOverview({
           {data.alerts.length > 40 && (
             <p>يعرض الملخص أول 40 تنبيهًا. ضيقي الفترة لمراجعة البقية.</p>
           )}
+          <details>
+            <summary>توصيات عملية مفسرة — لا تنفيذ مالي تلقائي</summary>
+            {data.recommendations?.map((r) => (
+              <article className="intake-reference" key={r.id}>
+                <h4>{r.title}</h4>
+                <small>{r.scope}</small>
+                <p>السبب: {r.reason}</p>
+                <p>الإجراء المقترح: {r.action}</p>
+                <a className="btn secondary" href={r.href}>
+                  فتح المساحة المناسبة للمراجعة
+                </a>
+              </article>
+            ))}
+            {!data.recommendations?.length && (
+              <p>
+                لا توجد بيانات كافية لتوصيات إضافية ضمن الفترة. أكملي جودة
+                البيانات أولًا.
+              </p>
+            )}
+          </details>
           <h3>عميلات بإيراد مسلم موثق</h3>
           {data.topCustomers.map((c, i) => (
             <p key={i}>

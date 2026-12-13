@@ -12,7 +12,7 @@ export async function GET() {
     return await withProductionOperations(undefined, async () => {
       const db = await operationsDb();
       const result = await db.query<{ ready: boolean }>(
-        "select exists(select 1 from runtime_version where version=1) and to_regclass('asoom_operations.invoice_projection') is not null and exists(select 1 from information_schema.columns where table_schema='asoom_operations' and table_name='intake_uploads' and column_name='archived_path') and has_schema_privilege('anon','asoom_operations','usage')=false and has_schema_privilege('authenticated','asoom_operations','usage')=false as ready",
+        "select exists(select 1 from runtime_version where version=1) and to_regclass('asoom_operations.invoice_projection') is not null and exists(select 1 from information_schema.columns where table_schema='asoom_operations' and table_name='intake_uploads' and column_name='archived_path') and exists(select 1 from information_schema.columns where table_schema='asoom_operations' and table_name='intake_uploads' and column_name='image_hash') and to_regclass('asoom_operations.smart_notification_outbox') is not null and has_schema_privilege('anon','asoom_operations','usage')=false and has_schema_privilege('authenticated','asoom_operations','usage')=false as ready",
       );
       const ready = result.rows[0]?.ready === true;
       return reply(
@@ -25,6 +25,7 @@ export async function GET() {
                 "original-tables",
                 "net-invoice",
                 "confirmed-telegram-intake",
+                "smart-assistance-metadata",
               ]
             : [],
         },

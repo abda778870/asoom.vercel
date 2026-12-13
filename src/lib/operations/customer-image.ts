@@ -7,7 +7,9 @@ export async function confirmedCustomerImage(
   path: string,
   connection: TelegramConnection,
   transport: typeof fetch = fetch,
+  options: { original?: boolean } = {},
 ) {
+  const limit = options.original ? 20 * 1024 * 1024 : 2097152;
   const rows = await db.query<{
     file_id: string;
     bot_id: string;
@@ -20,7 +22,12 @@ export async function confirmedCustomerImage(
   if (
     !media ||
     media.bot_id !== connection.token.split(":")[0] ||
-    !["image/jpeg", "image/png", "image/webp"].includes(media.mime_type)
+    ![
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      ...(options.original ? ["image/heic"] : []),
+    ].includes(media.mime_type)
   )
     throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
   const form = new FormData();
@@ -35,7 +42,7 @@ export async function confirmedCustomerImage(
     !file.file_path ||
     !/^[a-zA-Z0-9_/. -]+$/.test(file.file_path) ||
     file.file_path.includes("..") ||
-    (file.file_size && file.file_size > 2097152)
+    (file.file_size && file.file_size > limit)
   )
     throw Error("INVALID_MEDIA");
   const r = await transport(
@@ -46,7 +53,7 @@ export async function confirmedCustomerImage(
       cache: "no-store",
     },
   );
-  if (!r.ok || Number(r.headers.get("content-length")) > 2097152)
+  if (!r.ok || Number(r.headers.get("content-length")) > limit)
     throw Error("MEDIA_UNAVAILABLE");
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -57,7 +64,7 @@ export async function confirmedCustomerImage(
       const { done, value } = await reader.read();
       if (done) break;
       total += value.length;
-      if (total > 2097152) {
+      if (total > limit) {
         await reader.cancel();
         throw Error("MEDIA_TOO_LARGE");
       }
@@ -73,6 +80,9 @@ export async function confirmedCustomerImage(
       "Cache-Control": "no-store, private",
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
+      ...(options.original
+        ? { "Content-Disposition": 'attachment; filename="original-image"' }
+        : {}),
     },
   });
 }

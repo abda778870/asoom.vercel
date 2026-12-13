@@ -4,10 +4,14 @@ import {
   type ProductAttributes,
 } from "../intake/product";
 import { operationsContext } from "./production-context";
-import { archiveIntakeUpload } from "./intake-archive";
+import {
+  archiveIntakeUpload,
+  archiveScopedIntakeUpload,
+} from "./intake-archive";
 /** Customer-only intake: paged rows and resumable byte chunks, never the staff workspace. */
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
+import { perceptualImageHash } from "../intake/image-fingerprint";
 import { operationsDb, readState, hash, type State } from "./store";
 import { body, reply, sameOrigin, cookieAttributes } from "./http";
 import { text, exact, legacyCommand } from "./service";
@@ -31,6 +35,7 @@ alter table intake_items add column if not exists order_id text;
 alter table intake_items add column if not exists processed_quantity integer not null default 0;
 create table if not exists intake_allocations(request_id text not null,item_id text not null,order_id text not null,quantity integer not null,primary key(request_id,item_id,order_id));
 create table if not exists intake_uploads(id text not null, request_id text not null references intake_requests, fingerprint text not null, total integer not null, mime text, ready boolean not null default false, original bytea, thumbnail bytea, primary key(request_id,id));
+alter table intake_uploads add column if not exists image_hash text;
 create table if not exists intake_chunks(request_id text not null, upload_id text not null, idx integer not null, digest text not null, bytes bytea not null, primary key(request_id,upload_id,idx), foreign key(request_id,upload_id) references intake_uploads(request_id,id));
 `);
   return db;
@@ -56,6 +61,29 @@ export async function intakeAdmin(
   if (actor.role !== "admin") throw Error("FORBIDDEN");
   const db = await intakeSchema();
   const path = segments.join("/");
+  if (path === "archive-queue" && request.method === "GET") {
+    if (!operationsContext()) return reply({ pending: 0, isolated: true });
+    return reply({
+      pending: (
+        await db.query<{ pending: number }>(
+          "select count(*)::int pending from intake_uploads where ready=true and (original is not null or thumbnail is not null)",
+        )
+      ).rows[0].pending,
+    });
+  }
+  if (path === "archive-queue" && request.method === "POST") {
+    if (!operationsContext())
+      return reply({ processed: 0, confirmed: 0, isolated: true });
+    const { connection } = await (
+      await import("../telegram-settings")
+    ).readTelegramSettings();
+    if (!connection) throw Error("ORIGINAL_TELEGRAM_ARCHIVE_REQUIRED");
+    return reply(
+      await (
+        await import("./intake-archive")
+      ).retryIntakeArchives(db, connection),
+    );
+  }
   if (path === "invite" && request.method === "POST") {
     const input = await body(request),
       state = await readState(),
@@ -133,6 +161,9 @@ export async function intakeAdmin(
       by: actor.id,
       at: new Date().toISOString(),
     };
+    const extracted = (await readState()).intelligence?.library[
+      requestId + ":" + itemId
+    ];
     await db.transaction(async (tx) => {
       const req = await tx.query<{ state: string }>(
         "select state from intake_requests where id=$1 for update",
@@ -140,6 +171,27 @@ export async function intakeAdmin(
       );
       if (req.rows[0]?.state !== "submitted")
         throw Error("SUBMIT_REQUEST_FIRST");
+      // Saving the reviewed suggestion adopts only missing public metadata, never the customer's variant.
+      const row = (
+        await tx.query<{ body: Record<string, unknown> }>(
+          "select body from intake_items where request_id=$1 and id=$2 for update",
+          [requestId, itemId],
+        )
+      ).rows[0];
+      if (row && extracted) {
+        const product = { ...row.body };
+        for (const key of [
+          "name",
+          "sku",
+          "referencePrice",
+          "referenceCurrency",
+        ] as const)
+          if (!product[key] && extracted[key]) product[key] = extracted[key];
+        await tx.query(
+          "update intake_items set body=$1 where request_id=$2 and id=$3",
+          [JSON.stringify(product), requestId, itemId],
+        );
+      }
       const changed = await tx.query(
         "update intake_items set pricing=$1 where request_id=$2 and id=$3 and order_id is null returning id",
         [JSON.stringify(pricing), requestId, itemId],
@@ -515,11 +567,33 @@ async function imageResponse(requestId: string, id: string, original = false) {
     original: Uint8Array;
     thumbnail: Uint8Array;
     mime: string;
+    archived_path?: string;
+    original_archive_path?: string;
   }>(
-    "select original,thumbnail,mime from intake_uploads where request_id=$1 and id=$2 and ready=true",
+    operationsContext()
+      ? "select original,thumbnail,mime,archived_path,original_archive_path from intake_uploads where request_id=$1 and id=$2 and ready=true"
+      : "select original,thumbnail,mime from intake_uploads where request_id=$1 and id=$2 and ready=true",
     [requestId, id],
   );
   if (!row.rows[0]) throw Error("MEDIA_NOT_FOUND");
+  const archivePath = original
+    ? row.rows[0].original_archive_path
+    : row.rows[0].archived_path;
+  if (operationsContext() && archivePath) {
+    const { connection } = await (
+      await import("../telegram-settings")
+    ).readTelegramSettings();
+    if (!connection) throw Error("ORIGINAL_TELEGRAM_ARCHIVE_REQUIRED");
+    return (await import("./customer-image")).confirmedCustomerImage(
+      db,
+      archivePath,
+      connection,
+      fetch,
+      { original },
+    );
+  }
+  if (!(original ? row.rows[0].original : row.rows[0].thumbnail))
+    throw Error("MEDIA_UNAVAILABLE");
   return new Response(
     Buffer.from(original ? row.rows[0].original : row.rows[0].thumbnail),
     {
@@ -590,6 +664,22 @@ export async function intakeCustomer(request: Request, segments: string[]) {
     return intakePage(request, id);
   if (segments[0] === "media" && segments[1] && request.method === "GET")
     return imageResponse(id, identifier(segments[1]));
+  if (path === "upload/archive" && request.method === "POST") {
+    const p = await body(request),
+      uploadId = identifier(p.id);
+    if (!operationsContext())
+      return reply({ confirmed: true, archive: "isolated-local-test-only" });
+    const { connection } = await (
+      await import("../telegram-settings")
+    ).readTelegramSettings();
+    if (!connection) throw Error("ORIGINAL_TELEGRAM_ARCHIVE_REQUIRED");
+    await archiveScopedIntakeUpload(db, id, uploadId, connection);
+    return reply({
+      confirmed: true,
+      archive: "telegram-original-and-display-confirmed",
+      temporaryBytesRemoved: true,
+    });
+  }
   if (path === "logout" && request.method === "POST") {
     await db.query("delete from intake_sessions where token_hash=$1", [
       hash(token),
@@ -779,13 +869,14 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         .jpeg({ quality: 82 })
         .toBuffer();
       await tx.query(
-        "update intake_uploads set original=$1,thumbnail=$2,mime=$3,ready=true where request_id=$4 and id=$5",
+        "update intake_uploads set original=$1,thumbnail=$2,mime=$3,ready=true,image_hash=$6 where request_id=$4 and id=$5",
         [
           bytes,
           thumbnail,
           meta.format === "heif" ? "image/heic" : "image/" + meta.format,
           id,
           upload,
+          await perceptualImageHash(thumbnail),
         ],
       );
       await tx.query(

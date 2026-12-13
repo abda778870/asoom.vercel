@@ -63,6 +63,11 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  purchaseJourneys?: Record<
+    string,
+    import("./purchase-journey").PurchaseJourney
+  >;
+  intelligence?: import("./product-intelligence").IntelligenceSettings;
   supplierBatches?: import("./supplier-batch").SupplierBatch[];
   receiptApplications?: {
     id: string;

@@ -1,6 +1,7 @@
 "use client";
 import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
+import PricingPolicyEditor from "./pricing-policy";
 import PurchaseWorkspace, { PurchaseHelp } from "./purchase-workspace";
 import FinanceWorkspace from "./finance-workspace";
 import AdvisorWorkspace from "./advisor-workspace";
@@ -63,6 +64,7 @@ import {
 import Forms from "./forms";
 import OperationsWorkspace from "./operations-workspace";
 import OperationsHome from "./operations-home";
+import IntelligenceLibrary from "./intelligence-library";
 import ProductHistory from "./product-history";
 import CustomerWorkspace from "./customer-workspace";
 import IntegratedDesk from "./integrated-desk";
@@ -895,7 +897,19 @@ export default function SalesApp({
                 {page === "operations" ? (
                   <OperationsHome navigate={navigate} />
                 ) : page === "catalog" ? (
-                  <ProductHistory {...props} />
+                  <>
+                    <details>
+                      <summary>
+                        بحث المنتجات المستقبلة والروابط والمطابقات
+                      </summary>
+                      {profile.role === "admin" && (
+                        <IntelligenceLibrary
+                          production={productionOperations}
+                        />
+                      )}
+                    </details>
+                    <ProductHistory {...props} />
+                  </>
                 ) : null}
                 {page === "purchase" && (workspace || productionOperations) && (
                   <PurchaseWorkspace
@@ -907,6 +921,16 @@ export default function SalesApp({
                   />
                 )}
                 {page === "extension" && <PurchaseHelp />}
+                {page === "pricing" &&
+                  (workspace || productionOperations) &&
+                  profile.role === "admin" && (
+                    <details className="panel purchase-helper">
+                      <summary>
+                        إعداد سياسة التسعير العامة واستثناءات العميلات والمنتجات
+                      </summary>
+                      <PricingPolicyEditor production={productionOperations} />
+                    </details>
+                  )}
                 {![
                   "operations",
                   "purchase",
