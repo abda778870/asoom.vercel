@@ -29,8 +29,8 @@
     },
     {
       "path": "src/app/api/cron/archive/route.ts",
-      "sha256": "b391e663393fec5fda4f6782e93bdce755fbb8a31af29180ccd4f12140f49374",
-      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained."
+      "sha256": "ecc1c1ff1d52228e1a46723fd35e01faec9445db8a39c3095a039bdf87fbd4c0",
+      "reason": "Keep original archival/cleanup intact; generate due internal reports afterward on the unchanged authorized daily cron. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. Explicit timeout budget for the existing cron plus bounded intake/archive notification work."
     },
     {
       "path": "src/app/api/data/route.ts",
