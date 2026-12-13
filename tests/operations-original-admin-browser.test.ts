@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { build } from "esbuild";
+import { createServer } from "node:http";
 import { chromium } from "@playwright/test";
 import { offlineBrowserOptions } from "./helpers/v2-browser";
 import { createSalesFixture } from "./fixtures/sales";
@@ -86,84 +87,130 @@ for (const width of [360, 1280]) {
         [],
       errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    try {
-      await context.route("**/*", async (route) => {
-        const request = route.request(),
-          u = new URL(request.url());
-        if (u.pathname === "/")
+    // Serve the synthetic provider over real HTTP: interception of navigation +
+    // fetch during reload was nondeterministic under parallel CI workers.
+    const serveRequest = async (route: {
+      request: () => {
+        url: () => string;
+        headers: () => { authorization: string | undefined };
+        method: () => string;
+        postDataJSON: () => Parameters<typeof executeEngine>[2];
+      };
+      fulfill: (input: {
+        status?: number;
+        contentType?: string;
+        body?: string;
+        json?: unknown;
+      }) => Promise<void>;
+    }) => {
+      const request = route.request(),
+        u = new URL(request.url());
+      if (u.pathname === "/")
+        return route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
+        });
+      if (u.pathname === "/fixture.js")
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: bundle.outputFiles[0].text,
+        });
+      if (u.pathname.startsWith("/api/")) {
+        calls.push({
+          path: u.pathname + u.search,
+          auth: request.headers().authorization,
+          method: request.method(),
+        });
+        if (u.pathname === "/api/data")
+          return route.fulfill({ json: { data, profile } });
+        if (u.pathname === "/api/operations/business-overview")
           return route.fulfill({
-            contentType: "text/html",
-            body: `<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
+            json: businessOverview(state, profile, {
+              from: new Date(Date.now() - 29 * 86400000)
+                .toISOString()
+                .slice(0, 10),
+              to: new Date().toISOString().slice(0, 10),
+            }),
           });
-        if (u.pathname === "/fixture.js")
-          return route.fulfill({
-            contentType: "text/javascript",
-            body: bundle.outputFiles[0].text,
-          });
-        if (u.pathname.startsWith("/api/")) {
-          calls.push({
-            path: u.pathname + u.search,
-            auth: request.headers().authorization,
-            method: request.method(),
-          });
-          if (u.pathname === "/api/data")
-            return route.fulfill({ json: { data, profile } });
-          if (u.pathname === "/api/operations/business-overview")
-            return route.fulfill({
-              json: businessOverview(state, profile, {
-                from: new Date(Date.now() - 29 * 86400000)
-                  .toISOString()
-                  .slice(0, 10),
-                to: new Date().toISOString().slice(0, 10),
-              }),
-            });
-          if (u.pathname === "/api/operations/execute") {
-            const input = request.postDataJSON();
-            const result = executeEngine(state, profile, input);
-            state.revision++;
-            return route.fulfill({ json: result });
-          }
-          if (u.pathname === "/api/operations/purchase-overview")
-            return route.fulfill({ json: purchaseOverview(state, profile) });
-          if (u.pathname === "/api/operations/intake/admin/requests")
-            return route.fulfill({ json: { requests: [] } });
-          if (u.pathname === "/api/operations/intake/admin/invite")
-            return route.fulfill({
-              json: {
-                path: "/development/submit#token=" + "a".repeat(64),
-                phone: "967777000111",
-                customerName: "عميلة اختبار صناعية",
-              },
-            });
-          if (u.pathname === "/api/operations/schedules")
-            return route.fulfill({ json: { jobs: [], runs: [] } });
-          if (u.pathname === "/api/operations/advanced")
-            return route.fulfill({
-              json: advancedPanel(
-                state,
-                profile,
-                u.searchParams.get("orderId")!,
-              ),
-            });
-          if (u.pathname === "/api/operations/panel")
-            return route.fulfill({
-              json: panelFor(
-                state,
-                profile,
-                u.searchParams.get("orderId")!,
-                u.searchParams.get("section")! as EngineSection,
-              ),
-            });
-          errors.push("Unexpected API " + u.pathname);
-          return route.fulfill({
-            status: 404,
-            json: { error: "UNEXPECTED_TEST_PATH" },
-          });
+        if (u.pathname === "/api/operations/execute") {
+          const input = request.postDataJSON();
+          const result = executeEngine(state, profile, input);
+          state.revision++;
+          return route.fulfill({ json: result });
         }
-        return route.fulfill({ status: 404, body: "" });
-      });
+        if (u.pathname === "/api/operations/purchase-overview")
+          return route.fulfill({ json: purchaseOverview(state, profile) });
+        if (u.pathname === "/api/operations/intake/admin/requests")
+          return route.fulfill({ json: { requests: [] } });
+        if (u.pathname === "/api/operations/intake/admin/invite")
+          return route.fulfill({
+            json: {
+              path: "/development/submit#token=" + "a".repeat(64),
+              phone: "967777000111",
+              customerName: "عميلة اختبار صناعية",
+            },
+          });
+        if (u.pathname === "/api/operations/schedules")
+          return route.fulfill({ json: { jobs: [], runs: [] } });
+        if (u.pathname === "/api/operations/advanced")
+          return route.fulfill({
+            json: advancedPanel(state, profile, u.searchParams.get("orderId")!),
+          });
+        if (u.pathname === "/api/operations/panel")
+          return route.fulfill({
+            json: panelFor(
+              state,
+              profile,
+              u.searchParams.get("orderId")!,
+              u.searchParams.get("section")! as EngineSection,
+            ),
+          });
+        errors.push("Unexpected API " + u.pathname);
+        return route.fulfill({
+          status: 404,
+          json: { error: "UNEXPECTED_TEST_PATH" },
+        });
+      }
+      return route.fulfill({ status: 404, body: "" });
+    };
+    const server = createServer(async (req, res) => {
+      try {
+        const chunks: Buffer[] = [];
+        for await (const part of req) chunks.push(Buffer.from(part));
+        const body = Buffer.concat(chunks).toString();
+        await serveRequest({
+          request: () => ({
+            url: () => `http://${req.headers.host}${req.url}`,
+            headers: () => ({ authorization: req.headers.authorization }),
+            method: () => req.method || "GET",
+            postDataJSON: () => JSON.parse(body),
+          }),
+          fulfill: async (input) => {
+            res.statusCode = input.status || 200;
+            res.setHeader("Cache-Control", "no-store");
+            res.setHeader(
+              "Content-Type",
+              input.contentType ||
+                ("json" in input ? "application/json" : "text/plain"),
+            );
+            res.end(
+              "json" in input ? JSON.stringify(input.json) : input.body || "",
+            );
+          },
+        });
+      } catch (error) {
+        errors.push(String(error));
+        res.statusCode = 500;
+        res.end("Synthetic test server failure");
+      }
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    try {
       page.setDefaultTimeout(30000);
-      await page.goto("https://original-ui-fixture.invalid/");
+      await page.goto(origin + "/");
       await page
         .getByRole("heading", { name: "مساحة العمل اليومية" })
         .waitFor();
@@ -177,9 +224,7 @@ for (const width of [360, 1280]) {
             0,
             "Chrome is subordinate, not a main navigation destination",
           );
-          await page.goto(
-            "https://original-ui-fixture.invalid/?workspace=extension",
-          );
+          await page.goto(origin + "/?workspace=extension");
         } else {
           if (width === 360)
             await page
@@ -484,7 +529,7 @@ for (const width of [360, 1280]) {
           failure: (error as Error).message,
           errors,
           recentPaths: calls.slice(-8).map((c) => c.path),
-          headings: await page.locator("h4").allTextContents(),
+          headings: await page.locator("h1,h2,h3,h4").allTextContents(),
           alerts: await page.getByRole("alert").allTextContents(),
         }),
       );
@@ -492,6 +537,9 @@ for (const width of [360, 1280]) {
       await context.close();
       await browser.close();
       support.cleanup();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
     }
   });
 }
