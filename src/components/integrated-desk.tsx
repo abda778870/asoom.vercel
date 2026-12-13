@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { formatExact } from "@/lib/operations/format-exact";
+import CopyShare from "./copy-share";
 import type { ProductAttributes } from "@/lib/intake/product";
 import type { AppData, Profile } from "@/lib/domain";
 import type { OperationAction } from "@/lib/operations-ui";
@@ -51,6 +53,8 @@ export default function IntegratedDesk({
   production = false,
   view = "all",
   customerId,
+  focus,
+  initialOrderId,
 }: {
   data: AppData;
   profile: Profile;
@@ -58,6 +62,8 @@ export default function IntegratedDesk({
   production?: boolean;
   view?: "all" | "intake" | "finance" | "advisor";
   customerId?: string;
+  focus?: string;
+  initialOrderId?: string;
 }) {
   const [inbox, setInbox] = useState<Inbox>([]),
     [customer, setCustomer] = useState(
@@ -71,7 +77,9 @@ export default function IntegratedDesk({
     } | null>(null),
     [request, setRequest] = useState<IntakePage | null>(null),
     [order, setOrder] = useState(
-      data.orders.find((o) => !customerId || o.customerId === customerId)?.id ||
+      initialOrderId ||
+        data.orders.find((o) => !customerId || o.customerId === customerId)
+          ?.id ||
         "",
     ),
     [panel, setPanel] = useState<Panel | null>(null),
@@ -79,6 +87,10 @@ export default function IntegratedDesk({
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [schedules, setSchedules] = useState<Scheduled | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState(
+    view === "advisor" ? "opportunity." : "wallet.",
+  );
+  const activeGroup = focus || selectedGroup;
   const [preview, setPreview] = useState<IntakePage | null>(null);
   const csrf = useRef(""),
     pending = useRef<{ fingerprint: string; operationId: string } | null>(null);
@@ -162,7 +174,10 @@ export default function IntegratedDesk({
     ["campaign.", "A5 الحملات والقياس"],
   ];
   return (
-    <section className="operations-workspace" aria-label="استكمال التشغيل">
+    <section
+      className="operations-workspace operations-desk"
+      aria-label="استكمال التشغيل"
+    >
       <section className="panel ops-intro">
         <div>
           <h2>
@@ -373,7 +388,7 @@ export default function IntegratedDesk({
                 >
                   عرض الطلب الوارد
                 </button>
-                {r.state === "draft" && (
+                {["draft", "submitted"].includes(r.state) && (
                   <button
                     className="btn secondary"
                     disabled={busy}
@@ -389,7 +404,9 @@ export default function IntegratedDesk({
                       })
                     }
                   >
-                    رابط استكمال لنفس الطلب
+                    {r.state === "draft"
+                      ? "رابط استكمال لنفس الطلب"
+                      : "تجديد رابط متابعة الطلب والفواتير"}
                   </button>
                 )}
                 <button
@@ -672,6 +689,46 @@ export default function IntegratedDesk({
               ? "تحليل النشاط والقرارات"
               : "محفظة العميلة وتسويات الطلب"}
           </h3>
+          {!focus && (
+            <div
+              className="ops-section-tabs"
+              role="group"
+              aria-label="أقسام التسويات والمستشار"
+            >
+              {groups
+                .filter(([prefix]) =>
+                  view === "advisor"
+                    ? /^(opportunity|target|consent|campaign)\./.test(prefix)
+                    : !/^(opportunity|target|consent|campaign)\./.test(prefix),
+                )
+                .map(([prefix, label]) => (
+                  <button
+                    type="button"
+                    key={prefix}
+                    aria-pressed={activeGroup === prefix}
+                    className={activeGroup === prefix ? "active" : ""}
+                    onClick={() => {
+                      setSelectedGroup(prefix);
+                      setAction(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              {view === "advisor" && (
+                <button
+                  type="button"
+                  aria-pressed={activeGroup === "reports"}
+                  onClick={() => {
+                    setSelectedGroup("reports");
+                    setAction(null);
+                  }}
+                >
+                  التقارير والجدولة
+                </button>
+              )}
+            </div>
+          )}
           <label>
             الطلب
             <select
@@ -694,26 +751,35 @@ export default function IntegratedDesk({
           </label>
           {panel && panel.orderId === order && (
             <>
-              <div className="ops-facts">
+              <div className="ops-facts desk-facts">
                 <p>عملة مستقلة: {panel.currency}</p>
-                <p>المحفظة: {panel.facts.wallet}</p>
-                <p>التزام الفائض المتاح: {panel.facts.excess}</p>
-                <p>إيراد مسلم بأصغر وحدة نقدية: {panel.facts.revenue}</p>
-                <p>ردود موثقة: {panel.facts.refunds}</p>
+                {view !== "advisor" && (
+                  <>
+                    <p>المحفظة: {panel.facts.wallet}</p>
+                    <p>التزام الفائض المتاح: {panel.facts.excess}</p>
+                  </>
+                )}
+                <p>إيراد مسلم: {panel.facts.revenueDisplay}</p>
+                <p>ردود موثقة: {panel.facts.refundsDisplay}</p>
                 <p>
                   هامش بعد الردود قبل استرداد تكلفة المورد:{" "}
-                  {panel.facts.profit ??
+                  {panel.facts.profitDisplay ??
                     "غير مكتمل — تكلفة مجهولة أو تسليم جزئي"}
                 </p>
                 <p>السيولة ليست الربح. {panel.facts.liquidity.warning}</p>
                 {panel.facts.loss && (
                   <p>
                     خسارة معلنة؛ الجزء غير المفسر بأدلة:{" "}
-                    {panel.facts.loss.unexplainedMinor}. لا نفترض سببًا.
+                    {formatExact(
+                      panel.currency,
+                      panel.facts.loss.unexplainedMinor,
+                    )}
+                    . لا نفترض سببًا.
                   </p>
                 )}
               </div>
               {groups
+                .filter(([prefix]) => view === "all" || prefix === activeGroup)
                 .filter(([prefix]) =>
                   view === "advisor"
                     ? /^(opportunity|target|consent|campaign)\./.test(prefix)
@@ -722,10 +788,7 @@ export default function IntegratedDesk({
                       : true,
                 )
                 .map(([prefix, label]) => (
-                  <details
-                    key={prefix}
-                    open={prefix === "wallet." && view === "finance"}
-                  >
+                  <details key={prefix} open={prefix === activeGroup}>
                     <summary>{label}</summary>
                     <div className="ops-actions">
                       {panel.actions
@@ -756,6 +819,15 @@ export default function IntegratedDesk({
                           String(fd.get(f.id) || ""),
                         ]),
                       ) as Record<string, string>;
+                    if (action.id === "supplier.match")
+                      values.lines = JSON.stringify(
+                        panel.supplierLines.map((l) => ({
+                          lineId: l.lineId,
+                          amount: String(
+                            fd.get("supplier-cost:" + l.lineId) || "",
+                          ),
+                        })),
+                      );
                     void task(async () => {
                       const input = {
                           orderId: order,
@@ -785,27 +857,48 @@ export default function IntegratedDesk({
                   <h4>
                     {action.label} — {panel.currency}
                   </h4>
-                  {action.fields.map((f) => (
-                    <label key={f.id}>
-                      {f.label}
-                      {f.kind === "select" ? (
-                        <select name={f.id} required>
-                          {f.options?.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <textarea
-                          name={f.id}
-                          required
-                          maxLength={20000}
-                          rows={f.id === "lines" ? 4 : 2}
-                        />
-                      )}
-                    </label>
-                  ))}
+                  {action.fields.map((f) =>
+                    f.id === "lines" && action.id === "supplier.match" ? (
+                      <fieldset key={f.id}>
+                        <legend>
+                          تكلفة بنود فاتورة المورد قبل الكوبون —{" "}
+                          {panel.currency}
+                        </legend>
+                        {panel.supplierLines.map((l) => (
+                          <label key={l.lineId}>
+                            {l.name} · كمية {l.quantity}
+                            <input
+                              name={"supplier-cost:" + l.lineId}
+                              required
+                              inputMode="decimal"
+                              placeholder="تكلفة مجموع البند"
+                            />
+                          </label>
+                        ))}
+                      </fieldset>
+                    ) : (
+                      <label key={f.id}>
+                        {f.label}
+                        {f.kind === "select" ? (
+                          <select name={f.id} aria-label={f.label} required>
+                            {f.options?.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <textarea
+                            aria-label={f.label}
+                            name={f.id}
+                            required
+                            maxLength={20000}
+                            rows={f.id === "lines" ? 4 : 2}
+                          />
+                        )}
+                      </label>
+                    ),
+                  )}
                   <label>
                     <input type="checkbox" required />
                     {action.confirmation}
@@ -822,101 +915,153 @@ export default function IntegratedDesk({
                   </button>
                 </form>
               )}
-              <details>
-                <summary>حركات المحفظة ولقطات الصرف والتسويات</summary>
-                <pre
-                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                >
-                  {JSON.stringify(
-                    {
-                      movements: panel.movements,
-                      discharges: panel.discharges,
-                      fx: panel.fx,
-                      settlements: panel.settlements,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
-              <details>
-                <summary>A3 — الأدلة والقرارات البشرية</summary>
-                {panel.suggestions.map((s) => (
-                  <article key={s.key}>
-                    <p>
-                      {s.kind} · إصدار {s.version} · ينتهي {s.validUntil} · ثقة
-                      قاعدة {s.confidenceBasisPoints / 100}% وليست تنبؤًا
-                    </p>
-                    {s.evidence.map((e, i) => (
-                      <p key={i}>
-                        {e.detail} — {e.ref}
+              {(view === "all" || view === "finance") && (
+                <details>
+                  <summary>حركات المحفظة ولقطات الصرف والتسويات</summary>
+                  {!panel.movements.length &&
+                    !panel.fx.length &&
+                    !panel.settlements.length && (
+                      <p>لا توجد حركات موثقة بعد.</p>
+                    )}
+                  {panel.movements.map((m) => (
+                    <article className="intake-reference" key={m.id}>
+                      <p>
+                        {m.kind === "withdrawal"
+                          ? "سحب"
+                          : m.kind === "refund"
+                            ? "رد للمحفظة"
+                            : "إيداع"}{" "}
+                        · {formatExact(m.currency, m.minor)}
                       </p>
-                    ))}
-                    <p>
-                      القرار:{" "}
-                      {panel.decisions.find((d) => d.suggestionKey === s.key)
-                        ?.action || "بانتظار المراجعة"}
-                      . لا تنفيذ آلي.
+                      <p>
+                        المرجع: {m.reference} · الموافقة:{" "}
+                        {m.consent || "غير مطلوبة لهذا الإجراء"}
+                      </p>
+                      <p>{new Date(m.at).toLocaleString("ar")}</p>
+                    </article>
+                  ))}
+                  {panel.fx.map((f) => (
+                    <p key={f.id}>
+                      لقطة صرف {f.from} ← {f.to} · {f.numerator}/{f.denominator}{" "}
+                      · مرجع {f.approvalRef}
                     </p>
-                  </article>
-                ))}
-              </details>
-              <details>
-                <summary>A4 — الأهداف وتقدم الإيراد المسلم</summary>
-                {panel.targets.map((t) => (
-                  <p key={t.id}>
-                    {t.period.from} — {t.period.to}: الهدف {t.targetMinor}{" "}
-                    {t.currency} (أصغر وحدة)؛ الإنجاز{" "}
-                    {t.progress
-                      ? t.progress.attainmentBasisPoints / 100
-                      : "غير مكتمل"}
-                    %؛ الفرق {t.progress?.varianceMinor ?? "غير مكتمل"}؛ المصدر{" "}
-                    {t.source}
+                  ))}
+                  {panel.settlements.map((x, i) => (
+                    <article className="intake-reference" key={i}>
+                      <h4>مطابقة المورد {x.invoice.id}</h4>
+                      <p>
+                        التكلفة المثبتة:{" "}
+                        {formatExact(panel.currency, x.costMinor)} ·{" "}
+                        {x.result.matched ? "متطابقة" : "تحتاج مراجعة"}
+                      </p>
+                      {(x.result.couponAllocation || []).map((l) => (
+                        <p key={l.key}>
+                          {panel.supplierLines.find((x) => x.lineId === l.key)
+                            ?.name || l.key}
+                          : حصة الكوبون {formatExact(panel.currency, l.minor)} ·
+                          تكلفة مشتركة{" "}
+                          {formatExact(
+                            panel.currency,
+                            x.shared.find((x) => x.key === l.key)?.minor || "0",
+                          )}
+                        </p>
+                      ))}
+                    </article>
+                  ))}
+                </details>
+              )}
+              {(view === "all" || activeGroup === "opportunity.") && (
+                <details open>
+                  <summary>A3 — الأدلة والقرارات البشرية</summary>
+                  {panel.suggestions.map((s) => (
+                    <article key={s.key}>
+                      <p>
+                        {s.kind} · إصدار {s.version} · ينتهي {s.validUntil} ·
+                        ثقة قاعدة {s.confidenceBasisPoints / 100}% وليست تنبؤًا
+                      </p>
+                      {s.evidence.map((e, i) => (
+                        <p key={i}>
+                          {e.detail} — {e.ref}
+                        </p>
+                      ))}
+                      <p>
+                        القرار:{" "}
+                        {panel.decisions.find((d) => d.suggestionKey === s.key)
+                          ?.action || "بانتظار المراجعة"}
+                        . لا تنفيذ آلي.
+                      </p>
+                    </article>
+                  ))}
+                </details>
+              )}
+              {(view === "all" || activeGroup === "target.") && (
+                <details open>
+                  <summary>A4 — الأهداف وتقدم الإيراد المسلم</summary>
+                  {panel.targets.map((t) => (
+                    <p key={t.id}>
+                      {t.period.from} — {t.period.to}: الهدف{" "}
+                      {formatExact(t.currency, t.targetMinor)}؛ الإنجاز{" "}
+                      {t.progress
+                        ? t.progress.attainmentBasisPoints / 100
+                        : "غير مكتمل"}
+                      %؛ الفرق{" "}
+                      {t.progress
+                        ? formatExact(t.currency, t.progress.varianceMinor)
+                        : "غير مكتمل"}
+                      ؛ المصدر: الكميات المسلمة والتكلفة المثبتة لهذا الطلب، لا
+                      التحصيل.
+                    </p>
+                  ))}
+                </details>
+              )}
+              {(view === "all" ||
+                ["consent.", "campaign."].includes(activeGroup)) && (
+                <details open>
+                  <summary>A5 — الحملات والموافقة والقياس</summary>
+                  <p>
+                    موافقة التسويق الحالية:{" "}
+                    {panel.consent ? "موثقة" : "غير متاحة / انسحاب"}. لا إرسال
+                    تلقائي.
                   </p>
-                ))}
-              </details>
-              <details>
-                <summary>A5 — الحملات والموافقة والقياس</summary>
-                <p>
-                  موافقة التسويق الحالية:{" "}
-                  {panel.consent ? "موثقة" : "غير متاحة / انسحاب"}. لا إرسال
-                  تلقائي.
-                </p>
-                {panel.campaigns.map((c) => (
-                  <article key={c.id}>
-                    <h4>{c.name}</h4>
-                    <p>{c.message}</p>
-                    <p>
-                      الجمهور المؤهل الآن: {c.eligible.length}؛ التسليم مجهول
-                      دون إيصال مزود. القياس: {JSON.stringify(c.measurement)}
-                    </p>
-                    <button
-                      className="btn secondary"
-                      disabled={!c.eligible.length}
-                      onClick={async () => {
-                        const target = window.open("about:blank", "_blank");
-                        if (target) target.opener = null;
-                        try {
-                          const share = await api<{ url: string }>(
-                            "advanced/share",
-                            "POST",
-                            { orderId: order, campaignId: c.id },
-                          );
-                          if (target) target.location.href = share.url;
-                          setMessage(
-                            "فتح مشاركة يدوية بعد فحص الموافقة الحالية؛ لا ادعاء إرسال.",
-                          );
-                        } catch (e) {
-                          target?.close();
-                          setMessage((e as Error).message);
-                        }
-                      }}
-                    >
-                      مشاركة يدوية للقالب المعتمد
-                    </button>
-                  </article>
-                ))}
-              </details>
+                  {panel.campaigns.map((c) => (
+                    <article key={c.id}>
+                      <h4>{c.name}</h4>
+                      <p>{c.message}</p>
+                      <p>
+                        الجمهور المؤهل الآن: {c.eligible.length}؛ التسليم مجهول
+                        دون إيصال مزود. القياس:{" "}
+                        {c.measurement
+                          ? "توجد تحويلات موثقة بالإسناد؛ لا تعني وصول الرسالة"
+                          : "لم يسجل إسناد تحويلات بعد"}
+                      </p>
+                      <button
+                        className="btn secondary"
+                        disabled={!c.eligible.length}
+                        onClick={async () => {
+                          const target = window.open("about:blank", "_blank");
+                          if (target) target.opener = null;
+                          try {
+                            const share = await api<{ url: string }>(
+                              "advanced/share",
+                              "POST",
+                              { orderId: order, campaignId: c.id },
+                            );
+                            if (target) target.location.href = share.url;
+                            setMessage(
+                              "فتح مشاركة يدوية بعد فحص الموافقة الحالية؛ لا ادعاء إرسال.",
+                            );
+                          } catch (e) {
+                            target?.close();
+                            setMessage((e as Error).message);
+                          }
+                        }}
+                      >
+                        مشاركة يدوية للقالب المعتمد
+                      </button>
+                    </article>
+                  ))}
+                </details>
+              )}
             </>
           )}
         </section>
@@ -959,7 +1104,8 @@ export default function IntegratedDesk({
           </button>
         </section>
       )}
-      {(view === "all" || view === "advisor") && (
+      {(view === "all" ||
+        (view === "advisor" && activeGroup === "reports")) && (
         <section className="panel">
           <h3>جدولة تقارير داخلية من الحقائق</h3>
           <p>
@@ -1054,6 +1200,14 @@ export default function IntegratedDesk({
                 <p key={i}>{l}</p>
               ))}
               <p>التقرير متاح داخليًا؛ الإرسال الخارجي غير مفعل.</p>
+              <CopyShare
+                text={[
+                  r.artifact.title,
+                  r.artifact.generatedAt,
+                  ...r.artifact.lines,
+                ].join("\n")}
+                label="نسخ التقرير"
+              />
             </article>
           ))}
         </section>

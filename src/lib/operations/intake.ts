@@ -74,7 +74,7 @@ export async function intakeAdmin(
       );
       if (
         r.rows[0]?.customer_id !== customer.id ||
-        r.rows[0]?.state !== "draft"
+        !["draft", "submitted"].includes(r.rows[0]?.state || "")
       )
         throw Error("REQUEST_NOT_EDITABLE");
       await tx.query("delete from intake_invites where request_id=$1", [id]);

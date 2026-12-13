@@ -431,6 +431,78 @@ test(
       "4050",
       "approved invoice unchanged through fulfilment/refund",
     );
+    const renewed = ok(
+      await call("intake/admin/invite", "POST", {
+        customerId,
+        requestId: invite.body.requestId,
+      }),
+    );
+    const replaced = ok(
+      await call("intake/admin/invite", "POST", {
+        customerId,
+        requestId: invite.body.requestId,
+      }),
+    );
+    assert.equal(
+      (
+        await call("intake/customer/exchange", "POST", {
+          token: renewed.body.path.split("#token=")[1],
+        })
+      ).status,
+      401,
+      "renewal invalidates unconsumed older link",
+    );
+    const follow = ok(
+      await call("intake/customer/exchange", "POST", {
+        token: replaced.body.path.split("#token=")[1],
+      }),
+    );
+    const followCredentials = {
+      cookie: follow.cookie!.split(";")[0],
+      csrf: follow.body.csrf,
+    };
+    const followPage = ok(
+      await call(
+        "intake/customer/request",
+        "GET",
+        undefined,
+        followCredentials,
+      ),
+    );
+    assert.equal(followPage.body.state, "submitted");
+    assert.ok(!JSON.stringify(followPage.body).includes("costMinor"));
+    assert.equal(
+      (
+        await call(
+          "intake/customer/item",
+          "POST",
+          {
+            id: randomUUID(),
+            name: "cannot add after submission",
+            quantity: 1,
+          },
+          followCredentials,
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (await call("intake/customer/submit", "POST", {}, followCredentials))
+        .status,
+      409,
+    );
+    const followedOrder = ok(
+      await call(
+        "intake/customer/open-order",
+        "POST",
+        { orderId },
+        followCredentials,
+      ),
+    );
+    assert.ok(
+      followedOrder.cookie,
+      "submitted renewed link opens only its approved invoice",
+    );
     ok(
       await call("intake/admin/revoke", "POST", {
         requestId: invite.body.requestId,

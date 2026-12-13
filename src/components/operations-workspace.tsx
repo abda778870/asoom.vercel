@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { ViewProps } from "./sales-app";
+import CopyShare from "./copy-share";
 import { Badge, Empty, Modal } from "./ui";
 import {
   canManageWork,
@@ -715,22 +716,33 @@ function EnginePanelContent({
       </div>
       <p>{panel.summary}</p>
       {message && (
-        <p role="status" className="ops-note">
-          <Check size={16} />
-          {message}
+        <div className="ops-note">
+          <p role="status">
+            <Check size={16} />
+            {message}
+          </p>
           {message.match(/\/development\/request#token=[a-f0-9-]+/) && (
-            <a
-              className="btn secondary"
-              href={
-                message.match(/\/development\/request#token=[a-f0-9-]+/)![0]
+            <CopyShare
+              text={
+                new URL(
+                  message.match(/\/development\/request#token=[a-f0-9-]+/)![0],
+                  location.origin,
+                ).href
               }
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              فتح مساحة العميل الخاصة
-            </a>
+              label="نسخ رابط العميلة الخاص"
+              share
+              privateLink
+            />
           )}
-        </p>
+          {message.match(/صالح لخمس دقائق ولمرة واحدة: ([a-f0-9-]+)/) && (
+            <CopyShare
+              text={
+                message.match(/صالح لخمس دقائق ولمرة واحدة: ([a-f0-9-]+)/)![1]
+              }
+              label="نسخ رمز الإقران"
+            />
+          )}
+        </div>
       )}
       <div className="ops-facts">
         {panel.facts.map((fact, index) => (

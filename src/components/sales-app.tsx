@@ -1,6 +1,9 @@
 "use client";
 import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
+import PurchaseWorkspace, { PurchaseHelp } from "./purchase-workspace";
+import FinanceWorkspace from "./finance-workspace";
+import AdvisorWorkspace from "./advisor-workspace";
 import RecycleBin, { canRecycle } from "./recycle-bin";
 import AccountSecurity from "./account-security";
 import AuthShell from "./auth-shell";
@@ -62,7 +65,6 @@ import OperationsWorkspace from "./operations-workspace";
 import OperationsHome from "./operations-home";
 import ProductHistory from "./product-history";
 import CustomerWorkspace from "./customer-workspace";
-import PurchaseCenter from "./purchase-center";
 import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
@@ -174,6 +176,7 @@ export default function SalesApp({
       permissions: { add: false, payment: false, delete: false, profit: false },
     }),
     [purchaseOrder, setPurchaseOrder] = useState<string | undefined>(undefined),
+    [workflowTask, setWorkflowTask] = useState<string | null>(null),
     [selectedCustomer, setSelectedCustomer] = useState<string | null>(null),
     [page, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
@@ -319,6 +322,8 @@ export default function SalesApp({
         setPage(legacy as Page);
       else setPage(initialPage);
       setSelectedCustomer(params.get("customer"));
+      setPurchaseOrder(params.get("order") || undefined);
+      setWorkflowTask(params.get("task"));
       setMobileMenu(false);
       setNotifications(false);
     };
@@ -336,6 +341,10 @@ export default function SalesApp({
       url.searchParams.set("page", p);
     }
     url.searchParams.delete("customer");
+    url.searchParams.delete("order");
+    url.searchParams.delete("task");
+    setWorkflowTask(null);
+    setPurchaseOrder(undefined);
     history.pushState(null, "", url);
     setPage(p);
     setSelectedCustomer(null);
@@ -889,86 +898,58 @@ export default function SalesApp({
                   <ProductHistory {...props} />
                 ) : null}
                 {page === "purchase" && (workspace || productionOperations) && (
-                  <PurchaseCenter
-                    data={data}
+                  <PurchaseWorkspace
+                    key={`purchase-${purchaseOrder || "all"}`}
+                    {...props}
+                    port={connectedOperationsPort}
                     production={productionOperations}
-                    onSelect={(id) => setPurchaseOrder(id)}
+                    initialOrderId={purchaseOrder}
                   />
                 )}
-                {["purchase", "extension"].includes(page) && (
-                  <details
-                    className="panel purchase-helper"
-                    open={page === "extension" ? true : undefined}
-                  >
-                    <summary>مساعد Chrome الاختياري — لأجهزة الكمبيوتر</summary>
-                    <p>
-                      على الهاتف: افتحي روابط المنتجات يدويًا في تطبيق SHEIN،
-                      اختاري المقاس واللون، ثم ارجعي لتسجيل التقدم هنا. الدفع
-                      والشراء بقرار الإدارة دائمًا.
-                    </p>
-                    <div className="desktop-helper">
-                      <a
-                        className="btn secondary"
-                        href="/downloads/asoom-purchase-extension.zip"
-                        download
-                      >
-                        تنزيل إضافة Chrome
-                      </a>
-                      <p>
-                        فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
-                        واختاري «تحميل إضافة غير مضغوطة». اختاري الطلب أدناه
-                        لإنشاء إقران مؤقت. لا تخزّن الإضافة كلمات المرور أو ملفات
-                        الارتباط، ولا تشتري تلقائيًا.
-                      </p>
-                    </div>
-                  </details>
-                )}
+                {page === "extension" && <PurchaseHelp />}
                 {![
                   "operations",
+                  "purchase",
                   "catalog",
                   "intake",
                   "wallets",
                   "advisor",
                 ].includes(page) && (
                   <OperationsWorkspace
-                    key={`order-${page}-${page === "purchase" ? purchaseOrder || "" : ""}`}
+                    key={`order-${page}-${purchaseOrder || ""}`}
                     {...props}
                     initialSection={entrySection(operationEntry(page)!)}
-                    initialOrderId={
-                      page === "purchase" ? purchaseOrder : undefined
-                    }
+                    initialOrderId={purchaseOrder}
                     port={connectedOperationsPort}
                   />
                 )}
                 {page === "advisor" && (
-                  <details className="panel">
-                    <summary>استشارة مرتبطة بطلب محدد</summary>
-                    <OperationsWorkspace
-                      {...props}
-                      initialSection="advisor"
-                      port={connectedOperationsPort}
-                    />
-                  </details>
+                  <AdvisorWorkspace
+                    {...props}
+                    production={productionOperations}
+                    port={connectedOperationsPort}
+                  />
                 )}
-                {(workspace || productionOperations) &&
-                  ["intake", "wallets", "advisor"].includes(page) && (
-                    <IntegratedDesk
-                      key={`desk-${page}`}
-                      view={
-                        page === "intake"
-                          ? "intake"
-                          : page === "wallets"
-                            ? "finance"
-                            : page === "advisor"
-                              ? "advisor"
-                              : "all"
-                      }
-                      data={data}
-                      profile={profile}
-                      reload={load}
-                      production={productionOperations}
-                    />
-                  )}
+                {(workspace || productionOperations) && page === "wallets" && (
+                  <FinanceWorkspace
+                    key={`finance-${purchaseOrder || "all"}-${workflowTask || ""}`}
+                    {...props}
+                    production={productionOperations}
+                    port={connectedOperationsPort}
+                    initialOrderId={purchaseOrder}
+                    initialTask={workflowTask}
+                  />
+                )}
+                {(workspace || productionOperations) && page === "intake" && (
+                  <IntegratedDesk
+                    key="desk-intake"
+                    view="intake"
+                    data={data}
+                    profile={profile}
+                    reload={load}
+                    production={productionOperations}
+                  />
+                )}
               </>
             ) : page === "orders" ? (
               <OrdersView {...props} />

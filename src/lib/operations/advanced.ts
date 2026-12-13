@@ -1,3 +1,4 @@
+import { formatExact } from "./format-exact";
 import { fulfilledLineQuantity, fullyFulfilled } from "./fulfillment";
 /** Application wiring only. Financial/advisor rules come from the imported pure engines. */
 import { randomUUID } from "node:crypto";
@@ -456,10 +457,19 @@ export function advancedPanel(s: State, p: Profile, id: string) {
   for (const x of a.attributions) ledger.attribute(x);
   return {
     orderId: id,
+    supplierLines: f.lines.map((l) => ({
+      lineId: l.lineId,
+      name: l.name,
+      quantity: l.quantity,
+    })),
     revision: String(s.revision),
     currency: o.currency,
     facts: {
       ...facts,
+      revenueDisplay: formatExact(o.currency, facts.revenue),
+      refundsDisplay: formatExact(o.currency, facts.refunds),
+      profitDisplay:
+        facts.profit === null ? null : formatExact(o.currency, facts.profit),
       wallet: display(facts.wallet),
       excess: display(money(o.currency, units(f.excessMinor))),
     },
@@ -664,8 +674,9 @@ export function advancedExecute(
     });
   } else if (cmd === "supplier.match") {
     if (
+      s.supplierBatches?.some((b) => b.reference === text(v.reference, 200)) ||
       a.settlements.some(
-        (x) => x.orderId === o.id || x.invoice.id === v.reference,
+        (x) => x.orderId === o.id || x.invoice.id === text(v.reference, 200),
       )
     )
       throw Error("SUPPLIER_ALREADY_SETTLED");
@@ -677,12 +688,18 @@ export function advancedExecute(
     )
       throw Error("ALL_LINES_REQUIRED");
     if (
-      !f.lines.every(
-        (l) =>
-          f.reservations
-            .filter((r) => r.lineId === l.lineId)
-            .reduce((n, r) => n + r.purchasedQuantity, 0) === l.quantity,
-      )
+      !f.lines
+        .filter(
+          (l) =>
+            f.price.lines.find((x) => x.lineId === l.lineId)?.feeClass ===
+            "product",
+        )
+        .every(
+          (l) =>
+            f.reservations
+              .filter((r) => r.lineId === l.lineId)
+              .reduce((n, r) => n + r.purchasedQuantity, 0) === l.quantity,
+        )
     )
       throw Error("PURCHASE_NOT_COMPLETE");
     const invoice: SupplierInvoice = {

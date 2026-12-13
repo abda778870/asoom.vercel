@@ -615,3 +615,75 @@
 .customer-portal textarea {
   width: 100%;
 }
+/* Long codes, references and progressive task forms must fit a 320px RTL viewport. */
+.copy-share,
+.copy-share textarea,
+.purchase-helper form,
+.purchase-helper fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+.copy-share textarea {
+  width: 100%;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.purchase-helper input:not([type="checkbox"]),
+.purchase-helper select,
+.purchase-helper textarea {
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d9d2df;
+  border-radius: 9px;
+  font: inherit;
+}
+.purchase-helper label {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+}
+.purchase-helper fieldset {
+  border: 1px solid #e4dce8;
+  border-radius: 12px;
+  padding: 14px;
+}
+.ops-section-tabs {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ops-section-tabs button {
+  white-space: normal;
+}
+.intake-reference,
+.ops-note {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.operations-desk > .panel:not(.ops-intro) {
+  padding: 20px;
+}
+.operations-desk h3,
+.operations-desk h4 {
+  line-height: 1.65;
+  margin-block: 12px;
+}
+.desk-facts > p {
+  padding: 12px;
+  border: 1px solid var(--border, #e4dce8);
+  border-radius: 12px;
+  line-height: 1.9;
+}
+.operations-desk details > article,
+.operations-desk details > p {
+  padding-block: 10px;
+  line-height: 1.9;
+}
+@media (max-width: 520px) {
+  .desk-facts {
+    grid-template-columns: 1fr;
+  }
+  .operations-desk > .panel:not(.ops-intro) {
+    padding: 16px;
+  }
+}

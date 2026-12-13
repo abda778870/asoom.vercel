@@ -398,6 +398,61 @@ export async function operationsHttp(
         ),
       );
     }
+    if (path === "supplier-batch" && request.method === "GET")
+      return reply(
+        (await import("./supplier-batch")).supplierBatchCandidates(
+          await readState(),
+          s.profile,
+        ),
+      );
+    if (path.startsWith("supplier-batch/") && request.method === "POST") {
+      // Recheck the current role BEFORE the idempotency cache can return a prior
+      // cost summary to a user who has since lost administrative access.
+      if (!s.profile.active || s.profile.role !== "admin")
+        throw Error("FORBIDDEN");
+      const input = await body(request),
+        batch = await import("./supplier-batch");
+      if (path === "supplier-batch/preview")
+        return reply(
+          batch.supplierBatchPreview(await readState(), s.profile, input),
+        );
+      if (path === "supplier-batch/confirm")
+        return reply(
+          await transact(
+            s.profile,
+            text(input.operationId, 100),
+            input,
+            "supplier.batch.confirm",
+            text(input.reference, 100),
+            (current) => batch.settleSupplierBatch(current, s.profile, input),
+          ),
+        );
+    }
+    if (path === "advisor-scenario" && request.method === "GET") {
+      const q = new URL(request.url).searchParams;
+      return reply(
+        (await import("./advisor-scenario")).advisorScenario(
+          await readState(),
+          s.profile,
+          text(q.get("orderId")),
+          Number(q.get("basisPoints")),
+        ),
+      );
+    }
+    if (path === "business-overview" && request.method === "GET") {
+      const params = new URL(request.url).searchParams;
+      const to = params.get("to") || new Date().toISOString().slice(0, 10);
+      const from =
+        params.get("from") ||
+        new Date(Date.parse(to) - 29 * 86400000).toISOString().slice(0, 10);
+      return reply(
+        (await import("./business-overview")).businessOverview(
+          await readState(),
+          s.profile,
+          { from, to },
+        ),
+      );
+    }
     if (path === "purchase-overview" && request.method === "GET")
       return reply(
         (await import("./purchase-overview")).purchaseOverview(

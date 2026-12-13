@@ -42,7 +42,12 @@ import {
   recordDelivery,
 } from "../v2/delivery";
 import { computeRefund, validateZeroValueAuthorization } from "../v2/fx-refund";
-import { recordSupplierOrder } from "../v2/purchase-assistant";
+import {
+  saveProgress,
+  editListItem,
+  removeListItem,
+  recordSupplierOrder,
+} from "../v2/purchase-assistant";
 import { computeRecognition } from "../v2/recognition";
 import { assessDataQuality } from "../v2/advisor/a0-quality";
 import { describeSales } from "../v2/advisor/a1-descriptive";
@@ -517,6 +522,12 @@ export function panelFor(
         detail: `${i.sku} · ${i.quantity} — لا يعد شراءً`,
       })),
     ];
+    panel.facts.push({
+      label: "آخر تقدم محفوظ",
+      value: flow.purchaseProgress
+        ? `${flow.purchaseProgress.lastConfirmedStep} · ${flow.purchaseProgress.savedAt} — لا يعني شراءً مؤكداً`
+        : "لم يحفظ تقدم بعد",
+    });
     if (editable) {
       panel.actions = [
         action(
@@ -553,12 +564,38 @@ export function panelFor(
         action("extension.pair", "إقران إضافة Chrome (خمس دقائق)", [
           field("deviceId", "اسم الجهاز"),
         ]),
+        action("assistant.progress", "حفظ تقدم الشراء للاستئناف", [
+          select("state", "حالة المتابعة", [
+            { value: "not-started", label: "لم أبدأ" },
+            { value: "cart-populated", label: "قائمة / سلة مجهزة — ليست شراءً" },
+            { value: "checkout-unknown", label: "نتيجة الدفع غير مؤكدة" },
+            { value: "abandoned", label: "متوقف للمراجعة" },
+          ]),
+          field("step", "آخر خطوة مؤكدة / ملاحظة الاستئناف"),
+        ]),
         action("assistant.add", "إضافة عنصر لقائمة الشراء اليدوية", [
           field("sku", "SKU"),
           field("title", "اسم العنصر"),
           field("quantity", "الكمية"),
         ]),
       );
+      for (const item of flow.list.items)
+        panel.actions.push(
+          action(
+            `assistant.edit:${item.itemId}`,
+            `تعديل عنصر القائمة — ${item.title}`,
+            [
+              field("title", "اسم العنصر"),
+              field("sku", "SKU"),
+              field("quantity", "الكمية"),
+            ],
+          ),
+          action(
+            `assistant.remove:${item.itemId}`,
+            `إزالة من قائمة المساعد — ${item.title}`,
+            [],
+          ),
+        );
     }
   } else if (section === "shipping") {
     panel.title = "الطرود والكميات والتسليم";
@@ -781,7 +818,15 @@ export function panelFor(
         label: "الهامش قبل التسويات",
         value:
           margin?.status === "known"
-            ? display(money(order.currency, units(margin.marginMinor)))
+            ? (BigInt(margin.marginMinor) < BigInt(0) ? "−" : "") +
+              display(
+                money(
+                  order.currency,
+                  BigInt(margin.marginMinor) < BigInt(0)
+                    ? -BigInt(margin.marginMinor)
+                    : BigInt(margin.marginMinor),
+                ),
+              )
             : "غير مكتمل / تكلفة مجهولة أو تسليم جزئي",
       });
     }
@@ -1162,6 +1207,45 @@ export function executeEngine(
       used: false,
     });
     message = `رابط خاص للعميل، صالح لفتح جلسة واحدة خلال 24 ساعة: /development/request#token=${token}`;
+  } else if (action === "assistant.progress") {
+    if (
+      ![
+        "not-started",
+        "cart-populated",
+        "checkout-unknown",
+        "abandoned",
+      ].includes(v.state)
+    )
+      throw Error("INVALID_PROGRESS_STATE");
+    flow.purchaseProgress = saveProgress({
+      snapshot: flow.purchaseProgress || {
+        listId: flow.list.id,
+        state: "not-started",
+        lastConfirmedStep: "لم يبدأ",
+        savedAt: now(),
+      },
+      state: v.state as
+        "not-started" | "cart-populated" | "checkout-unknown" | "abandoned",
+      lastConfirmedStep: text(v.step, 200),
+      at: now(),
+    });
+  } else if (action === "assistant.edit") {
+    flow.list = editListItem({
+      list: flow.list,
+      itemId: id,
+      expectedRevision: flow.list.revision,
+      patch: {
+        title: text(v.title, 200),
+        sku: text(v.sku, 200),
+        quantity: integer(v.quantity),
+      },
+    });
+  } else if (action === "assistant.remove") {
+    flow.list = removeListItem({
+      list: flow.list,
+      itemId: id,
+      expectedRevision: flow.list.revision,
+    });
   } else if (action === "assistant.add") {
     // addListItem is also used by the extension endpoint; no supplier browser access.
     addAssistantItem(flow, {

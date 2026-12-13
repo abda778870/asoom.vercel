@@ -16,6 +16,7 @@ import type { InternalList } from "../v2/purchase-assistant";
 import type { PairingGrant } from "../v2/extension-contract";
 
 export type Flow = {
+  purchaseProgress?: import("../v2/purchase-assistant").ProgressSnapshot;
   proofImages?: Record<
     string,
     { path: string; originalPath: string; sha256: string; at: string }
@@ -62,6 +63,7 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  supplierBatches?: import("./supplier-batch").SupplierBatch[];
   receiptApplications?: {
     id: string;
     orderId: string;

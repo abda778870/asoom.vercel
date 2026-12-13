@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, useRef } from "react";
 import type { AppData } from "@/lib/domain";
+import CopyShare from "./copy-share";
 import type { PurchaseVariant } from "@/lib/operations/purchase-overview";
 export default function PurchaseCenter({
   production,
@@ -117,6 +118,7 @@ export default function PurchaseCenter({
                 فتح المنتج في SHEIN / المورد
               </a>
             )}
+            {g.url && <CopyShare text={g.url} label="نسخ رابط المنتج" share />}
             {g.owners.map((o) => (
               <div key={o.lineId + o.orderId}>
                 {data.orders.find((order) => order.id === o.orderId)?.items?.[

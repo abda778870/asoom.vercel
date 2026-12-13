@@ -2,12 +2,17 @@
 // No preview WorkspaceConnection, local preview cookies, production credentials or remote calls.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync } from "node:fs";
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
 import { offlineBrowserOptions } from "./helpers/v2-browser";
 import { createSalesFixture } from "./fixtures/sales";
-import { newFlow, panelFor } from "../src/lib/operations/service";
+import {
+  newFlow,
+  panelFor,
+  executeEngine,
+} from "../src/lib/operations/service";
+import { businessOverview } from "../src/lib/operations/business-overview";
 import { purchaseOverview } from "../src/lib/operations/purchase-overview";
 import { advancedPanel } from "../src/lib/operations/advanced";
 import type { State } from "../src/lib/operations/store";
@@ -73,6 +78,8 @@ for (const width of [360, 1280]) {
       browser = await chromium.launch(support.options);
     const context = await browser.newContext({
         viewport: { width, height: 900 },
+        reducedMotion: "reduce",
+        serviceWorkers: "block",
       }),
       page = await context.newPage();
     const calls: { path: string; auth: string | undefined; method: string }[] =
@@ -101,6 +108,21 @@ for (const width of [360, 1280]) {
           });
           if (u.pathname === "/api/data")
             return route.fulfill({ json: { data, profile } });
+          if (u.pathname === "/api/operations/business-overview")
+            return route.fulfill({
+              json: businessOverview(state, profile, {
+                from: new Date(Date.now() - 29 * 86400000)
+                  .toISOString()
+                  .slice(0, 10),
+                to: new Date().toISOString().slice(0, 10),
+              }),
+            });
+          if (u.pathname === "/api/operations/execute") {
+            const input = request.postDataJSON();
+            const result = executeEngine(state, profile, input);
+            state.revision++;
+            return route.fulfill({ json: result });
+          }
           if (u.pathname === "/api/operations/purchase-overview")
             return route.fulfill({ json: purchaseOverview(state, profile) });
           if (u.pathname === "/api/operations/intake/admin/requests")
@@ -219,6 +241,23 @@ for (const width of [360, 1280]) {
             .getByRole("button", { name: "إلغاء", exact: true })
             .click();
         }
+        if (id === "wallets") {
+          await page
+            .getByRole("button", {
+              name: "التحصيل والحوالات والإثباتات",
+              exact: true,
+            })
+            .click();
+          await page.locator(".ops-order-row").first().click();
+          await page
+            .getByRole("heading", { name: "الحوالات والتحصيل", exact: true })
+            .waitFor();
+          assert.ok(calls.some((c) => c.path.includes("section=transfers")));
+        }
+        if (id === "purchase")
+          await page
+            .getByRole("button", { name: "الحجوزات وتقدم الشراء", exact: true })
+            .click();
         if (id === "advisor")
           await page
             .getByText("استشارة مرتبطة بطلب محدد", { exact: true })
@@ -259,6 +298,62 @@ for (const width of [360, 1280]) {
                 c.path.includes("/api/operations/panel?") &&
                 c.path.includes("section=" + section),
             ),
+          );
+        }
+        if (id === "pricing") {
+          await page
+            .getByRole("button", {
+              name: "خصم وتصنيف البند — " + data.orders[0].product,
+              exact: true,
+            })
+            .click();
+          let dialog = page.getByRole("dialog");
+          await dialog
+            .getByLabel("تصنيف البند", { exact: true })
+            .selectOption("product");
+          await dialog
+            .getByLabel("نوع خصم هذا البند", { exact: true })
+            .selectOption("percent");
+          await dialog
+            .getByLabel("قيمة الخصم على مجموع البند (0 دون خصم)", {
+              exact: true,
+            })
+            .fill("5");
+          await dialog.getByRole("checkbox").check();
+          await dialog
+            .getByRole("button", { name: "تأكيد وإرسال", exact: true })
+            .click();
+          await dialog.waitFor({ state: "hidden" });
+          assert.equal(
+            state.flows[data.orders[0].id].pricingPolicy?.lineDiscounts[
+              state.flows[data.orders[0].id].lines[0].lineId
+            ].kind,
+            "percent",
+          );
+          await page
+            .getByRole("button", {
+              name: "حفظ تسعير وخصم الفاتورة",
+              exact: true,
+            })
+            .click();
+          dialog = page.getByRole("dialog");
+          await dialog
+            .getByLabel("نوع خصم الفاتورة", { exact: true })
+            .selectOption("percent");
+          await dialog
+            .getByLabel(
+              "قيمة الخصم (10 تعني 10% عند اختيار النسبة؛ 0 دون خصم)",
+              { exact: true },
+            )
+            .fill("10");
+          await dialog.getByRole("checkbox").check();
+          await dialog
+            .getByRole("button", { name: "تأكيد وإرسال", exact: true })
+            .click();
+          await dialog.waitFor({ state: "hidden" });
+          assert.equal(
+            state.flows[data.orders[0].id].price.netTotal.minor,
+            "24367",
           );
         }
         if (id === "extension") {
@@ -320,7 +415,7 @@ for (const width of [360, 1280]) {
         ),
       );
       assert.deepEqual(errors, []);
-      await page.reload();
+      await page.reload({ waitUntil: "commit" });
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
         .waitFor();
@@ -377,6 +472,13 @@ for (const width of [360, 1280]) {
       );
       assert.deepEqual(errors, []);
     } catch (error) {
+      mkdirSync(".cache/final-ux", { recursive: true });
+      await page
+        .screenshot({
+          path: `.cache/final-ux/original-failure-${width}.png`,
+          fullPage: true,
+        })
+        .catch(() => {});
       throw new Error(
         JSON.stringify({
           failure: (error as Error).message,
