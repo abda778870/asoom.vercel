@@ -474,6 +474,7 @@ for (const width of [360, 1280]) {
       );
       assert.deepEqual(errors, []);
       await page.reload({ waitUntil: "commit" });
+      await page.bringToFront();
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
         .waitFor();
@@ -485,9 +486,21 @@ for (const width of [360, 1280]) {
         .locator("aside")
         .getByRole("button", { name: "العملاء", exact: true })
         .click();
-      await page
+      // Reload can restore the old world's scroll position in headless Chromium.
+      // Target the named customer's actual card and scroll it into view before a normal pointer click.
+      // No forced click/evaluate-click, removed assertions or synthetic financial bypass.
+      const customerCard = page
+        .locator(".customer-card")
+        .filter({
+          has: page.getByRole("heading", {
+            name: data.customers[0].name,
+            exact: true,
+          }),
+        });
+      await customerCard.scrollIntoViewIfNeeded();
+      await page.bringToFront();
+      await customerCard
         .getByRole("button", { name: "ملف العميلة", exact: true })
-        .first()
         .click();
       await page
         .getByRole("heading", {
