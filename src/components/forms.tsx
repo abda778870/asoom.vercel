@@ -260,11 +260,20 @@ function OrderForm({
   notify,
   onClose,
   uploadImage,
+  modal,
 }: FormProps) {
   const orderId = useRef(uid()).current;
   const imageCache = useRef<ItemUploadCache>(new Map());
   const [rows, setRows] = useState<ItemDraft[]>([
-    { key: uid(), name: "", details: "", quantity: "1", unitPrice: "" },
+    {
+      key: uid(),
+      name: modal.seedProduct?.name || "",
+      details: modal.seedProduct?.details || "",
+      imagePath: modal.seedProduct?.imagePath,
+      imageUrl: modal.seedProduct?.imageUrl,
+      quantity: "1",
+      unitPrice: "",
+    },
   ]);
   const [pricingMode, setPricingMode] = useState<PricingMode>("manual");
   const [receipt, setReceipt] = useState<string>();

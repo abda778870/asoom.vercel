@@ -8,6 +8,7 @@ import { chromium } from "@playwright/test";
 import { offlineBrowserOptions } from "./helpers/v2-browser";
 import { createSalesFixture } from "./fixtures/sales";
 import { newFlow, panelFor } from "../src/lib/operations/service";
+import { purchaseOverview } from "../src/lib/operations/purchase-overview";
 import { advancedPanel } from "../src/lib/operations/advanced";
 import type { State } from "../src/lib/operations/store";
 import type { EngineSection } from "../src/lib/operations-ui";
@@ -17,6 +18,15 @@ for (const width of [360, 1280]) {
   test(`original admin Chromium${width}: all released interfaces are reachable without preview login`, async () => {
     const data = createSalesFixture(),
       profile = data.profiles[0];
+    data.orders[0].pricingMode = "per_item";
+    data.orders[0].items = [
+      {
+        name: data.orders[0].product,
+        details: data.orders[0].details,
+        quantity: 1,
+        unitPrice: data.orders[0].total,
+      },
+    ];
     const state: State = {
       revision: 1,
       data,
@@ -91,6 +101,8 @@ for (const width of [360, 1280]) {
           });
           if (u.pathname === "/api/data")
             return route.fulfill({ json: { data, profile } });
+          if (u.pathname === "/api/operations/purchase-overview")
+            return route.fulfill({ json: purchaseOverview(state, profile) });
           if (u.pathname === "/api/operations/intake/admin/requests")
             return route.fulfill({ json: { requests: [] } });
           if (u.pathname === "/api/operations/intake/admin/invite")
@@ -131,21 +143,56 @@ for (const width of [360, 1280]) {
       page.setDefaultTimeout(30000);
       await page.goto("https://original-ui-fixture.invalid/");
       await page
-        .getByRole("heading", { name: "مركز العمليات والواجهات الجديدة" })
+        .getByRole("heading", { name: "مساحة العمل اليومية" })
         .waitFor();
       for (const [id, label] of operationEntries) {
-        if (width === 360)
+        if (id === "extension") {
+          assert.equal(
+            await page
+              .locator("aside")
+              .getByRole("button", { name: label, exact: true })
+              .count(),
+            0,
+            "Chrome is subordinate, not a main navigation destination",
+          );
+          await page.goto(
+            "https://original-ui-fixture.invalid/?workspace=extension",
+          );
+        } else {
+          if (width === 360)
+            await page
+              .getByRole("button", { name: "فتح القائمة", exact: true })
+              .click();
           await page
-            .getByRole("button", { name: "فتح القائمة", exact: true })
+            .locator("aside")
+            .getByRole("button", { name: label, exact: true })
             .click();
-        await page
-          .locator("aside")
-          .getByRole("button", { name: label, exact: true })
-          .click();
+        }
         assert.equal(new URL(page.url()).searchParams.get("workspace"), id);
         await page
           .getByRole("heading", { name: label, exact: true, level: 1 })
           .waitFor();
+        if (id === "catalog") {
+          await page
+            .getByRole("button", {
+              name: "استخدام في طلب جديد بسعر جديد",
+              exact: true,
+            })
+            .first()
+            .click();
+          const dialog = page.getByRole("dialog");
+          await dialog
+            .getByRole("heading", { name: "إضافة طلب جديد", exact: true })
+            .waitFor();
+          assert.equal(
+            await dialog.getByLabel("اسم المنتج", { exact: true }).inputValue(),
+            data.orders[0].product,
+          );
+          await dialog
+            .getByRole("button", { name: "إغلاق", exact: true })
+            .first()
+            .click();
+        }
         if (id === "intake") {
           await page
             .getByRole("button", {
@@ -154,7 +201,10 @@ for (const width of [360, 1280]) {
             })
             .click();
           await page
-            .getByRole("link", { name: "فتح بوابة العميلة", exact: true })
+            .getByRole("button", {
+              name: "معاينة طلب العميلة دون استهلاك الرابط",
+              exact: true,
+            })
             .waitFor();
         }
         if (id === "wallets") {
@@ -169,7 +219,21 @@ for (const width of [360, 1280]) {
             .getByRole("button", { name: "إلغاء", exact: true })
             .click();
         }
-        if (["purchase", "shipping", "advisor", "extension"].includes(id)) {
+        if (id === "advisor")
+          await page
+            .getByText("استشارة مرتبطة بطلب محدد", { exact: true })
+            .click();
+        if (
+          [
+            "purchase",
+            "shipping",
+            "advisor",
+            "extension",
+            "pricing",
+            "invoices",
+            "returns",
+          ].includes(id)
+        ) {
           const row = page.locator(".ops-order-row").first();
           await row.focus();
           await row.press("Enter");
@@ -215,10 +279,19 @@ for (const width of [360, 1280]) {
             .click();
           assert.equal(
             await page
-              .getByRole("link", { name: "تنزيل إضافة Chrome", exact: true })
+              .locator('a[href="/downloads/asoom-purchase-extension.zip"]')
               .getAttribute("href"),
             "/downloads/asoom-purchase-extension.zip",
           );
+        }
+        if (id === "extension" && width === 360) {
+          assert.equal(
+            await page
+              .getByRole("link", { name: "تنزيل إضافة Chrome", exact: true })
+              .count(),
+            0,
+          );
+          await page.getByText("على الهاتف:", { exact: false }).waitFor();
         }
         assert.equal(
           await page
@@ -251,6 +324,58 @@ for (const width of [360, 1280]) {
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
         .waitFor();
+      if (width === 360)
+        await page
+          .getByRole("button", { name: "فتح القائمة", exact: true })
+          .click();
+      await page
+        .locator("aside")
+        .getByRole("button", { name: "العملاء", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "ملف العميلة", exact: true })
+        .first()
+        .click();
+      await page
+        .getByRole("heading", {
+          name: data.customers[0].name,
+          exact: true,
+          level: 2,
+        })
+        .waitFor();
+      const mine = data.orders.filter(
+        (o) => o.customerId === data.customers[0].id,
+      ).length;
+      assert.equal(
+        await page
+          .getByRole("button", { name: "عرض الفاتورة ومشاركتها", exact: true })
+          .count(),
+        mine,
+      );
+      await page
+        .getByRole("button", { name: "روابط الاستقبال", exact: true })
+        .click();
+      await page.getByLabel("العميلة", { exact: true }).waitFor();
+      assert.equal(
+        await page
+          .getByLabel("العميلة", { exact: true })
+          .locator("option")
+          .count(),
+        1,
+        "profile does not accidentally issue links for another customer",
+      );
+      assert.equal(
+        await page.getByLabel("العميلة", { exact: true }).inputValue(),
+        data.customers[0].id,
+      );
+      assert.ok(
+        calls.some((c) =>
+          c.path.includes(
+            "/intake/admin/requests?customerId=" + data.customers[0].id,
+          ),
+        ),
+      );
+      assert.deepEqual(errors, []);
     } catch (error) {
       throw new Error(
         JSON.stringify({

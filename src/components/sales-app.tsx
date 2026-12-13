@@ -59,6 +59,10 @@ import {
 } from "./views";
 import Forms from "./forms";
 import OperationsWorkspace from "./operations-workspace";
+import OperationsHome from "./operations-home";
+import ProductHistory from "./product-history";
+import CustomerWorkspace from "./customer-workspace";
+import PurchaseCenter from "./purchase-center";
 import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
@@ -80,9 +84,17 @@ export type ModalState = {
     | "department"
     | "help";
   order?: Order;
+  seedProduct?: {
+    name: string;
+    details: string;
+    imagePath?: string;
+    imageUrl?: string;
+  };
   id?: string;
 } | null;
 export interface ViewProps {
+  onOpenCustomer?: (id: string) => void;
+  onReload?: () => Promise<void>;
   invoiceDocument?: WorkspaceConnection["invoiceDocument"];
   uploadImage?: (image: string, caption: string) => Promise<string>;
   data: AppData;
@@ -102,7 +114,9 @@ const navigation = [
   { id: "payments", label: "المدفوعات", icon: Wallet },
   { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
   { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
-  ...operationEntries.map(([id, label]) => ({ id, label, icon: Layers3 })),
+  ...operationEntries
+    .filter(([id]) => id !== "extension")
+    .map(([id, label]) => ({ id, label, icon: Layers3 })),
 ] as const;
 const pageNames: Record<WorkspacePage, string> = {
   ...Object.fromEntries(operationEntries),
@@ -113,6 +127,10 @@ const pageNames: Record<WorkspacePage, string> = {
   purchase: "الشراء",
   shipping: "الشحن والتسليم",
   extension: "إضافة Chrome",
+  catalog: "مكتبة المنتجات",
+  pricing: "التسعير",
+  invoices: "الفواتير",
+  returns: "المرتجعات",
   dashboard: "لوحة التحكم",
   orders: "إدارة الطلبات",
   customers: "العملاء",
@@ -155,6 +173,8 @@ export default function SalesApp({
       active: false,
       permissions: { add: false, payment: false, delete: false, profit: false },
     }),
+    [purchaseOrder, setPurchaseOrder] = useState<string | undefined>(undefined),
+    [selectedCustomer, setSelectedCustomer] = useState<string | null>(null),
     [page, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
@@ -277,22 +297,60 @@ export default function SalesApp({
     }
   };
   useEffect(() => {
-    const entry = operationEntry(
-      new URLSearchParams(location.search).get("workspace"),
-    );
-    if (entry) setPage(entry);
+    const restore = () => {
+      const params = new URLSearchParams(location.search),
+        entry = operationEntry(params.get("workspace")),
+        legacy = params.get("page");
+      if (entry) setPage(entry);
+      else if (
+        legacy &&
+        [
+          "dashboard",
+          "orders",
+          "customers",
+          "payments",
+          "batches",
+          "reports",
+          "activity",
+          "settings",
+          "trash",
+        ].includes(legacy)
+      )
+        setPage(legacy as Page);
+      else setPage(initialPage);
+      setSelectedCustomer(params.get("customer"));
+      setMobileMenu(false);
+      setNotifications(false);
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
   }, []);
   const navigate = (p: WorkspacePage) => {
     const url = new URL(location.href);
-    if (operationEntry(p)) url.searchParams.set("workspace", p);
-    else url.searchParams.delete("workspace");
-    history.replaceState(null, "", url);
+    if (operationEntry(p)) {
+      url.searchParams.set("workspace", p);
+      url.searchParams.delete("page");
+    } else {
+      url.searchParams.delete("workspace");
+      url.searchParams.set("page", p);
+    }
+    url.searchParams.delete("customer");
+    history.pushState(null, "", url);
     setPage(p);
+    setSelectedCustomer(null);
     setSearch("");
     setMobileMenu(false);
     setNotifications(false);
   };
   const props: ViewProps = {
+    onOpenCustomer: (id) => {
+      const url = new URL(location.href);
+      url.searchParams.set("customer", id);
+      history.pushState(null, "", url);
+      setSelectedCustomer(id);
+    },
+    onReload: load,
     invoiceDocument:
       workspace?.invoiceDocument ||
       ((id: string) =>
@@ -794,57 +852,106 @@ export default function SalesApp({
                     className="panel"
                     aria-label="واجهات التشغيل الجديدة"
                   >
-                    <h2>مركز العمليات والواجهات الجديدة</h2>
-                    <div className="ops-actions">
-                      {operationEntries.map(([id, label]) => (
-                        <button
-                          key={id}
-                          className="btn secondary"
-                          onClick={() => navigate(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <h2>مساحة العمل اليومية</h2>
+                    <p>
+                      الاستقبال والتسعير والشراء والتسليم — كل مهمة في مساحتها.
+                    </p>
+                    <button
+                      className="btn secondary"
+                      onClick={() => navigate("operations")}
+                    >
+                      فتح مركز العمليات
+                    </button>
                   </section>
                 )}
                 <Dashboard {...props} />
               </>
             ) : operationEntry(page) ? (
               <>
-                {page === "extension" && (
-                  <section className="panel" aria-label="تثبيت إضافة Chrome">
-                    <h2>إضافة Chrome — مساعد الشراء اليدوي</h2>
-                    <a
-                      className="btn primary"
-                      href="/downloads/asoom-purchase-extension.zip"
-                      download
-                    >
-                      تنزيل إضافة Chrome
-                    </a>
-                    <p>
-                      فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
-                      واختاري «تحميل إضافة غير مضغوطة».
-                    </p>
-                    <p>
-                      اختاري الطلب أدناه ثم «الشراء» لإنشاء إقران مؤقت. أدخلي
-                      عنوان هذا الموقع في الإضافة. لا تقرأ الإضافة كلمات المرور
-                      أو ملفات الارتباط، ولا تنفذ شراءً تلقائيًا.
-                    </p>
-                  </section>
+                <nav className="operation-breadcrumb" aria-label="مسار التنقل">
+                  <button onClick={() => navigate("dashboard")}>
+                    الرئيسية
+                  </button>
+                  <span> / </span>
+                  {page !== "operations" && (
+                    <>
+                      <button onClick={() => navigate("operations")}>
+                        مركز العمليات
+                      </button>
+                      <span> / </span>
+                    </>
+                  )}
+                  <strong>{pageNames[page]}</strong>
+                </nav>
+                {page === "operations" ? (
+                  <OperationsHome navigate={navigate} />
+                ) : page === "catalog" ? (
+                  <ProductHistory {...props} />
+                ) : null}
+                {page === "purchase" && (workspace || productionOperations) && (
+                  <PurchaseCenter
+                    data={data}
+                    production={productionOperations}
+                    onSelect={(id) => setPurchaseOrder(id)}
+                  />
                 )}
-                {!["intake", "wallets"].includes(page) && (
+                {["purchase", "extension"].includes(page) && (
+                  <details
+                    className="panel purchase-helper"
+                    open={page === "extension" ? true : undefined}
+                  >
+                    <summary>مساعد Chrome الاختياري — لأجهزة الكمبيوتر</summary>
+                    <p>
+                      على الهاتف: افتحي روابط المنتجات يدويًا في تطبيق SHEIN،
+                      اختاري المقاس واللون، ثم ارجعي لتسجيل التقدم هنا. الدفع
+                      والشراء بقرار الإدارة دائمًا.
+                    </p>
+                    <div className="desktop-helper">
+                      <a
+                        className="btn secondary"
+                        href="/downloads/asoom-purchase-extension.zip"
+                        download
+                      >
+                        تنزيل إضافة Chrome
+                      </a>
+                      <p>
+                        فكّي الملف، ثم افتحي chrome://extensions وفعّلي وضع المطوّر
+                        واختاري «تحميل إضافة غير مضغوطة». اختاري الطلب أدناه
+                        لإنشاء إقران مؤقت. لا تخزّن الإضافة كلمات المرور أو ملفات
+                        الارتباط، ولا تشتري تلقائيًا.
+                      </p>
+                    </div>
+                  </details>
+                )}
+                {![
+                  "operations",
+                  "catalog",
+                  "intake",
+                  "wallets",
+                  "advisor",
+                ].includes(page) && (
                   <OperationsWorkspace
-                    key={`order-${page}`}
+                    key={`order-${page}-${page === "purchase" ? purchaseOrder || "" : ""}`}
                     {...props}
                     initialSection={entrySection(operationEntry(page)!)}
+                    initialOrderId={
+                      page === "purchase" ? purchaseOrder : undefined
+                    }
                     port={connectedOperationsPort}
                   />
                 )}
+                {page === "advisor" && (
+                  <details className="panel">
+                    <summary>استشارة مرتبطة بطلب محدد</summary>
+                    <OperationsWorkspace
+                      {...props}
+                      initialSection="advisor"
+                      port={connectedOperationsPort}
+                    />
+                  </details>
+                )}
                 {(workspace || productionOperations) &&
-                  ["operations", "intake", "wallets", "advisor"].includes(
-                    page,
-                  ) && (
+                  ["intake", "wallets", "advisor"].includes(page) && (
                     <IntegratedDesk
                       key={`desk-${page}`}
                       view={
@@ -866,7 +973,17 @@ export default function SalesApp({
             ) : page === "orders" ? (
               <OrdersView {...props} />
             ) : page === "customers" ? (
-              <CustomersView {...props} />
+              selectedCustomer ? (
+                <CustomerWorkspace
+                  {...props}
+                  customerId={selectedCustomer}
+                  onBack={() => navigate("customers")}
+                  operationsEnabled={Boolean(workspace || productionOperations)}
+                  production={productionOperations}
+                />
+              ) : (
+                <CustomersView {...props} />
+              )
             ) : page === "payments" ? (
               <PaymentsView {...props} />
             ) : page === "batches" ? (

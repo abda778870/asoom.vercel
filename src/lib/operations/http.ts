@@ -224,6 +224,19 @@ export async function operationsHttp(
       return await (
         await import("./intake")
       ).intakeAdmin(request, segments.slice(2), s.profile);
+    if (
+      segments[0] === "proof-media" &&
+      segments.length === 3 &&
+      request.method === "GET"
+    ) {
+      if (s.profile.role !== "admin" && !s.profile.permissions.payment)
+        throw Error("FORBIDDEN");
+      return (await import("./proof-media")).proofImageResponse(
+        await readState(),
+        segments[1],
+        segments[2],
+      );
+    }
     if (path === "media" && request.method === "POST") {
       if (!(
         s.profile.role === "admin" ||
@@ -385,6 +398,13 @@ export async function operationsHttp(
         ),
       );
     }
+    if (path === "purchase-overview" && request.method === "GET")
+      return reply(
+        (await import("./purchase-overview")).purchaseOverview(
+          await readState(),
+          s.profile,
+        ),
+      );
     if (path === "advanced" && request.method === "GET")
       return reply(
         (await import("./advanced")).advancedPanel(

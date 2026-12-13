@@ -1,3 +1,4 @@
+import { fulfilledLineQuantity, fullyFulfilled } from "./fulfillment";
 /** Application wiring only. Financial/advisor rules come from the imported pure engines. */
 import { randomUUID } from "node:crypto";
 import { hash, type State, type Flow } from "./store";
@@ -143,6 +144,14 @@ function wallet(a: AdvancedData, customerId: string, currency: string) {
   if (!w.reconcile().balanced) throw Error("WALLET_UNBALANCED");
   return w;
 }
+/** Only a scoped balance; portal callers must bind customerId/currency to their server-authenticated order. */
+export function customerWalletBalance(
+  s: State,
+  customerId: string,
+  currency: string,
+) {
+  return wallet(advanced(s), customerId, currency).balance();
+}
 function referenceUnused(s: State, ref: string) {
   const a = advanced(s);
   if (
@@ -211,9 +220,7 @@ export function recognizedRevenue(o: Order, f: Flow, approvedPaid: string) {
       units(
         computeRecognition({
           approvedNetTotal: f.approved ? l.net : money(o.currency, BigInt(0)),
-          deliveredQuantity: f.parcels
-            .filter((p) => p.lineId === l.lineId)
-            .reduce((n, p) => n + p.deliveredQuantity, 0),
+          deliveredQuantity: fulfilledLineQuantity(f, l.lineId),
           orderedQuantity: l.quantity,
           advancesReceived: money(
             o.currency,
@@ -228,12 +235,7 @@ export function advancedFacts(s: State, id: string) {
   const { order: o, flow: f } = getOrder(s, id),
     a = advanced(s),
     revenue = recognizedRevenue(o, f, approvedPaidFor(s, o));
-  const full = f.lines.every(
-    (l) =>
-      f.parcels
-        .filter((p) => p.lineId === l.lineId)
-        .reduce((n, p) => n + p.deliveredQuantity, 0) === l.quantity,
-  );
+  const full = fullyFulfilled(f);
   const refunds = f.returns
     .filter((r) => r.state === "settled")
     .reduce((n, r) => n + units(r.amountMinor), BigInt(0));

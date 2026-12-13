@@ -70,10 +70,7 @@ export function computeRecognition(input: {
 }): RecognitionResult {
   const code = input.approvedNetTotal.currency;
   currencyExponent(code); // يرمي لعملة غير مدعومة
-  if (
-    !Number.isSafeInteger(input.orderedQuantity) ||
-    input.orderedQuantity < 1
-  )
+  if (!Number.isSafeInteger(input.orderedQuantity) || input.orderedQuantity < 1)
     throw new MoneyError("INVALID_ORDERED_QUANTITY");
   if (
     !Number.isSafeInteger(input.deliveredQuantity) ||
@@ -84,7 +81,8 @@ export function computeRecognition(input: {
   if (input.advancesReceived.currency !== code)
     throw new MoneyError("ADVANCE_CURRENCY_MISMATCH");
   const refunds = input.refundsIssued ?? money(code, BigInt(0));
-  if (refunds.currency !== code) throw new MoneyError("REFUND_CURRENCY_MISMATCH");
+  if (refunds.currency !== code)
+    throw new MoneyError("REFUND_CURRENCY_MISMATCH");
 
   const total = units(input.approvedNetTotal.minor);
   const delivered = BigInt(input.deliveredQuantity);
@@ -96,9 +94,12 @@ export function computeRecognition(input: {
       ? total
       : (total * delivered * BigInt(2) + ordered) / (ordered * BigInt(2));
   const recognizedRevenue = money(code, revenueMinor);
+  const liabilityMinor = units(input.advancesReceived.minor) - revenueMinor;
+  // ExactMoney rejects negatives: clamp the liability BEFORE constructing it.
+  // Delivered but unpaid revenue is a receivable, not a negative customer advance.
   const advanceLiability = money(
     code,
-    units(input.advancesReceived.minor) - revenueMinor,
+    liabilityMinor > BigInt(0) ? liabilityMinor : BigInt(0),
   );
   const netCash = money(
     code,
@@ -107,10 +108,7 @@ export function computeRecognition(input: {
 
   return {
     recognizedRevenue,
-    advanceLiability:
-      units(advanceLiability.minor) < BigInt(0)
-        ? money(code, BigInt(0)) // لا التزام سالب؛ الزيادة تُعامل كدفعة زائدة مستقلة
-        : advanceLiability,
+    advanceLiability,
     refunds,
     netCashPosition: netCash,
     fullyDelivered:
@@ -123,7 +121,12 @@ export function computeRecognition(input: {
 export type CostValue = ExactMoney | null;
 
 export type ProfitResult =
-  | { status: "known"; revenue: ExactMoney; cost: ExactMoney; profit: ExactMoney }
+  | {
+      status: "known";
+      revenue: ExactMoney;
+      cost: ExactMoney;
+      profit: ExactMoney;
+    }
   | { status: "unknown-cost"; revenue: ExactMoney; missingCost: true }
   | { status: "no-revenue-yet" };
 
@@ -135,7 +138,10 @@ export function computeProfit(input: {
   recognizedRevenue: ExactMoney;
   cost: CostValue;
 }): ProfitResult {
-  if (units(input.recognizedRevenue.minor) === BigInt(0) && input.cost === null) {
+  if (
+    units(input.recognizedRevenue.minor) === BigInt(0) &&
+    input.cost === null
+  ) {
     return { status: "no-revenue-yet" };
   }
   if (input.cost === null) {

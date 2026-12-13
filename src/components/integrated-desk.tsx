@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import type { ProductAttributes } from "@/lib/intake/product";
 import type { AppData, Profile } from "@/lib/domain";
 import type { OperationAction } from "@/lib/operations-ui";
 import type { advancedPanel } from "@/lib/operations/advanced";
@@ -16,7 +17,7 @@ type IntakePage = {
   state: string;
   customerName: string;
   count: number;
-  items: {
+  items: (Partial<ProductAttributes> & {
     id: string;
     imageUrl?: string;
     url: string;
@@ -25,7 +26,7 @@ type IntakePage = {
     orderId?: string;
     processedQuantity?: number;
     pricing?: { currency: string; minor: string; name: string };
-  }[];
+  })[];
   nextCursor: number | null;
 };
 type Scheduled = {
@@ -49,27 +50,36 @@ export default function IntegratedDesk({
   reload,
   production = false,
   view = "all",
+  customerId,
 }: {
   data: AppData;
   profile: Profile;
   reload: () => Promise<void>;
   production?: boolean;
   view?: "all" | "intake" | "finance" | "advisor";
+  customerId?: string;
 }) {
   const [inbox, setInbox] = useState<Inbox>([]),
-    [customer, setCustomer] = useState(data.customers[0]?.id || ""),
+    [customer, setCustomer] = useState(
+      customerId || data.customers[0]?.id || "",
+    ),
     [invite, setInvite] = useState<{
       path: string;
+      requestId: string;
       phone: string;
       customerName: string;
     } | null>(null),
     [request, setRequest] = useState<IntakePage | null>(null),
-    [order, setOrder] = useState(data.orders[0]?.id || ""),
+    [order, setOrder] = useState(
+      data.orders.find((o) => !customerId || o.customerId === customerId)?.id ||
+        "",
+    ),
     [panel, setPanel] = useState<Panel | null>(null),
     [action, setAction] = useState<OperationAction | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [schedules, setSchedules] = useState<Scheduled | null>(null);
+  const [preview, setPreview] = useState<IntakePage | null>(null);
   const csrf = useRef(""),
     pending = useRef<{ fingerprint: string; operationId: string } | null>(null);
   async function api<T>(
@@ -93,15 +103,26 @@ export default function IntegratedDesk({
     if (!r.ok) throw Error(p.error || "تعذر التأكيد.");
     return p;
   }
-  async function refresh() {
+  const [inboxCursor, setInboxCursor] = useState(0),
+    [inboxNext, setInboxNext] = useState<number | null>(null);
+  async function refresh(cursor = inboxCursor) {
     if (!production) {
       const workspace = await api<{ csrf: string }>("workspace");
       csrf.current = workspace.csrf;
     }
-    setInbox(
-      (await api<{ requests: Inbox }>("intake/admin/requests")).requests,
-    );
-    setSchedules(await api<Scheduled>("schedules"));
+    if (view === "intake" || view === "all") {
+      const params = new URLSearchParams();
+      if (customerId) params.set("customerId", customerId);
+      if (cursor) params.set("cursor", String(cursor));
+      const result = await api<{ requests: Inbox; nextCursor?: number | null }>(
+        "intake/admin/requests" + (params.size ? "?" + params : ""),
+      );
+      setInbox(result.requests);
+      setInboxNext(result.nextCursor ?? null);
+      setInboxCursor(cursor);
+    }
+    if (view === "advisor" || view === "all")
+      setSchedules(await api<Scheduled>("schedules"));
   }
   async function loadPanel(id = order) {
     if (!id) return;
@@ -111,7 +132,7 @@ export default function IntegratedDesk({
     if (profile.role === "admin") refresh().catch((e) => setMessage(e.message));
   }, [profile.id]);
   useEffect(() => {
-    if (profile.role === "admin" && order)
+    if (view !== "intake" && profile.role === "admin" && order)
       loadPanel(order).catch((e) => setMessage(e.message));
   }, [order, profile.id]);
   if (profile.role !== "admin") return null;
@@ -144,7 +165,15 @@ export default function IntegratedDesk({
     <section className="operations-workspace" aria-label="استكمال التشغيل">
       <section className="panel ops-intro">
         <div>
-          <h2>استقبال طلبات العميلات والعمليات المتقدمة</h2>
+          <h2>
+            {view === "intake"
+              ? "روابط العميلات ومراجعة الوارد"
+              : view === "finance"
+                ? "الأرصدة والتسويات"
+                : view === "advisor"
+                  ? "قرارات مبنية على البيانات"
+                  : "استكمال التشغيل"}
+          </h2>
           <p>
             مساحة الإدارة فقط؛ العميلة تستخدم رابطها المنفصل ولا ترى لوحة العمل
             أو تكاليف المورد. الحفظ والتدقيق على الخادم.
@@ -176,14 +205,17 @@ export default function IntegratedDesk({
             <label>
               العميلة
               <select
+                aria-label="العميلة"
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
               >
-                {data.customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {data.customers
+                  .filter((c) => !customerId || c.id === customerId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
             </label>
             <button
@@ -208,14 +240,19 @@ export default function IntegratedDesk({
                   {invite.customerName} — صلاحية الفتح الأول سبعة أيام، والجلسة
                   سبعة أيام. الرابط سري.
                 </p>
-                <a
+                <button
                   className="btn secondary"
-                  href={invite.path}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  disabled={busy}
+                  onClick={() =>
+                    void task(async () =>
+                      setPreview(
+                        await api("intake/admin/request/" + invite.requestId),
+                      ),
+                    )
+                  }
                 >
-                  فتح بوابة العميلة
-                </a>
+                  معاينة طلب العميلة دون استهلاك الرابط
+                </button>
                 <button
                   className="btn secondary"
                   onClick={async () => {
@@ -226,13 +263,27 @@ export default function IntegratedDesk({
                       setMessage("نُسخ الرابط الخاص.");
                     } catch {
                       setMessage(
-                        "تعذر النسخ؛ استخدمي زر فتح البوابة ثم انسخي العنوان قبل فتحه لأول مرة.",
+                        "تعذر النسخ؛ يمكنك تحديد الرابط المعروض أدناه ونسخه يدويًا.",
                       );
                     }
                   }}
                 >
                   نسخ الرابط الكامل للهاتف
                 </button>
+                <details>
+                  <summary>إظهار الرابط للنسخ اليدوي</summary>
+                  <input
+                    aria-label="الرابط الخاص"
+                    readOnly
+                    value={
+                      typeof location !== "undefined"
+                        ? new URL(invite.path, location.origin).href
+                        : invite.path
+                    }
+                    dir="ltr"
+                    style={{ width: "100%" }}
+                  />
+                </details>
                 <button
                   className="btn primary"
                   onClick={async () => {
@@ -260,6 +311,41 @@ export default function IntegratedDesk({
               </div>
             )}
           </section>
+          {preview && (
+            <section
+              className="panel purchase-helper"
+              aria-label="معاينة العميلة الآمنة"
+            >
+              <h3>معاينة {preview.customerName}</h3>
+              <p>
+                معاينة إدارية للبيانات التي أرسلتها العميلة؛ لم نفتح رمزها ولم
+                نستهلك الرابط. لا تظهر هنا تكاليف المورد أو التسعير الإداري.
+              </p>
+              {preview.items.map((i) => (
+                <article className="intake-reference" key={i.id}>
+                  {i.imageUrl && (
+                    <PrivateIntakeImage
+                      url={i.imageUrl}
+                      production={production}
+                    />
+                  )}
+                  <h4>{i.name || "منتج"}</h4>
+                  <p>
+                    المقاس: {i.size || "غير محدد"} · اللون:{" "}
+                    {i.color || "غير محدد"} · الكمية: {i.quantity}
+                  </p>
+                  <p>{i.note}</p>
+                </article>
+              ))}
+              {!preview.items.length && <p>لم تضف العميلة منتجات بعد.</p>}
+              <button
+                className="btn secondary"
+                onClick={() => setPreview(null)}
+              >
+                إغلاق المعاينة
+              </button>
+            </section>
+          )}
           <section className="panel">
             <h3>الطلبات الواردة من بوابة العميلة</h3>
             {!inbox.length && <p>لم تُنشأ طلبات استقبال بعد.</p>}
@@ -324,6 +410,24 @@ export default function IntegratedDesk({
                 </button>
               </article>
             ))}
+            <div className="ops-actions">
+              <button
+                className="btn secondary"
+                disabled={busy || inboxCursor === 0}
+                onClick={() =>
+                  void task(() => refresh(Math.max(0, inboxCursor - 50)))
+                }
+              >
+                الوارد السابق
+              </button>
+              <button
+                className="btn secondary"
+                disabled={busy || inboxNext === null}
+                onClick={() => void task(() => refresh(inboxNext!))}
+              >
+                المزيد من طلبات الاستقبال
+              </button>
+            </div>
             {request && (
               <div>
                 <h4>
@@ -349,8 +453,34 @@ export default function IntegratedDesk({
                       </a>
                     )}
                     <p>
+                      {i.name && <strong>{i.name} · </strong>}
+                      {i.size && <>المقاس: {i.size} · </>}
+                      {i.color && <>اللون: {i.color} · </>}
                       {i.note} · الكمية {i.quantity}
                     </p>
+                    {i.referencePrice && (
+                      <p>
+                        سعر مرجعي غير معتمد: {i.referencePrice}{" "}
+                        {i.referenceCurrency || "عملة غير محددة"}
+                      </p>
+                    )}
+                    {i.extraction && (
+                      <details>
+                        <summary>
+                          مصدر الصورة والثقة{" "}
+                          {Math.round(i.extraction.confidence)}% — مراجعة بشرية
+                        </summary>
+                        <p>{new Date(i.extraction.at).toLocaleString("ar")}</p>
+                        <p style={{ whiteSpace: "pre-wrap" }}>
+                          {i.extraction.text}
+                        </p>
+                        {i.extraction.candidates.map((c, n) => (
+                          <p key={n}>
+                            {c.amount} {c.currency} ({c.label})
+                          </p>
+                        ))}
+                      </details>
+                    )}
                     <small>مرجع دائم: {i.id}</small>
                     {i.orderId ? (
                       <p>
@@ -390,6 +520,7 @@ export default function IntegratedDesk({
                               maxLength={160}
                               defaultValue={
                                 i.pricing?.name ||
+                                i.name ||
                                 i.note ||
                                 "منتج من طلب العميلة"
                               }
@@ -536,7 +667,11 @@ export default function IntegratedDesk({
       )}
       {view !== "intake" && (
         <section className="panel">
-          <h3>المحافظ والتسويات والمستشار التجاري</h3>
+          <h3>
+            {view === "advisor"
+              ? "تحليل النشاط والقرارات"
+              : "محفظة العميلة وتسويات الطلب"}
+          </h3>
           <label>
             الطلب
             <select
@@ -547,12 +682,14 @@ export default function IntegratedDesk({
               }}
             >
               <option value="">اختاري طلبًا</option>
-              {data.orders.map((o) => (
-                <option key={o.id} value={o.id}>
-                  #AS-{o.number} —{" "}
-                  {data.customers.find((c) => c.id === o.customerId)?.name}
-                </option>
-              ))}
+              {data.orders
+                .filter((o) => !customerId || o.customerId === customerId)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    #AS-{o.number} —{" "}
+                    {data.customers.find((c) => c.id === o.customerId)?.name}
+                  </option>
+                ))}
             </select>
           </label>
           {panel && panel.orderId === order && (
@@ -585,7 +722,10 @@ export default function IntegratedDesk({
                       : true,
                 )
                 .map(([prefix, label]) => (
-                  <details key={prefix} open={view !== "all"}>
+                  <details
+                    key={prefix}
+                    open={prefix === "wallet." && view === "finance"}
+                  >
                     <summary>{label}</summary>
                     <div className="ops-actions">
                       {panel.actions

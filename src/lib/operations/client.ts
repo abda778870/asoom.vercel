@@ -135,6 +135,18 @@ export function createIntegratedConnection(): WorkspaceConnection & {
       pending.delete(fingerprint);
     },
     port: {
+      async readEvidence(orderId, imageId, signal) {
+        const response = await fetch(
+          `/api/operations/proof-media/${encodeURIComponent(orderId)}/${encodeURIComponent(imageId)}`,
+          { credentials: "same-origin", cache: "no-store", signal },
+        );
+        if (
+          !response.ok ||
+          response.headers.get("content-type") !== "image/jpeg"
+        )
+          throw Error("تعذر تحميل الإثبات الخاص.");
+        return response.blob();
+      },
       load(orderId, section, signal, query) {
         const params = new URLSearchParams({
           orderId,

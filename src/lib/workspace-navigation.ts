@@ -9,6 +9,10 @@ export const operationEntries = [
   ["wallets", "المحافظ والتسويات"],
   ["purchase", "الشراء"],
   ["shipping", "الشحن والتسليم"],
+  ["catalog", "مكتبة المنتجات"],
+  ["pricing", "التسعير"],
+  ["invoices", "الفواتير"],
+  ["returns", "المرتجعات"],
   ["extension", "إضافة Chrome"],
 ] as const;
 export type OperationEntry = (typeof operationEntries)[number][0];
@@ -21,7 +25,14 @@ export function operationEntry(
 export function entrySection(entry: OperationEntry): OperationSection {
   return entry === "extension"
     ? "purchase"
-    : ["purchase", "shipping", "advisor"].includes(entry)
+    : [
+          "purchase",
+          "shipping",
+          "advisor",
+          "pricing",
+          "invoices",
+          "returns",
+        ].includes(entry)
       ? (entry as OperationSection)
       : "overview";
 }

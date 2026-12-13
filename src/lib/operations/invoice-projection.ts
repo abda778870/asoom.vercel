@@ -71,6 +71,8 @@ export async function projectInvoiceChanges(
     ) {
       // Fulfilment/transfers may evolve; the approved price/document themselves never do.
       if (
+        canonicalOriginalJson(previous.pricingPolicy) !==
+          canonicalOriginalJson(flow.pricingPolicy) ||
         canonicalOriginalJson(previous.price) !==
           canonicalOriginalJson(flow.price) ||
         canonicalOriginalJson(previous.document) !==

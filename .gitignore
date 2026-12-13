@@ -11,3 +11,7 @@ test-results/
 .cache/
 *.log
 .DS_Store
+
+# Reproducible OCR assets copied from locked npm packages before build
+public/ocr-assets/
+image-search/

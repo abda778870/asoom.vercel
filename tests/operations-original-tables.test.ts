@@ -506,6 +506,7 @@ async function engine(
   f: Awaited<ReturnType<typeof fixture>>,
   actionId: string,
   values: Record<string, string>,
+  section: import("../src/lib/operations-ui").EngineSection = "invoices",
 ) {
   return f.canonical.transaction(async (tx) => {
     const state = (
@@ -515,7 +516,7 @@ async function engine(
     ).rows[0].body;
     executeEngine(state, f.actor, {
       orderId: f.order,
-      section: "invoices",
+      section,
       actionId,
       values,
       revision: String(state.revision),
@@ -870,6 +871,137 @@ test("per-item discount freezes net line allocations without rewriting gross uni
       90,
     );
     assert.equal(doc.rows[0].unitPrice, 40);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test("original canonical pricing integrates product-then-invoice discounts, excludes shipping, and freezes all policies", async () => {
+  const f = await fixture();
+  try {
+    await installNetContract(f);
+    await f.db.query(
+      "update public.orders set items=$2::jsonb,pricing_mode='per_item',quantity=4,total=100 where id=$1",
+      [
+        f.order,
+        JSON.stringify([
+          { name: "منتج أ", details: "", quantity: 1, unitPrice: 40 },
+          { name: "منتج ب", details: "", quantity: 2, unitPrice: 25 },
+          { name: "الشحن", details: "", quantity: 1, unitPrice: 10 },
+        ]),
+      ],
+    );
+    const read = async () =>
+      (
+        await f.canonical.query<{ body: State }>(
+          "select body from workspace where id=1",
+        )
+      ).rows[0].body;
+    let state = await read();
+    const lines = state.flows[f.order].lines;
+    await engine(f, "invoice.line:" + lines[0].lineId, {
+      feeClass: "product",
+      discountKind: "percent",
+      discountValue: "25",
+    });
+    await engine(f, "invoice.line:" + lines[2].lineId, {
+      feeClass: "shipping",
+      discountKind: "none",
+      discountValue: "0",
+    });
+    await engine(f, "invoice.price", {
+      discountKind: "percent",
+      discountValue: "10",
+    });
+    state = await read();
+    const price = state.flows[f.order].price;
+    assert.equal(price.lineDiscountTotal.minor, "1000");
+    assert.equal(price.invoiceDiscountTotal.minor, "800");
+    assert.equal(price.netTotal.minor, "8200");
+    assert.equal(price.lines[2].net.minor, "1000");
+    assert.equal(price.lines[2].invoiceDiscountShare.minor, "0");
+    assert.equal(
+      Number(
+        (
+          await f.db.query<{ total: string }>(
+            "select total from public.orders where id=$1",
+            [f.order],
+          )
+        ).rows[0].total,
+      ),
+      100,
+    );
+    await engine(f, "invoice.approve", {
+      reason: "مراجعة الخصم البندي ثم خصم الفاتورة والشحن المستثنى",
+    });
+    await assert.rejects(() =>
+      engine(f, "invoice.line:" + lines[0].lineId, {
+        feeClass: "product",
+        discountKind: "none",
+        discountValue: "0",
+      }),
+    );
+    const frozen = (await read()).flows[f.order];
+    assert.equal(frozen.price.netTotal.minor, "8200");
+    assert.equal(frozen.document?.order.total, 82);
+    const imageId = randomUUID(),
+      imagePath = f.order + "/" + randomUUID() + ".jpg";
+    await f.db.query(
+      "insert into public.media_archive(path,caption,status,attempts,file_id,file_unique_id,message_id,chat_id,bot_id,storage_purged,mime_type,purpose)values($1,'synthetic proof','sent',1,'synthetic_file','synthetic_unique',1,'-1','123456',true,'image/jpeg','attachment')",
+      [imagePath],
+    );
+    const transferId = await f.canonical.transaction(async (tx) => {
+      const current = (
+        await tx.query<{ body: State }>(
+          "select body from workspace where id=1 for update",
+        )
+      ).rows[0].body;
+      current.flows[f.order].proofImages = {
+        [imageId]: {
+          path: imagePath,
+          originalPath: f.order + "/" + randomUUID() + ".png",
+          sha256: "a".repeat(64),
+          at: new Date().toISOString(),
+        },
+      };
+      const { submitCustomerProof } =
+        await import("../src/lib/operations/service");
+      submitCustomerProof(current, f.order, f.actor, {
+        provider: "synthetic",
+        account: "synthetic",
+        reference: "proof-canonical",
+        amount: "20",
+        proofImageId: imageId,
+      });
+      assert.equal(
+        current.data.payments.length,
+        1,
+        "image/transfer submission preserves only the historical payment",
+      );
+      await tx.query("update workspace set body=$1 where id=1", [
+        JSON.stringify(current),
+      ]);
+      return current.flows[f.order].transfers[0].id;
+    });
+    await engine(f, "transfer.approve:" + transferId, {}, "transfers");
+    const payment = (
+      await f.db.query<{ receipt: string; amount: string }>(
+        "select receipt,amount from public.payments where id=$1",
+        [transferId],
+      )
+    ).rows[0];
+    assert.equal(payment.receipt, imagePath);
+    assert.equal(Number(payment.amount), 20);
+    assert.equal(
+      (
+        await f.db.query<{ available: boolean }>(
+          "select public.media_record_available($1,$2) available",
+          [imagePath, f.actor.id],
+        )
+      ).rows[0].available,
+      true,
+      "confirmed proof remains accessible through original authorized media system",
+    );
   } finally {
     await f.db.close();
   }
