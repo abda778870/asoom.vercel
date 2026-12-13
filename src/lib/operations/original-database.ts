@@ -32,6 +32,7 @@ export function originalTablesDatabase(
       let lifecycleLocked = false;
       let original: Awaited<ReturnType<typeof readOriginalAppData>> | undefined;
       let hydrated: State | undefined;
+      let storedBefore: State | undefined;
       const me = actor();
       const tx: OperationsQuery = {
         exec: (sql) => raw.exec(sql),
@@ -46,6 +47,7 @@ export function originalTablesDatabase(
             const result = await raw.query<{ body: State }>(sql, params);
             if (!result.rows[0])
               throw Error("ORIGINAL_WORKSPACE_NOT_PROVISIONED");
+            storedBefore = structuredClone(result.rows[0].body);
             original = await readOriginalAppData(raw);
             if (me) {
               const current = original.profiles.find(
@@ -66,6 +68,31 @@ export function originalTablesDatabase(
             if (!original || !hydrated || typeof params?.[0] !== "string")
               throw Error("CANONICAL_STATE_MUST_BE_READ_FIRST");
             const next = JSON.parse(params[0]) as State;
+            // Explicitly non-financial metadata can be updated even when an unrelated legacy
+            // order needs reconciliation. Never write hydrated original records back in this path.
+            const financialShape = (s: State) => {
+              const copy = { ...s };
+              delete copy.intelligence;
+              delete copy.purchaseJourneys;
+              copy.revision = 0;
+              return canonicalOriginalJson(copy);
+            };
+            if (
+              storedBefore &&
+              (canonicalOriginalJson(hydrated.intelligence ?? null) !==
+                canonicalOriginalJson(next.intelligence ?? null) ||
+                canonicalOriginalJson(hydrated.purchaseJourneys ?? null) !==
+                  canonicalOriginalJson(next.purchaseJourneys ?? null)) &&
+              financialShape(hydrated) === financialShape(next)
+            ) {
+              const persisted = {
+                ...storedBefore,
+                intelligence: next.intelligence,
+                purchaseJourneys: next.purchaseJourneys,
+                revision: next.revision,
+              };
+              return raw.query<R>(sql, [JSON.stringify(persisted)]);
+            }
             if (hydrated.originalConflicts?.length)
               throw Error("ORIGINAL_ORDER_CHANGED_REVIEW_REQUIRED");
             projectOriginalReceipts(original, hydrated, next, me);

@@ -535,6 +535,18 @@ export default function OperationsWorkspace(
                           ) && <p>لا توجد دفعات مسجلة لهذا الطلب.</p>}
                         </div>
                       )}
+                      <details className="ops-note">
+                        <summary>نسخ ومشاركة تحديث الطلب مع العميلة</summary>
+                        <p>
+                          راجعي النص والمستلمة قبل الإرسال. لا يرسل النظام
+                          واتساب آليًا، ولا نشارك التكلفة أو الربح الداخلي.
+                        </p>
+                        <CopyShare
+                          share
+                          text={`ASOOM — متابعة الطلب #AS-${order.number}\nالمنتج: ${order.product}\nالحالة المسجلة: ${{ pending: "قيد المتابعة", shipping: "قيد الشحن", completed: "مكتمل", cancelled: "ملغى" }[order.status]}\nراجعي رابط طلبك الخاص للاطلاع على الفاتورة المعتمدة والمدفوعات والتتبع. لا يُعد هذا النص إيصال دفع أو وعد وصول.`}
+                          label="نسخ تحديث العميلة"
+                        />
+                      </details>
                       <EnginePanel
                         key={`${order.id}:${section}`}
                         orderId={order.id}
@@ -715,6 +727,7 @@ function EnginePanelContent({
         </button>
       </div>
       <p>{panel.summary}</p>
+
       {message && (
         <div className="ops-note">
           <p role="status">

@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { formatExact } from "@/lib/operations/format-exact";
+import PrivateIntakeImage from "./private-intake-image";
+import IntakeArchiveStatus from "./intake-archive-status";
 import CopyShare from "./copy-share";
+import IntakeSmartReview from "./intake-smart-review";
 import type { ProductAttributes } from "@/lib/intake/product";
 import type { AppData, Profile } from "@/lib/domain";
 import type { OperationAction } from "@/lib/operations-ui";
@@ -216,6 +219,7 @@ export default function IntegratedDesk({
       {(view === "all" || view === "intake") && (
         <>
           <section className="panel">
+            <IntakeArchiveStatus production={production} />
             <h3>رابط خاص باسم العميلة</h3>
             <label>
               العميلة
@@ -506,65 +510,18 @@ export default function IntegratedDesk({
                       </p>
                     ) : (
                       request.state === "submitted" && (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const fd = new FormData(e.currentTarget);
-                            void task(async () => {
-                              await api("intake/admin/price", "POST", {
-                                requestId: request.requestId,
-                                itemId: i.id,
-                                name: String(fd.get("name")),
-                                unitPrice: String(fd.get("price")),
-                                currency: String(fd.get("currency")),
-                              });
-                              setRequest(
-                                await api(
-                                  "intake/admin/request/" + request.requestId,
-                                ),
-                              );
-                              setMessage(
-                                "حُفظ التسعير للمراجعة. لا فاتورة معتمدة حتى الاعتماد اليدوي.",
-                              );
-                            });
+                        <IntakeSmartReview
+                          production={production}
+                          requestId={request.requestId}
+                          item={i}
+                          saved={async () => {
+                            setRequest(
+                              await api(
+                                "intake/admin/request/" + request.requestId,
+                              ),
+                            );
                           }}
-                        >
-                          <label>
-                            اسم المنتج الإداري
-                            <input
-                              name="name"
-                              required
-                              maxLength={160}
-                              defaultValue={
-                                i.pricing?.name ||
-                                i.name ||
-                                i.note ||
-                                "منتج من طلب العميلة"
-                              }
-                            />
-                          </label>
-                          <label>
-                            سعر الوحدة المراجع
-                            <input name="price" required inputMode="decimal" />
-                          </label>
-                          <label>
-                            عملة السعر
-                            <select name="currency">
-                              <option>SAR</option>
-                              <option>YER</option>
-                              <option>USD</option>
-                            </select>
-                          </label>
-                          <button className="btn secondary" disabled={busy}>
-                            حفظ تسعير المنتج
-                          </button>
-                          {i.pricing && (
-                            <p>
-                              سعر محفوظ: {i.pricing.minor} {i.pricing.currency}{" "}
-                              — بأصغر وحدة نقدية
-                            </p>
-                          )}
-                        </form>
+                        />
                       )
                     )}
                   </article>
@@ -1221,62 +1178,4 @@ async function originalAuthorization(): Promise<Record<string, string>> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   if (!token) throw Error("يرجى تسجيل الدخول أولاً");
   return { Authorization: `Bearer ${token}` };
-}
-function PrivateIntakeImage({
-  url,
-  production,
-}: {
-  url: string;
-  production: boolean;
-}) {
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl = "";
-    (async () => {
-      const headers = production ? await originalAuthorization() : {};
-      const response = await fetch(url, {
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setSrc(objectUrl);
-    })().catch(() => {});
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [url, production]);
-  async function download() {
-    const headers = production ? await originalAuthorization() : {};
-    const response = await fetch(url + "/original", {
-      headers,
-      cache: "no-store",
-    });
-    if (!response.ok) return;
-    const object = URL.createObjectURL(await response.blob());
-    const a = document.createElement("a");
-    a.href = object;
-    a.download = "asoom-original";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(object), 60000);
-  }
-  return (
-    <>
-      {src && (
-        <img
-          src={src}
-          alt="صورة أصلها محفوظ من طلب العميلة"
-          style={{ width: 150, maxWidth: "100%" }}
-        />
-      )}
-      <button type="button" onClick={() => download().catch(() => {})}>
-        تنزيل الأصل الخاص
-      </button>
-    </>
-  );
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Brand } from "./ui";
 import { statusLabel, type Status } from "@/lib/domain";
 interface RequestView {
+  answers?: { id: string; question: string; answer: string }[];
   number: number;
   status: Status;
   customerName: string;
@@ -119,6 +120,22 @@ export default function IntegratedCustomer() {
       {busy && <p role="status">بانتظار تأكيد الخادم…</p>}
       {data && (
         <>
+          <section
+            className="customer-request-summary"
+            aria-label="مساعد حالة طلبك"
+          >
+            <h2>اسألي عن طلبك</h2>
+            <p>
+              إجابات تلقائية من سجلك الحالي فقط، وليست وعودًا من المورد. حدّثي
+              طلبك لقراءة آخر حالة.
+            </p>
+            {data.answers?.map((a) => (
+              <details key={a.id}>
+                <summary>{a.question}</summary>
+                <p>{a.answer}</p>
+              </details>
+            ))}
+          </section>
           <aside>
             <button
               disabled={busy}

@@ -6,6 +6,7 @@ import PurchaseCenter from "./purchase-center";
 import OperationsWorkspace from "./operations-workspace";
 import IntegratedDesk from "./integrated-desk";
 import SupplierBatch from "./supplier-batch";
+import PurchaseJourneyScreen from "./purchase-journey";
 import CopyShare from "./copy-share";
 export function PurchaseHelp() {
   return (
@@ -71,6 +72,7 @@ export default function PurchaseWorkspace({
     [selected, setSelected] = useState(initialOrderId);
   const tabs = [
     ["list", "المؤهل للشراء"],
+    ["journey", "الشراء خطوة بخطوة"],
     ["orders", "الحجوزات وتقدم الشراء"],
     ["cost", "فاتورة المورد والتكلفة"],
     ["helper", "مساعد SHEIN وChrome"],
@@ -93,6 +95,15 @@ export default function PurchaseWorkspace({
         <PurchaseCenter
           production={production}
           data={props.data}
+          onSelect={(id) => {
+            setSelected(id);
+            setTab("orders");
+          }}
+        />
+      )}
+      {tab === "journey" && (
+        <PurchaseJourneyScreen
+          production={production}
           onSelect={(id) => {
             setSelected(id);
             setTab("orders");

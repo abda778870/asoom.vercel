@@ -1,4 +1,5 @@
 /** Original bytes and display derivative are separately confirmed in the EXISTING Telegram archive. */
+import { perceptualImageHash } from "../intake/image-fingerprint";
 import { createHash, randomUUID } from "node:crypto";
 import type { OperationsDatabase } from "./database";
 import type { Profile } from "../domain";
@@ -23,6 +24,45 @@ export async function archiveIntakeUpload(
   transport: typeof fetch = fetch,
 ): Promise<string> {
   if (!actor.active || actor.role !== "admin") throw Error("FORBIDDEN");
+  return archiveUpload(
+    db,
+    requestId,
+    uploadId,
+    actor.id,
+    connection,
+    transport,
+  );
+}
+/** Called only after a customer session has resolved its own request, never with a supplied owner. */
+export async function archiveScopedIntakeUpload(
+  db: OperationsDatabase,
+  requestId: string,
+  uploadId: string,
+  connection: TelegramConnection,
+  transport: typeof fetch = fetch,
+) {
+  const owner = await db.query<{ customer_id: string }>(
+    "select customer_id from intake_requests where id=$1",
+    [requestId],
+  );
+  if (!owner.rows[0]) throw Error("REQUEST_NOT_FOUND");
+  return archiveUpload(
+    db,
+    requestId,
+    uploadId,
+    owner.rows[0].customer_id,
+    connection,
+    transport,
+  );
+}
+async function archiveUpload(
+  db: OperationsDatabase,
+  requestId: string,
+  uploadId: string,
+  actorId: string,
+  connection: TelegramConnection,
+  transport: typeof fetch,
+): Promise<string> {
   // Each confirmed stage commits independently BEFORE adoption. Retrying a failed order reuses both refs.
   for (const derivative of [false, true]) {
     await db.transaction(async (tx) => {
@@ -31,21 +71,19 @@ export async function archiveIntakeUpload(
         [requestId, uploadId],
       );
       const u = row.rows[0];
+      if (!u) throw Error("MEDIA_NOT_FOUND");
       if (
-        !u ||
-        !u.original ||
-        !u.thumbnail ||
-        !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(
-          u.mime,
-        )
-      )
-        throw Error("MEDIA_NOT_FOUND");
-      const original = Buffer.from(u.original);
-      if (
-        original.length !== u.total ||
-        createHash("sha256").update(original).digest("hex") !== u.fingerprint
+        u.original &&
+        (Buffer.from(u.original).length !== u.total ||
+          createHash("sha256").update(Buffer.from(u.original)).digest("hex") !==
+            u.fingerprint)
       )
         throw Error("ORIGINAL_MEDIA_CHECKSUM_MISMATCH");
+      if (u.thumbnail)
+        await tx.query(
+          "update intake_uploads set image_hash=$1 where request_id=$2 and id=$3",
+          [await perceptualImageHash(u.thumbnail), requestId, uploadId],
+        );
       const existing = derivative ? u.archived_path : u.original_archive_path;
       if (existing) {
         const ref = await tx.query(
@@ -55,13 +93,23 @@ export async function archiveIntakeUpload(
         if (!ref.rows.length) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
         return;
       }
+      if (
+        !u.original ||
+        !u.thumbnail ||
+        !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(
+          u.mime,
+        )
+      )
+        throw Error("MEDIA_NOT_FOUND");
       if (derivative && !u.original_archive_path)
         throw Error("ORIGINAL_ARCHIVE_REQUIRED");
-      const bytes = derivative ? Buffer.from(u.thumbnail) : original;
+      const bytes = derivative
+        ? Buffer.from(u.thumbnail)
+        : Buffer.from(u.original);
       const mime = derivative ? "image/jpeg" : u.mime;
       // Legacy item paths are opaque .jpg keys; the original is a separate archive document with its actual MIME/name.
       const path =
-        actor.id + "/" + randomUUID() + (derivative ? ".jpg" : ".png");
+        actorId + "/" + randomUUID() + (derivative ? ".jpg" : ".png");
       const form = new FormData();
       form.append("chat_id", connection.chatId);
       const extension = derivative
@@ -105,7 +153,7 @@ export async function archiveIntakeUpload(
       await tx.query(
         "insert into audit(actor,action,target) values($1,$2,$3)",
         [
-          actor.id,
+          actorId,
           derivative
             ? "intake.archive.derivative.confirmed"
             : "intake.archive.original.confirmed",
@@ -114,6 +162,22 @@ export async function archiveIntakeUpload(
       );
     });
   }
+  // Remove ONLY this upload's temporary bytes after BOTH archive confirmations are durable.
+  await db.transaction(async (tx) => {
+    const confirmed = await tx.query(
+      "select u.id from intake_uploads u join public.media_archive m on m.path=u.archived_path join public.media_archive o on o.path=u.original_archive_path where u.request_id=$1 and u.id=$2 and m.status='sent' and o.status='sent' and m.file_id is not null and o.file_id is not null and m.file_unique_id is not null and o.file_unique_id is not null and m.message_id is not null and o.message_id is not null and m.bot_id=$3 and o.bot_id=$3 for update of u",
+      [requestId, uploadId, connection.token.split(":")[0]],
+    );
+    if (!confirmed.rows.length) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
+    await tx.query(
+      "delete from intake_chunks where request_id=$1 and upload_id=$2",
+      [requestId, uploadId],
+    );
+    await tx.query(
+      "update intake_uploads set original=null,thumbnail=null where request_id=$1 and id=$2",
+      [requestId, uploadId],
+    );
+  });
   const result = await db.query<{ archived_path: string }>(
     "select archived_path from intake_uploads where request_id=$1 and id=$2",
     [requestId, uploadId],
@@ -121,4 +185,36 @@ export async function archiveIntakeUpload(
   if (!result.rows[0]?.archived_path)
     throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
   return result.rows[0].archived_path;
+}
+
+/** Bounded durable retry includes abandoned/unpriced READY uploads; never delete unconfirmed bytes. */
+export async function retryIntakeArchives(
+  db: OperationsDatabase,
+  connection: TelegramConnection,
+  transport: typeof fetch = fetch,
+) {
+  const row = (
+    await db.query<{
+      request_id: string;
+      id: string;
+    }>(`update intake_uploads set archive_next_at=now()+interval '10 minutes',archive_attempts=archive_attempts+1
+ where (request_id,id) in (select request_id,id from intake_uploads where ready=true and (original is not null or thumbnail is not null) and archive_next_at<=now() order by archive_next_at limit 1 for update skip locked) returning request_id,id`)
+  ).rows[0];
+  if (!row) return { processed: 0, confirmed: 0 };
+  try {
+    await archiveScopedIntakeUpload(
+      db,
+      row.request_id,
+      row.id,
+      connection,
+      transport,
+    );
+    return { processed: 1, confirmed: 1 };
+  } catch {
+    await db.query(
+      "update intake_uploads set archive_next_at=now()+interval '1 hour' where request_id=$1 and id=$2",
+      [row.request_id, row.id],
+    );
+    return { processed: 1, confirmed: 0 };
+  }
 }

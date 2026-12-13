@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { ViewProps } from "./sales-app";
 import type { OperationsPort } from "@/lib/operations-ui";
+import SmartNotifications from "./smart-notifications";
 import AdvisorSimulation from "./advisor-simulation";
 import AdvisorOverview from "./advisor-overview";
 import IntegratedDesk from "./integrated-desk";
@@ -20,6 +21,7 @@ export default function AdvisorWorkspace({
     ["campaign.", "الحملات"],
     ["consent.", "الموافقات"],
     ["reports", "التقارير والجدولة"],
+    ["notifications", "التنبيهات وTelegram"],
     ["order", "استشارة مرتبطة بطلب محدد"],
   ];
   return (
@@ -38,6 +40,8 @@ export default function AdvisorWorkspace({
       </nav>
       {tab === "summary" ? (
         <AdvisorOverview production={production} />
+      ) : tab === "notifications" ? (
+        <SmartNotifications production={production} />
       ) : tab === "simulation" ? (
         <AdvisorSimulation data={props.data} production={production} />
       ) : tab === "order" ? (

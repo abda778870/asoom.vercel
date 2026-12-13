@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { archiveMedia, flushGarbage } from "@/lib/archive";
 import { adminClient, ApiError, errorResponse } from "@/lib/server";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 180;
 export async function GET(request: Request) {
   try {
     const secret = process.env.CRON_SECRET;
@@ -32,16 +32,42 @@ export async function GET(request: Request) {
       if (await archiveMedia(job.path, job.caption)) sent++;
     const removed = await flushGarbage();
     let reports: number | null = 0;
+    let intakeArchive: unknown = null;
     if (productionOperationsEnabled()) {
       try {
-        reports = await withProductionOperations(undefined, async () =>
-          (await import("@/lib/operations/scheduler")).runScheduled(),
-        );
+        reports = await withProductionOperations(undefined, async () => {
+          const count = await (
+            await import("@/lib/operations/scheduler")
+          ).runScheduled();
+          await (
+            await import("@/lib/operations/smart-notifications")
+          ).tickNotifications();
+          return count;
+        });
       } catch {
         reports = null;
       } // Retain due jobs; never undo successful original archival or expose provider details.
     }
+    if (productionOperationsEnabled()) {
+      try {
+        intakeArchive = await withProductionOperations(undefined, async () => {
+          const { connection } = await (
+            await import("@/lib/telegram-settings")
+          ).readTelegramSettings();
+          if (!connection) return { configured: false };
+          return (
+            await import("@/lib/operations/intake-archive")
+          ).retryIntakeArchives(
+            await (await import("@/lib/operations/store")).operationsDb(),
+            connection,
+          );
+        });
+      } catch {
+        intakeArchive = { confirmed: false };
+      }
+    }
     return NextResponse.json({
+      intakeArchive,
       queued: data?.length || 0,
       sent,
       removed,

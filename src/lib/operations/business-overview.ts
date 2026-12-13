@@ -1,4 +1,5 @@
 /** Read-only daily advisor projection. Periods refer to order cohorts, not invented delivery timestamps. */
+import { actionableRecommendations } from "./actionable-advisor";
 import type { State } from "./store";
 import type { Profile } from "../domain";
 import { advancedFacts } from "./advanced";
@@ -212,6 +213,7 @@ export function businessOverview(
   });
   return {
     period,
+    recommendations: actionableRecommendations(s, period),
     previous,
     totals,
     quality,

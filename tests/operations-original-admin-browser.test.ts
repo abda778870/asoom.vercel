@@ -123,6 +123,19 @@ for (const width of [360, 1280]) {
         });
         if (u.pathname === "/api/data")
           return route.fulfill({ json: { data, profile } });
+        if (u.pathname === "/api/operations/intelligence/library")
+          return route.fulfill({ json: { count: 0, entries: [], next: null } });
+        if (u.pathname === "/api/operations/intelligence/settings")
+          return route.fulfill({
+            json: {
+              version: 0,
+              policies: {},
+              customers: data.customers.map((c) => ({
+                id: c.id,
+                name: c.name,
+              })),
+            },
+          });
         if (u.pathname === "/api/operations/business-overview")
           return route.fulfill({
             json: businessOverview(state, profile, {
