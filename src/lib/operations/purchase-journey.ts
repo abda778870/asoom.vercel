@@ -18,7 +18,8 @@ export async function journeyHttp(request: Request, actor: Profile) {
       .filter((o) => o.eligible)
       .map((o) => ({
         id: JSON.stringify([g.key, o.orderId, o.lineId]),
-        group: g,
+        // Do not repeat all owners inside each owner row (quadratic response size).
+        group: { ...g, owners: [] },
         owner: o,
       })),
   );

@@ -473,7 +473,10 @@ for (const width of [360, 1280]) {
         ),
       );
       assert.deepEqual(errors, []);
-      await page.reload({ waitUntil: "commit" });
+      await page.reload({ waitUntil: "load" });
+      // Reapply viewport emulation after the full document reload before media-query-dependent controls.
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => innerWidth), width);
       await page.bringToFront();
       await page
         .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
@@ -489,14 +492,12 @@ for (const width of [360, 1280]) {
       // Reload can restore the old world's scroll position in headless Chromium.
       // Target the named customer's actual card and scroll it into view before a normal pointer click.
       // No forced click/evaluate-click, removed assertions or synthetic financial bypass.
-      const customerCard = page
-        .locator(".customer-card")
-        .filter({
-          has: page.getByRole("heading", {
-            name: data.customers[0].name,
-            exact: true,
-          }),
-        });
+      const customerCard = page.locator(".customer-card").filter({
+        has: page.getByRole("heading", {
+          name: data.customers[0].name,
+          exact: true,
+        }),
+      });
       await customerCard.scrollIntoViewIfNeeded();
       await page.bringToFront();
       await customerCard

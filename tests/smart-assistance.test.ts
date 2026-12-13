@@ -386,6 +386,11 @@ test("actual authenticated HTTP: prospective policy versions/overrides, intake s
   );
   if (result.b.rows.length) {
     const row = result.b.rows[0];
+    assert.deepEqual(
+      row.group.owners,
+      [],
+      "journey payload does not duplicate the entire owner group per row",
+    );
     const save = await call("purchase-journey", {
       version: 0,
       currentId: row.id,
