@@ -1,3 +1,4 @@
+import { readBoundedResponse } from "../server/bounded-response";
 /** Customer image access is always bound to their authenticated order, never a supplied archive path. */
 import type { OperationsDatabase } from "./database";
 import type { TelegramConnection } from "../telegram-crypto";
@@ -39,42 +40,45 @@ export async function confirmedCustomerImage(
     transport,
   )) as { file_path?: string; file_size?: number };
   if (
-    !file.file_path ||
+    typeof file?.file_path !== "string" ||
     !/^[a-zA-Z0-9_/. -]+$/.test(file.file_path) ||
     file.file_path.includes("..") ||
-    (file.file_size && file.file_size > limit)
+    (file.file_size !== undefined &&
+      (!Number.isSafeInteger(file.file_size) ||
+        file.file_size <= 0 ||
+        file.file_size > limit))
   )
     throw Error("INVALID_MEDIA");
-  const r = await transport(
-    `https://api.telegram.org/file/bot${connection.token}/${file.file_path.split("/").map(encodeURIComponent).join("/")}`,
-    {
-      redirect: "error",
-      signal: AbortSignal.timeout(20000),
-      cache: "no-store",
-    },
-  );
-  if (!r.ok || Number(r.headers.get("content-length")) > limit)
-    throw Error("MEDIA_UNAVAILABLE");
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const reader = r.body?.getReader();
-  if (!reader) throw Error("MEDIA_UNAVAILABLE");
+  let output: Buffer;
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > limit) {
-        await reader.cancel();
-        throw Error("MEDIA_TOO_LARGE");
-      }
-      chunks.push(value);
+    const r = await transport(
+      `https://api.telegram.org/file/bot${connection.token}/${file.file_path.split("/").map(encodeURIComponent).join("/")}`,
+      {
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+        cache: "no-store",
+      },
+    );
+    if (!r.ok) {
+      void r.body?.cancel().catch(() => {});
+      throw Error("MEDIA_UNAVAILABLE");
     }
-  } finally {
-    reader.releaseLock();
+    output = await readBoundedResponse(r, limit);
+  } catch (error) {
+    // Preserve existing public error codes, never leak a bot URL from transport failures.
+    throw Error(
+      (error as Error).message === "RESPONSE_BODY_LIMIT"
+        ? "MEDIA_TOO_LARGE"
+        : "MEDIA_UNAVAILABLE",
+    );
   }
-  const output = Buffer.concat(chunks);
-  return new Response(output, {
+
+  if (
+    !output.length ||
+    (file.file_size !== undefined && file.file_size !== output.length)
+  )
+    throw Error("MEDIA_SIZE_MISMATCH");
+  return new Response(new Uint8Array(output), {
     headers: {
       "Content-Type": media.mime_type,
       "Cache-Control": "no-store, private",

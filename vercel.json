@@ -1,4 +1,14 @@
 {
   "framework": "nextjs",
-  "crons": [{ "path": "/api/cron/archive", "schedule": "15 2 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/archive",
+      "schedule": "15 2 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "arena/df1be345-asoom-vercel": false
+    }
+  }
 }

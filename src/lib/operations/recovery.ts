@@ -1,3 +1,4 @@
+import { notificationSchema } from "./smart-notifications";
 /** Offline-portable isolated workspace backup. Never includes login sessions or usable invitation grants. */
 import { operationsDb } from "./store";
 import { intakeSchema } from "./intake";
@@ -21,14 +22,24 @@ export const RECOVERY_TABLES = [
   "operation_jobs",
   "operation_runs",
 ] as const;
+// Optional for compatibility with snapshots exported before notification support.
+export const OPTIONAL_RECOVERY_TABLES = [
+  "smart_notification_state",
+  "smart_notification_outbox",
+] as const;
+export const ALL_RECOVERY_TABLES = [
+  ...RECOVERY_TABLES,
+  ...OPTIONAL_RECOVERY_TABLES,
+] as const;
 export async function exportWorkspace(actor: Profile) {
   if (!actor.active || actor.role !== "admin") throw Error("FORBIDDEN");
   await intakeSchema();
   await scheduleSchema();
+  await notificationSchema();
   const db = await operationsDb();
   const sections: BackupSection[] = await db.transaction(async (tx) => {
     const sections: BackupSection[] = [];
-    for (const name of RECOVERY_TABLES) {
+    for (const name of ALL_RECOVERY_TABLES) {
       const records = await tx.query<Record<string, unknown>>(
         "select * from " + name,
       );

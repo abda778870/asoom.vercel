@@ -2,11 +2,19 @@
 import type { State } from "./store";
 import { computeMargin } from "../v2/advisor/a2-margin";
 import { exact } from "./service";
-import { inPeriod } from "../v2/advisor/a1-descriptive";
+import { assertPeriod, inPeriod } from "../v2/advisor/a1-descriptive";
 export function actionableRecommendations(
   state: State,
   period: { from: string; to: string },
 ) {
+  // Preserve existing direct callers using ISO instants as well as date cohorts.
+  assertPeriod({ from: period.from.slice(0, 10), to: period.to.slice(0, 10) });
+  if (
+    !Number.isFinite(Date.parse(period.from)) ||
+    !Number.isFinite(Date.parse(period.to)) ||
+    Date.parse(period.from) > Date.parse(period.to)
+  )
+    throw Error("INVALID_PERIOD");
   const recommendations: {
     id: string;
     title: string;

@@ -1,3 +1,4 @@
+import { readBoundedResponse } from "../server/bounded-response";
 import {
   productionOperationsEnabled,
   operationsContext,
@@ -75,21 +76,22 @@ export function sameOrigin(request: Request) {
     throw new Error("ORIGIN_DENIED");
 }
 export async function body(request: Request): Promise<Record<string, unknown>> {
-  const reader = request.body?.getReader();
-  if (!reader) throw new Error("INVALID_BODY");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const r = await reader.read();
-    if (r.done) break;
-    size += r.value.length;
-    if (size > 65536) {
-      await reader.cancel();
-      throw new Error("BODY_LIMIT");
-    }
-    chunks.push(r.value);
+  if (!request.body) throw new Error("INVALID_BODY");
+  let bytes: Buffer;
+  try {
+    bytes = await readBoundedResponse(
+      new Response(request.body, { headers: request.headers }),
+      65536,
+      10000,
+    );
+  } catch (error) {
+    throw Error(
+      (error as Error).message === "RESPONSE_BODY_LIMIT"
+        ? "BODY_LIMIT"
+        : "INVALID_BODY",
+    );
   }
-  const value = JSON.parse(Buffer.concat(chunks).toString());
+  const value = JSON.parse(bytes.toString("utf8"));
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("INVALID_BODY");
   return value;
@@ -602,6 +604,16 @@ export async function operationsHttp(
       message.includes("ORIGIN")
     )
       return reply({ error: "هذه العملية غير مصرح بها." }, 403);
+    if (message === "INTAKE_MEDIA_QUOTA")
+      return reply({ error: "INTAKE_MEDIA_QUOTA" }, 429, {
+        "Retry-After": "60",
+      });
+    if (message === "RESOURCE_GATE_UNAVAILABLE")
+      return reply({ error: "RESOURCE_GATE_UNAVAILABLE" }, 503, {
+        "Retry-After": "60",
+      });
+    if (message === "RESOURCE_BUSY")
+      return reply({ error: "RESOURCE_BUSY" }, 429, { "Retry-After": "60" });
     if (message === "RATE_LIMITED")
       return reply({ error: "محاولات كثيرة؛ انتظري عشر دقائق." }, 429);
     const publicError =

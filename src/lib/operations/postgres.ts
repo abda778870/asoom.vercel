@@ -132,6 +132,10 @@ export function postgresOperationsDatabase(
       await client.query(`set local search_path to ${SEARCH_PATH}`);
       await client.query("set local statement_timeout = '15s'");
       await client.query("set local lock_timeout = '5s'");
+      // Bound locks left idle by stalled external work without changing pool/session defaults.
+      await client.query(
+        "set local idle_in_transaction_session_timeout = '60s'",
+      );
       const tx: OperationsQuery = {
         async query<R>(sql: string, params?: unknown[]) {
           const result = await client.query(sql, params);

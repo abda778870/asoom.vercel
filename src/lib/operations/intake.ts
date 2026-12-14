@@ -10,7 +10,8 @@ import {
 } from "./intake-archive";
 /** Customer-only intake: paged rows and resumable byte chunks, never the staff workspace. */
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import sharp from "sharp";
+import { decodeRasterPreview } from "../server/raster-image";
+import { readBoundedResponse } from "../server/bounded-response";
 import { perceptualImageHash } from "../intake/image-fingerprint";
 import { operationsDb, readState, hash, type State } from "./store";
 import { body, reply, sameOrigin, cookieAttributes } from "./http";
@@ -746,6 +747,25 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         !/^([a-f0-9]{64})$/.test(String(p.sha256))
       )
         throw Error("INVALID_FILE");
+      const known = await tx.query(
+        "select 1 from intake_uploads where request_id=$1 and id=$2",
+        [id, upload],
+      );
+      if (!known.rows.length) {
+        // The request is already row-locked: concurrent init calls cannot bypass
+        // this durable temporary-storage reservation. Confirmed archives free it.
+        const usage = (
+          await tx.query<{ files: number; bytes: string }>(
+            "select count(*)::int as files,coalesce(sum(total),0)::text as bytes from intake_uploads where request_id=$1 and (ready=false or original is not null or thumbnail is not null)",
+            [id],
+          )
+        ).rows[0];
+        if (
+          usage.files >= 20 ||
+          BigInt(usage.bytes) + BigInt(size) > BigInt(100 * 1024 * 1024)
+        )
+          throw Error("INTAKE_MEDIA_QUOTA");
+      }
       await tx.query(
         "insert into intake_uploads(id,request_id,total,fingerprint) values($1,$2,$3,$4) on conflict do nothing",
         [upload, id, size, p.sha256],
@@ -794,21 +814,18 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         idx >= Math.ceil(u.rows[0].total / CHUNK)
       )
         throw Error("INVALID_CHUNK");
-      const reader = request.body?.getReader();
-      if (!reader) throw Error("INVALID_CHUNK");
-      const parts: Uint8Array[] = [];
-      let length = 0;
-      while (true) {
-        const r = await reader.read();
-        if (r.done) break;
-        length += r.value.length;
-        if (length > CHUNK) {
-          await reader.cancel();
-          throw Error("CHUNK_LIMIT");
-        }
-        parts.push(r.value);
+      if (!request.body) throw Error("INVALID_CHUNK");
+      let bytes: Buffer;
+      try {
+        bytes = await readBoundedResponse(
+          new Response(request.body, { headers: request.headers }),
+          CHUNK,
+          10000,
+        );
+      } catch {
+        throw Error("CHUNK_LIMIT");
       }
-      const bytes = Buffer.concat(parts);
+      const length = bytes.length;
       if (length !== Math.min(CHUNK, u.rows[0].total - idx * CHUNK))
         throw Error("INVALID_CHUNK_SIZE");
       const digest = createHash("sha256").update(bytes).digest("hex");
@@ -848,32 +865,15 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         createHash("sha256").update(bytes).digest("hex") !== u.fingerprint
       )
         throw Error("UPLOAD_INCOMPLETE");
-      const image = sharp(bytes, {
-          limitInputPixels: 40000000,
-          failOn: "error",
-        }),
-        meta = await image.metadata();
-      if (
-        !["jpeg", "png", "webp", "heif"].includes(meta.format || "") ||
-        (meta.pages || 1) > 1
-      )
-        throw Error("UNSUPPORTED_IMAGE");
-      const thumbnail = await image
-        .rotate()
-        .resize({
-          width: 1000,
-          height: 1000,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .jpeg({ quality: 82 })
-        .toBuffer();
+      const { thumbnail, mime } = await decodeRasterPreview(bytes, id, {
+        formats: ["jpeg", "png", "webp", "heif"],
+      });
       await tx.query(
         "update intake_uploads set original=$1,thumbnail=$2,mime=$3,ready=true,image_hash=$6 where request_id=$4 and id=$5",
         [
           bytes,
           thumbnail,
-          meta.format === "heif" ? "image/heic" : "image/" + meta.format,
+          mime,
           id,
           upload,
           await perceptualImageHash(thumbnail),

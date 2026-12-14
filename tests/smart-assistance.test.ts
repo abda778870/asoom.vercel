@@ -350,15 +350,29 @@ test("actual authenticated HTTP: prospective policy versions/overrides, intake s
       }),
     ],
   );
-  result = await call("intelligence/analyze", {
+  const analysisCommand = {
     requestId,
     itemId,
     operationId: randomUUID(),
     fetchLink: false,
-  });
+  };
+  result = await call("intelligence/analyze", analysisCommand);
   assert.equal(result.r.status, 200, JSON.stringify(result.b));
   assert.equal(result.b.proposal.unitPrice, "130.00");
   assert.match(result.b.policyScope, /customer:/);
+  const replay = await call("intelligence/analyze", analysisCommand);
+  assert.equal(replay.r.status, 200);
+  assert.deepEqual(
+    replay.b,
+    result.b,
+    "retry reuses durable complete analysis evidence",
+  );
+  const reused = await call("intelligence/analyze", {
+    ...analysisCommand,
+    fetchLink: true,
+  });
+  assert.equal(reused.r.status, 409);
+  assert.equal(reused.b.error, "OPERATION_REUSED");
   const after = await readState();
   assert.deepEqual(after.data.orders, before.data.orders);
   assert.deepEqual(after.data.payments, before.data.payments);

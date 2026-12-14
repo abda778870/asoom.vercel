@@ -1,3 +1,4 @@
+import { supplierAnalysisBudget } from "../server/work-budget";
 /** Admin-only intake analysis, durable metadata-only library and prospective pricing settings. */
 import { operationsContext } from "./production-context";
 import type { Profile } from "../domain";
@@ -13,7 +14,7 @@ import {
   type PricingPolicy,
 } from "../intake/smart-pricing";
 import { body, reply } from "./http";
-import { operationsDb, readState, transact, type State } from "./store";
+import { operationsDb, readState, transact, hash, type State } from "./store";
 import { text } from "./service";
 import { perceptualImageHash } from "../intake/image-fingerprint";
 export type LibraryEntry = Partial<ProductAttributes> & {
@@ -31,24 +32,43 @@ export type IntelligenceSettings = {
 };
 const normalize = (v: string | undefined) =>
   (v || "").trim().normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ");
+/** Treat price/currency as one observation: never attach supplier currency to another amount. */
+export function mergeObservedProduct(
+  input: Partial<ProductAttributes> & { url?: string; uploadId?: string },
+  observation?: LinkObservation,
+) {
+  const product = { ...input };
+  for (const key of ["name", "sku"] as const)
+    if (!product[key] && observation?.[key]) product[key] = observation[key];
+  if (
+    !product.referencePrice &&
+    !product.referenceCurrency &&
+    observation?.referencePrice &&
+    observation.referenceCurrency
+  ) {
+    product.referencePrice = observation.referencePrice;
+    product.referenceCurrency = observation.referenceCurrency;
+  }
+  return product;
+}
 export function canonicalProduct(url: string | undefined) {
   const p = productIdentity(url || "");
   if (!p) return "";
   if (p.supplier === "SHEIN" && p.productId) return "SHEIN:" + p.productId;
   const u = new URL(p.url);
-  return u.origin + u.pathname;
+  return u.origin + u.pathname + u.search;
 }
 export function libraryMatches(item: LibraryEntry, library: LibraryEntry[]) {
+  const identity = canonicalProduct(item.url);
+  const sku = normalize(item.sku),
+    name = normalize(item.name);
   return library
     .filter((e) => e.key !== item.key)
     .flatMap((e) => {
       const reasons: string[] = [];
-      if (
-        canonicalProduct(item.url) &&
-        canonicalProduct(item.url) === canonicalProduct(e.url)
-      )
+      if (identity && identity === canonicalProduct(e.url))
         reasons.push("رابط / معرف المنتج مطابق");
-      if (normalize(item.sku) && normalize(item.sku) === normalize(e.sku))
+      if (sku && sku === normalize(e.sku))
         reasons.push("الكود مطابق — يلزم فحص المورد");
       if (item.sha256 && item.sha256 === e.sha256)
         reasons.push("ملف الصورة مطابق بالبصمة");
@@ -66,10 +86,7 @@ export function libraryMatches(item: LibraryEntry, library: LibraryEntry[]) {
         }
         if (distance <= 6) reasons.push("تشابه بصري تقريبي — ليس إثبات تطابق");
       }
-      if (
-        normalize(item.name).length > 5 &&
-        normalize(item.name) === normalize(e.name)
-      )
+      if (name.length > 5 && name === normalize(e.name))
         reasons.push("اسم مشابه");
       if (!reasons.length) return [];
       const variant =
@@ -177,127 +194,159 @@ export async function intelligenceHttp(
       requestId = text(p.requestId, 100),
       itemId = text(p.itemId, 100),
       db = await operationsDb();
-    const r = await db.query<{
-      body: Partial<ProductAttributes> & { url?: string; uploadId?: string };
-      customer_id: string;
-      fingerprint?: string;
-      image_hash?: string;
-      thumbnail?: Uint8Array;
-    }>(
-      "select i.body,r.customer_id,u.fingerprint,u.image_hash,u.thumbnail from intake_items i join intake_requests r on r.id=i.request_id left join intake_uploads u on u.request_id=i.request_id and u.id=i.body->>'uploadId' where i.request_id=$1 and i.id=$2",
-      [requestId, itemId],
-    );
-    const row = r.rows[0];
-    if (!row) throw Error("ITEM_NOT_FOUND");
-    let observation: LinkObservation | undefined;
-    if (p.fetchLink === true && row.body.url) {
-      try {
-        observation = await observePublicLink(row.body.url);
-      } catch {
-        observation = {
-          url: row.body.url,
-          at: new Date().toISOString(),
-          warning:
-            "التحليل الآلي مخصص لروابط SHEIN العامة؛ نستخدم البيانات المرجعية والصورة للروابط الأخرى دون جلبها.",
-        };
+    // Validate identity/idempotency key before expensive supplier or image work.
+    if (!/^[\w-]{8,100}$/.test(text(p.operationId, 100)))
+      throw Error("INVALID_OPERATION");
+    const operationId = text(p.operationId, 100);
+    const previousCommand = (
+      await db.query<{
+        actor: string;
+        fingerprint: string;
+        result: Record<string, unknown>;
+      }>("select actor,fingerprint,result from commands where key=$1", [
+        operationId,
+      ])
+    ).rows[0];
+    if (previousCommand) {
+      if (
+        previousCommand.actor !== actor.id ||
+        previousCommand.fingerprint !== hash(JSON.stringify(p))
+      )
+        throw Error("OPERATION_REUSED");
+      if (typeof previousCommand.result.analyzedAt === "string")
+        return reply(previousCommand.result);
+    }
+    return supplierAnalysisBudget.run(actor.id, async () => {
+      if (operationsContext()) {
+        const { rateLimit } = await import("../server");
+        try {
+          await rateLimit(request, "supplier-analysis", 12, 60, actor.id);
+        } catch (error) {
+          if ((error as { status?: number }).status === 429)
+            throw Error("RESOURCE_BUSY");
+          throw Error("RESOURCE_GATE_UNAVAILABLE");
+        }
       }
-    }
-    // Customer-entered fields are never silently replaced by fetched data or old library prices.
-    const product = { ...row.body };
-    for (const key of [
-      "name",
-      "sku",
-      "referencePrice",
-      "referenceCurrency",
-    ] as const)
-      if (!product[key] && observation?.[key]) product[key] = observation[key];
-    let imageWarning = "",
-      imageUrl = "";
-    if (operationsContext() && observation?.imageUrl && !row.body.uploadId) {
-      try {
-        const { connection } = await (
-          await import("../telegram-settings")
-        ).readTelegramSettings();
-        if (!connection) throw Error("TELEGRAM_REQUIRED");
-        const archived = await (
-          await import("./link-image")
-        ).archiveLinkImage(
-          db,
-          requestId,
-          itemId,
-          observation.imageUrl,
-          connection,
-        );
-        row.image_hash = archived.imageHash;
-        imageUrl = `/api/operations/intake/admin/media/${requestId}/${archived.uploadId}`;
-      } catch {
-        imageWarning =
-          "استُخرج مرجع الصورة، لكن لم يتأكد أرشيف Telegram؛ لا نعرض صورة خارجية باعتبارها محفوظة. أرفقي الصورة أو أعيدي التحليل لاحقًا.";
+      const r = await db.query<{
+        body: Partial<ProductAttributes> & { url?: string; uploadId?: string };
+        customer_id: string;
+        fingerprint?: string;
+        image_hash?: string;
+        thumbnail?: Uint8Array;
+      }>(
+        "select i.body,r.customer_id,u.fingerprint,u.image_hash,u.thumbnail from intake_items i join intake_requests r on r.id=i.request_id left join intake_uploads u on u.request_id=i.request_id and u.id=i.body->>'uploadId' where i.request_id=$1 and i.id=$2",
+        [requestId, itemId],
+      );
+      const row = r.rows[0];
+      if (!row) throw Error("ITEM_NOT_FOUND");
+      let observation: LinkObservation | undefined;
+      if (p.fetchLink === true && row.body.url) {
+        try {
+          observation = await observePublicLink(row.body.url);
+        } catch {
+          observation = {
+            url: row.body.url,
+            at: new Date().toISOString(),
+            warning:
+              "التحليل الآلي مخصص لروابط SHEIN العامة؛ نستخدم البيانات المرجعية والصورة للروابط الأخرى دون جلبها.",
+          };
+        }
       }
-    }
-    const key = requestId + ":" + itemId;
-    const entry: LibraryEntry = {
-      ...product,
-      url: observation?.url || product.url,
-      category: observation?.category,
-      extraction: undefined,
-      key,
-      sha256: row.fingerprint,
-      imageHash:
-        row.image_hash ||
-        (row.thumbnail ? await perceptualImageHash(row.thumbnail) : undefined),
-      at: new Date().toISOString(),
-    };
-    const s = await readState(),
-      settings = settingsOf(s),
-      previous = settings.library[key];
-    if (!entry.imageHash) entry.imageHash = previous?.imageHash;
-    const matches = libraryMatches(entry, libraryOf(s));
-    const productKey =
-      canonicalProduct(observation?.url || product.url) || product.sku || "";
-    const effective = effectivePolicy(s, row.customer_id, productKey);
-    let proposal: ReturnType<typeof suggestSale> | undefined,
-      missing = "";
-    try {
-      if (!effective.policy) missing = "اضبطي سياسة التسعير العامة أولًا.";
-      else if (!product.referencePrice || !product.referenceCurrency)
-        missing = "السعر المرجعي أو عملته ناقصان؛ لا نخمنهما من سعر طلب قديم.";
-      else
-        proposal = suggestSale(
-          effective.policy,
-          product.referencePrice,
-          product.referenceCurrency,
-        );
-    } catch (e) {
-      missing = (e as Error).message;
-    }
-    // Metadata only, no image bytes, no invoice/payment mutation. Revision is independently protected.
-    await transact(
-      actor,
-      text(p.operationId, 100),
-      p,
-      "intelligence.analyze",
-      key,
-      (state) => {
-        const current = settingsOf(state);
-        current.library[key] = entry;
-        state.intelligence = current;
-        return { confirmed: true };
-      },
-    );
-    return reply({
-      product,
-      imageUrl,
-      imageWarning,
-      observation,
-      matches,
-      proposal,
-      missing,
-      policyScope: effective.scope,
-      productKey,
-      analyzedAt: entry.at,
-      warning:
-        "اقتراح للمراجعة فقط؛ المطابقة لا تدمج المنتجات ولا تغيّر خيارات العميلة أو تعتمد فاتورة.",
+      // Customer-entered fields are never silently replaced by fetched data or old library prices.
+      const product = mergeObservedProduct(row.body, observation);
+      let imageWarning = "",
+        imageUrl = "";
+      if (operationsContext() && observation?.imageUrl && !row.body.uploadId) {
+        try {
+          const { connection } = await (
+            await import("../telegram-settings")
+          ).readTelegramSettings();
+          if (!connection) throw Error("TELEGRAM_REQUIRED");
+          const archived = await (
+            await import("./link-image")
+          ).archiveLinkImage(
+            db,
+            requestId,
+            itemId,
+            observation.imageUrl,
+            connection,
+          );
+          row.image_hash = archived.imageHash;
+          imageUrl = `/api/operations/intake/admin/media/${requestId}/${archived.uploadId}`;
+        } catch {
+          imageWarning =
+            "استُخرج مرجع الصورة، لكن لم يتأكد أرشيف Telegram؛ لا نعرض صورة خارجية باعتبارها محفوظة. أرفقي الصورة أو أعيدي التحليل لاحقًا.";
+        }
+      }
+      const key = requestId + ":" + itemId;
+      const entry: LibraryEntry = {
+        ...product,
+        url: observation?.url || product.url,
+        category: observation?.category,
+        extraction: undefined,
+        key,
+        sha256: row.fingerprint,
+        imageHash:
+          row.image_hash ||
+          (row.thumbnail
+            ? await perceptualImageHash(row.thumbnail)
+            : undefined),
+        at: new Date().toISOString(),
+      };
+      const s = await readState(),
+        settings = settingsOf(s),
+        previous = settings.library[key];
+      if (!entry.imageHash) entry.imageHash = previous?.imageHash;
+      const matches = libraryMatches(entry, libraryOf(s));
+      const productKey =
+        canonicalProduct(observation?.url || product.url) || product.sku || "";
+      const effective = effectivePolicy(s, row.customer_id, productKey);
+      let proposal: ReturnType<typeof suggestSale> | undefined,
+        missing = "";
+      try {
+        if (!effective.policy) missing = "اضبطي سياسة التسعير العامة أولًا.";
+        else if (!product.referencePrice || !product.referenceCurrency)
+          missing =
+            "السعر المرجعي أو عملته ناقصان؛ لا نخمنهما من سعر طلب قديم.";
+        else
+          proposal = suggestSale(
+            effective.policy,
+            product.referencePrice,
+            product.referenceCurrency,
+          );
+      } catch (e) {
+        missing = (e as Error).message;
+      }
+      const analysis = {
+        product,
+        imageUrl,
+        imageWarning,
+        observation,
+        matches,
+        proposal,
+        missing,
+        policyScope: effective.scope,
+        productKey,
+        analyzedAt: entry.at,
+        warning:
+          "اقتراح للمراجعة فقط؛ المطابقة لا تدمج المنتجات ولا تغيّر خيارات العميلة أو تعتمد فاتورة.",
+      };
+      // Keep full metadata result under the original command key so a retry
+      // returns the same evidence and never repeats an external archive send.
+      const saved = await transact(
+        actor,
+        operationId,
+        p,
+        "intelligence.analyze",
+        key,
+        (state) => {
+          const current = settingsOf(state);
+          current.library[key] = entry;
+          state.intelligence = current;
+          return analysis;
+        },
+      );
+      return reply("analyzedAt" in saved ? saved : analysis);
     });
   }
   throw Error("NOT_FOUND");

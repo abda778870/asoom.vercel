@@ -14,17 +14,23 @@ export type Period = { from: string; to: string };
 
 export function assertPeriod(p: Period): true {
   for (const d of [p.from, p.to]) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isFinite(Date.parse(d)))
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(d) ||
+      !Number.isFinite(Date.parse(d)) ||
+      new Date(d).toISOString().slice(0, 10) !== d
+    )
       throw new MoneyError("INVALID_PERIOD");
   }
-  if (Date.parse(p.from) > Date.parse(p.to)) throw new MoneyError("PERIOD_ORDER");
+  if (Date.parse(p.from) > Date.parse(p.to))
+    throw new MoneyError("PERIOD_ORDER");
   return true;
 }
 
 export function inPeriod(dateIso: string, p: Period): boolean {
   const t = Date.parse(dateIso);
   if (!Number.isFinite(t)) throw new MoneyError("INVALID_DATE");
-  return t >= Date.parse(p.from) && t <= Date.parse(p.to) + 86_399_999;
+  const endOfDay = /^\d{4}-\d{2}-\d{2}$/.test(p.to) ? 86_399_999 : 0;
+  return t >= Date.parse(p.from) && t <= Date.parse(p.to) + endOfDay;
 }
 
 export type SalesRow = {
@@ -62,7 +68,8 @@ export function describeSales(
 
   for (const r of filtered) {
     if (!/^\d+$/.test(r.amountMinor)) throw new MoneyError("INVALID_AMOUNT");
-    if (!/^[A-Z]{3}$/.test(r.currency)) throw new MoneyError("INVALID_CURRENCY");
+    if (!/^[A-Z]{3}$/.test(r.currency))
+      throw new MoneyError("INVALID_CURRENCY");
     const c = byCurrency[r.currency] ?? { count: 0, totalMinor: "0" };
     byCurrency[r.currency] = {
       count: c.count + 1,
@@ -77,7 +84,9 @@ export function describeSales(
 
   const top = (m: Map<string, bigint>) =>
     [...m.entries()]
-      .sort((a, b) => (a[1] === b[1] ? (a[0] < b[0] ? -1 : 1) : a[1] > b[1] ? -1 : 1))
+      .sort((a, b) =>
+        a[1] === b[1] ? (a[0] < b[0] ? -1 : 1) : a[1] > b[1] ? -1 : 1,
+      )
       .slice(0, topN);
 
   return {

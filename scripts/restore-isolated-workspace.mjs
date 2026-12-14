@@ -1,8 +1,12 @@
+import { notificationSchema } from "../src/lib/operations/smart-notifications.ts";
 // Requires node --import tsx. Only creates a NEW workspace-local database; never overwrites one.
 import { readFile, mkdir, stat, lstat } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 import { verifyBackup } from "../src/lib/v2/backup-restore.ts";
-import { RECOVERY_TABLES } from "../src/lib/operations/recovery.ts";
+import {
+  RECOVERY_TABLES,
+  ALL_RECOVERY_TABLES,
+} from "../src/lib/operations/recovery.ts";
 import { operationsDb } from "../src/lib/operations/store.ts";
 import { intakeSchema } from "../src/lib/operations/intake.ts";
 import { scheduleSchema } from "../src/lib/operations/scheduler.ts";
@@ -42,21 +46,22 @@ if (!checked.valid)
   throw Error("BACKUP_INVALID: " + checked.problems.join(","));
 const payload = JSON.parse(backup.payload);
 if (
-  payload.sections.length !== RECOVERY_TABLES.length ||
+  payload.sections.some((s) => !ALL_RECOVERY_TABLES.includes(s.name)) ||
   !RECOVERY_TABLES.every((t) => payload.sections.some((s) => s.name === t))
 )
   throw Error("TABLE_SET_MISMATCH");
-await mkdir(output, { recursive: true });
+await mkdir(output, { mode: 0o700 });
 process.env.ASOOM_INTEGRATION_PREVIEW = "1";
 process.env.ASOOM_OPERATIONS_LOCAL_PATH = output;
 const db = await operationsDb();
 try {
   await intakeSchema();
   await scheduleSchema();
+  await notificationSchema();
   await db.transaction(async (tx) => {
-    for (const table of [...RECOVERY_TABLES].reverse())
+    for (const table of [...ALL_RECOVERY_TABLES].reverse())
       if (table !== "audit") await tx.query("delete from " + table);
-    for (const table of RECOVERY_TABLES) {
+    for (const table of ALL_RECOVERY_TABLES) {
       const columns = (
         await tx.query(
           "select column_name from information_schema.columns where table_schema='public' and table_name=$1",
@@ -64,7 +69,7 @@ try {
         )
       ).rows.map((r) => r.column_name);
       for (const original of payload.sections.find((s) => s.name === table)
-        .rows) {
+        ?.rows || []) {
         const row = { ...original };
         const keys = Object.keys(row);
         if (!keys.every((k) => columns.includes(k) && /^[a-z_]+$/.test(k)))
@@ -74,6 +79,13 @@ try {
           row.body.grants = [];
         }
         if (table === "operation_jobs") row.enabled = false;
+        if (table === "smart_notification_state" && row.id === "__config")
+          row.body = { ...row.body, enabled: false };
+        if (
+          table === "smart_notification_outbox" &&
+          ["pending", "sending"].includes(row.state)
+        )
+          row.state = "uncertain"; // Never resend an old notification after restore.
         const values = keys.map((k) => {
           const value = row[k];
           if (value && typeof value === "object" && value.encoding === "base64")
@@ -88,6 +100,9 @@ try {
         );
       }
     }
+    await tx.query(
+      "insert into smart_notification_state values('__config','{\"enabled\":false}') on conflict do nothing",
+    );
     await tx.query(
       "select setval(pg_get_serial_sequence('audit','seq'),greatest(coalesce((select max(seq) from audit),0),1))",
     );

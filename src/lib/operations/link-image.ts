@@ -1,6 +1,6 @@
 /** Link images enter exactly the same temporary -> confirmed Telegram -> metadata-only lifecycle. */
 import { createHash, randomUUID } from "node:crypto";
-import sharp from "sharp";
+import { decodeRasterPreview } from "../server/raster-image";
 import { fetchProductImage } from "../intake/link-analysis";
 import { perceptualImageHash } from "../intake/image-fingerprint";
 import type { OperationsDatabase } from "./database";
@@ -15,24 +15,8 @@ export async function archiveLinkImage(
   transport: typeof fetch = fetch,
 ) {
   // Serialize adoption of one image without holding a DB lock during public CDN requests.
-  const bytes = await fetchProductImage(url, transport),
-    image = sharp(bytes, { limitInputPixels: 40000000, failOn: "error" }),
-    meta = await image.metadata();
-  if (
-    !["jpeg", "png", "webp"].includes(meta.format || "") ||
-    (meta.pages || 1) > 1
-  )
-    throw Error("UNSUPPORTED_IMAGE");
-  const thumbnail = await image
-    .rotate()
-    .resize({
-      width: 1000,
-      height: 1000,
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .jpeg({ quality: 82 })
-    .toBuffer();
+  const bytes = await fetchProductImage(url, transport);
+  const { thumbnail, mime } = await decodeRasterPreview(bytes, requestId);
   const hash = await perceptualImageHash(thumbnail),
     id = randomUUID();
   const chosen = await db.transaction(async (tx) => {
@@ -51,7 +35,7 @@ export async function archiveLinkImage(
         requestId,
         createHash("sha256").update(bytes).digest("hex"),
         bytes.length,
-        "image/" + meta.format,
+        mime,
         bytes,
         thumbnail,
         hash,

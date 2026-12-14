@@ -33,14 +33,21 @@ export function normalizeDigits(value: string) {
 }
 export function productIdentity(link: string) {
   try {
+    if (link.length > 4096) return null;
     const u = new URL(link);
     if (!["https:", "http:"].includes(u.protocol) || u.username || u.password)
       return null;
     const shein = /(^|\.)shein\.com$/i.test(u.hostname);
-    const id = shein
-      ? u.pathname.match(/-p-(\d+)(?:\.html)?/i)?.[1] ||
-        u.searchParams.get("goods_id")
+    const pathId = shein
+      ? u.pathname.match(/-p-(\d{1,30})(?:\.html)?\/?$/i)?.[1]
       : undefined;
+    const goods = u.searchParams.getAll("goods_id");
+    const queryId =
+      shein && goods.length === 1 && /^\d{1,30}$/.test(goods[0])
+        ? goods[0]
+        : undefined;
+    const id =
+      pathId && queryId && pathId !== queryId ? undefined : pathId || queryId;
     return {
       url: u.href,
       supplier: shein ? "SHEIN" : "other",
@@ -55,6 +62,11 @@ export function parseProductText(
   confidence: number,
   at = new Date().toISOString(),
 ): ProductAttributes {
+  // Invalid engine/client confidence must not promote otherwise plausible evidence.
+  confidence =
+    Number.isFinite(confidence) && confidence >= 0 && confidence <= 100
+      ? confidence
+      : 0;
   const text = normalizeDigits(raw)
       .replace(/[‎‏‪-‮⁦-⁩]/g, "")
       .slice(0, 12000),
@@ -63,14 +75,19 @@ export function parseProductText(
   const token =
     "(?:SAR|USD|YER|AED|EUR|GBP|ر\\.?\\s?س\\.?|ريال\\s*سعودي|ريال\\s*يمني|د\\.?إ\\.?|[$€£])";
   const price = new RegExp(
-    `(${token})\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)|(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s*(${token})`,
-    "gi",
+    `(?<![\\p{L}\\p{N}_.,+\\-])(?:(${token})\\s*(\\d[\\d.,]*)|(\\d[\\d.,]*)\\s*(${token}))(?![\\p{L}\\p{N}_.,%٪])`,
+    "giu",
   );
+  let previousPriceEnd = 0;
+  let conflictingLabels = false;
   for (const m of text.matchAll(price)) {
     const mark = (m[1] || m[4]).toUpperCase().replace(/\s/g, ""),
       amount = (m[2] || m[3]).replace(/,/g, "");
+    const rawAmount = m[2] || m[3];
+    // Validate the WHOLE number before removing grouping. Never read 12.345 as
+    // 12.34, or turn decimal-comma/garbled OCR 12,34 into a 1,234-unit price.
     if (
-      !/^\d+(?:\.\d{1,2})?$/.test(amount) ||
+      !/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(rawAmount) ||
       Number(amount) <= 0 ||
       Number(amount) > 1e9
     )
@@ -88,15 +105,24 @@ export function parseProductText(
               : /GBP|£/.test(mark)
                 ? "GBP"
                 : "$";
-    const context = text.slice(
-      Math.max(0, (m.index || 0) - 22),
-      (m.index || 0) + m[0].length + 12,
+    const start = m.index || 0;
+    const end = start + m[0].length;
+    const prefix = text.slice(
+      Math.max(
+        previousPriceEnd,
+        text.lastIndexOf("\n", start - 1) + 1,
+        start - 40,
+      ),
+      start,
     );
-    const label = /\b(?:was|before|original)\b|قبل/i.test(context)
-      ? "before"
-      : /\b(?:now|sale price)\b|بعد|الآن/i.test(context)
-        ? "after"
-        : "reference";
+    previousPriceEnd = end;
+    const context = (prefix + m[0]).trim();
+    const before = /\b(?:was|before|original)\b|قبل/i.test(prefix);
+    const after = /\b(?:now|sale price)\b|بعد|الآن/i.test(prefix);
+    conflictingLabels ||= before && after;
+    // Conflicting labels remain reference observations requiring explicit review.
+    const label =
+      before && !after ? "before" : after && !before ? "after" : "reference";
     if (!candidates.some((c) => c.amount === amount && c.currency === currency))
       candidates.push({ amount, currency, label, evidence: context.trim() });
   }
@@ -149,7 +175,8 @@ export function parseProductText(
     ),
   ].map((m) => ({ value: m[1], evidence: m[0] }));
   const current = candidates.filter((c) => c.label !== "before");
-  const confident = confidence >= 75 && current.length === 1;
+  const confident =
+    confidence >= 75 && current.length === 1 && !conflictingLabels;
   return {
     name,
     size,

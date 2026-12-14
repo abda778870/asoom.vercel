@@ -1,3 +1,4 @@
+import { readBoundedResponse } from "./server/bounded-response";
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
@@ -107,8 +108,23 @@ export async function rateLimit(
     );
 }
 export async function readJson(request: Request, max = 30000) {
-  const raw = await request.text();
-  if (raw.length > max) throw new ApiError("حجم الطلب أكبر من المسموح", 413);
+  if (!request.body) throw new ApiError("بيانات الطلب غير صالحة");
+  let bytes: Buffer;
+  try {
+    bytes = await readBoundedResponse(
+      new Response(request.body, { headers: request.headers }),
+      max,
+      10000,
+    );
+  } catch (error) {
+    throw new ApiError(
+      (error as Error).message === "RESPONSE_BODY_LIMIT"
+        ? "حجم الطلب أكبر من المسموح"
+        : "تعذر قراءة بيانات الطلب",
+      (error as Error).message === "RESPONSE_BODY_LIMIT" ? 413 : 400,
+    );
+  }
+  const raw = bytes.toString("utf8");
   try {
     return JSON.parse(raw);
   } catch {

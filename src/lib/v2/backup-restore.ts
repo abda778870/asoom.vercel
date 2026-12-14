@@ -44,7 +44,10 @@ export function createBackup(input: {
   createdAt: string;
   legacyPreserved: boolean;
 }): { manifest: BackupManifest; payload: string } {
-  if (!/^\d{4}-\d{2}-\d{2}T/.test(input.createdAt))
+  if (
+    !/^\d{4}-\d{2}-\d{2}T/.test(input.createdAt) ||
+    !Number.isFinite(Date.parse(input.createdAt))
+  )
     throw new MoneyError("INVALID_INSTANT");
   const names = new Set<string>();
   for (const s of input.sections) {
@@ -52,7 +55,9 @@ export function createBackup(input: {
     names.add(s.name);
   }
   const sections = input.sections.map((s) => {
-    const canonical = canonicalJson(s.rows as unknown as Record<string, unknown>);
+    const canonical = canonicalJson(
+      s.rows as unknown as Record<string, unknown>,
+    );
     return { name: s.name, count: s.rows.length, sha256: sha256(canonical) };
   });
   const payload = canonicalJson({
@@ -76,42 +81,103 @@ export function createBackup(input: {
 /**
  * يتحقق من نسخة قبل الاسترجاع: التنسيق، سلامة كل قسم، والبصمة الإجمالية.
  */
-export function verifyBackup(input: {
-  manifest: BackupManifest;
-  payload: string;
-}): { valid: boolean; problems: string[] } {
+export function verifyBackup(input: unknown): {
+  valid: boolean;
+  problems: string[];
+} {
   const problems: string[] = [];
-  if (input.manifest.format !== BACKUP_FORMAT_VERSION)
+  const object = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === "object" && !Array.isArray(v);
+  if (
+    !object(input) ||
+    !object(input.manifest) ||
+    typeof input.payload !== "string"
+  )
+    return { valid: false, problems: ["BACKUP_SHAPE_INVALID"] };
+  const manifest = input.manifest,
+    payload = input.payload;
+  if (Buffer.byteLength(payload, "utf8") > 100 * 1024 * 1024)
+    return { valid: false, problems: ["BACKUP_SIZE_LIMIT"] };
+  if (manifest.format !== BACKUP_FORMAT_VERSION)
     problems.push("FORMAT_UNSUPPORTED");
-  if (sha256(input.payload) !== input.manifest.contentSha256)
+  if (sha256(payload) !== manifest.contentSha256)
     problems.push("CONTENT_HASH_MISMATCH");
-  if (!input.manifest.legacyPreserved) problems.push("LEGACY_NOT_PRESERVED");
-
-  let parsed: unknown = null;
+  if (manifest.legacyPreserved !== true) problems.push("LEGACY_NOT_PRESERVED");
+  if (
+    typeof manifest.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(manifest.createdAt))
+  )
+    problems.push("INVALID_INSTANT");
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(input.payload);
+    parsed = JSON.parse(payload);
   } catch {
-    problems.push("PAYLOAD_NOT_JSON");
+    return { valid: false, problems: [...problems, "PAYLOAD_NOT_JSON"] };
   }
-  if (parsed && typeof parsed === "object") {
-    const sections = (parsed as { sections?: { name: string; rows: unknown[] }[] })
-      .sections;
-    if (!Array.isArray(sections)) {
-      problems.push("SECTIONS_MISSING");
-    } else {
-      for (const m of input.manifest.sections) {
-        const actual = sections.find((s) => s.name === m.name);
-        if (!actual) {
-          problems.push(`SECTION_MISSING:${m.name}`);
-          continue;
-        }
-        if (actual.rows.length !== m.count)
-          problems.push(`SECTION_COUNT_MISMATCH:${m.name}`);
-        const h = sha256(canonicalJson(actual.rows as unknown as Record<string, unknown>));
-        if (h !== m.sha256) problems.push(`SECTION_HASH_MISMATCH:${m.name}`);
-      }
+  if (!object(parsed))
+    return { valid: false, problems: [...problems, "PAYLOAD_SHAPE_INVALID"] };
+  if (parsed.format !== manifest.format)
+    problems.push("PAYLOAD_FORMAT_MISMATCH");
+  if (parsed.createdAt !== manifest.createdAt)
+    problems.push("PAYLOAD_INSTANT_MISMATCH");
+  const sections = parsed.sections;
+  if (
+    !Array.isArray(sections) ||
+    !Array.isArray(manifest.sections) ||
+    sections.length > 1000 ||
+    manifest.sections.length > 1000
+  )
+    return { valid: false, problems: [...problems, "SECTIONS_MISSING"] };
+  const actual = new Map<string, Record<string, unknown>>();
+  for (const section of sections) {
+    if (
+      !object(section) ||
+      typeof section.name !== "string" ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(section.name) ||
+      !Array.isArray(section.rows)
+    ) {
+      problems.push("SECTION_SHAPE_INVALID");
+      continue;
+    }
+    if (actual.has(section.name)) problems.push("DUPLICATE_SECTION");
+    actual.set(section.name, section);
+  }
+  const seen = new Set<string>();
+  for (const m of manifest.sections) {
+    if (
+      !object(m) ||
+      typeof m.name !== "string" ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(m.name) ||
+      !Number.isSafeInteger(m.count) ||
+      Number(m.count) < 0 ||
+      typeof m.sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(m.sha256)
+    ) {
+      problems.push("MANIFEST_SECTION_INVALID");
+      continue;
+    }
+    if (seen.has(m.name)) problems.push("DUPLICATE_MANIFEST_SECTION");
+    seen.add(m.name);
+    const section = actual.get(m.name);
+    if (!section) {
+      problems.push(`SECTION_MISSING:${m.name}`);
+      continue;
+    }
+    const rows = section.rows as unknown[];
+    if (rows.length !== m.count)
+      problems.push(`SECTION_COUNT_MISMATCH:${m.name}`);
+    try {
+      if (sha256(canonicalJson(rows)) !== m.sha256)
+        problems.push(`SECTION_HASH_MISMATCH:${m.name}`);
+    } catch {
+      problems.push(`SECTION_SHAPE_INVALID:${m.name}`);
     }
   }
+  if (
+    actual.size !== seen.size ||
+    [...actual.keys()].some((name) => !seen.has(name))
+  )
+    problems.push("SECTION_SET_MISMATCH");
   return { valid: problems.length === 0, problems };
 }
 
@@ -129,10 +195,13 @@ export function assertSourceSwitchAllowed(input: {
 }): true {
   if (input.target === "legacy-json") {
     if (input.v2OperationsSinceSwitch > 0) {
-      if (!input.reconciliation) throw new MoneyError("RECONCILIATION_REQUIRED");
-      if (!input.reconciliation.by) throw new MoneyError("RECONCILIATION_REQUIRED");
+      if (!input.reconciliation)
+        throw new MoneyError("RECONCILIATION_REQUIRED");
+      if (!input.reconciliation.by)
+        throw new MoneyError("RECONCILIATION_REQUIRED");
       const note = input.reconciliation.note?.trim() ?? "";
-      if (note.length < 10) throw new MoneyError("RECONCILIATION_NOTE_REQUIRED");
+      if (note.length < 10)
+        throw new MoneyError("RECONCILIATION_NOTE_REQUIRED");
     }
   }
   return true;
@@ -164,9 +233,10 @@ export type SourceMapEntry = {
   lineKeys: readonly string[];
 };
 
-export function buildSourceMap(
-  entries: readonly SourceMapEntry[],
-): { entries: readonly SourceMapEntry[]; byOrder: Map<string, SourceMapEntry> } {
+export function buildSourceMap(entries: readonly SourceMapEntry[]): {
+  entries: readonly SourceMapEntry[];
+  byOrder: Map<string, SourceMapEntry>;
+} {
   const byOrder = new Map<string, SourceMapEntry>();
   for (const e of entries) {
     if (!e.orderId) throw new MoneyError("INVALID_ORDER_ID");

@@ -1,5 +1,6 @@
 /** Private proof bytes: actual image validation, confirmed original+display archive, no payment side effect. */
-import sharp from "sharp";
+import { decodeRasterPreview } from "../server/raster-image";
+import { readBoundedResponse } from "../server/bounded-response";
 import { createHash } from "node:crypto";
 import { operationsDb, readState, type State } from "./store";
 import { operationsContext } from "./production-context";
@@ -74,42 +75,22 @@ export async function saveCustomerProofImage(
   customerId: string,
 ) {
   proofId(uploadId);
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const reader = request.body?.getReader();
-  if (!reader) throw Error("INVALID_MEDIA");
+  if (!request.body) throw Error("INVALID_MEDIA");
+  let original: Buffer;
   try {
-    for (;;) {
-      const r = await reader.read();
-      if (r.done) break;
-      total += r.value.length;
-      if (total > 2 * 1024 * 1024) {
-        await reader.cancel();
-        throw Error("PROOF_LIMIT_2MB");
-      }
-      chunks.push(r.value);
-    }
-  } finally {
-    reader.releaseLock();
+    original = await readBoundedResponse(
+      new Response(request.body, { headers: request.headers }),
+      2 * 1024 * 1024,
+      15000,
+    );
+  } catch {
+    throw Error("PROOF_LIMIT_2MB");
   }
-  const original = Buffer.concat(chunks);
-  const input = sharp(original, { limitInputPixels: 24e6, animated: false });
-  const info = await input.metadata();
-  if (
-    !["jpeg", "png", "webp"].includes(info.format || "") ||
-    (info.pages || 1) > 1
-  )
-    throw Error("INVALID_MEDIA");
-  const derivative = await input
-    .rotate()
-    .resize({
-      width: 1400,
-      height: 2000,
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .jpeg({ quality: 85 })
-    .toBuffer();
+  const { thumbnail: derivative, format } = await decodeRasterPreview(
+    original,
+    customerId,
+    { maxPixels: 24e6, width: 1400, height: 2000, quality: 85 },
+  );
   const fingerprint = createHash("sha256").update(original).digest("hex");
   // Keep the original media-ticket UUID/UUID contract, without borrowing an admin identity.
   const key = (kind: string) => {
@@ -150,7 +131,7 @@ export async function saveCustomerProofImage(
           connection,
           display ? path : originalPath,
           display ? derivative : original,
-          "image/" + (display ? "jpeg" : info.format),
+          "image/" + (display ? "jpeg" : format),
         ),
       );
   return db.transaction(async (tx) => {

@@ -1,3 +1,5 @@
+import { readBoundedResponse } from "@/lib/server/bounded-response";
+import { decodeRasterPreview } from "@/lib/server/raster-image";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import {
@@ -6,6 +8,7 @@ import {
   authenticate,
   databaseError,
   errorResponse,
+  rateLimit,
 } from "@/lib/server";
 import { readTelegramSettings } from "@/lib/telegram-settings";
 import { telegramRequest, confirmedDocument } from "@/lib/telegram-client";
@@ -23,7 +26,21 @@ export async function POST(request: Request) {
       throw new ApiError("لا توجد صلاحية لرفع المرفقات", 403);
     if (Number(request.headers.get("content-length") || 0) > 2300000)
       throw new ApiError("الصورة تتجاوز 2 ميجابايت", 413);
-    const form = await request.formData();
+    await rateLimit(request, "private-image-upload", 30, 60, user.id);
+    if (!request.body) throw new ApiError("ملف الصورة غير صالح");
+    let multipart: Buffer;
+    try {
+      multipart = await readBoundedResponse(
+        new Response(request.body, { headers: request.headers }),
+        2300000,
+        15000,
+      );
+    } catch {
+      throw new ApiError("تعذر قراءة الصورة أو تجاوزت الحجم المسموح", 413);
+    }
+    const form = await new Response(new Uint8Array(multipart), {
+      headers: { "Content-Type": request.headers.get("content-type") || "" },
+    }).formData();
     const file = form.get("file");
     const invoice = form.get("purpose") === "invoice";
     const orderId = String(form.get("orderId") || "");
@@ -50,6 +67,17 @@ export async function POST(request: Request) {
         : bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255
     )
       throw new ApiError("ملف الصورة غير صالح");
+    try {
+      const checked = await decodeRasterPreview(bytes, user.id, {
+        maxPixels: 24e6,
+      });
+      if (checked.mime !== file.type) throw Error("IMAGE_MIME_MISMATCH");
+    } catch (error) {
+      throw new ApiError(
+        "تعذر قبول الصورة؛ ملف غير صالح أو ضغط مرتفع. حاولي لاحقًا.",
+        (error as Error).message === "RESOURCE_BUSY" ? 429 : 400,
+      );
+    }
     const admin = adminClient();
     const { error: schemaError } = await admin
       .from("media_archive")
@@ -92,6 +120,11 @@ export async function POST(request: Request) {
       result = confirmedDocument(
         await telegramRequest(connection, "sendDocument", telegramForm),
       );
+      if (
+        result.document.file_size !== undefined &&
+        result.document.file_size !== bytes.byteLength
+      )
+        throw Error("TELEGRAM_FILE_SIZE_MISMATCH");
     } catch {
       throw new ApiError(
         "تعذر تأكيد حفظ المرفق في تليجرام. لم يُحفظ في Supabase؛ أبقي الصورة وحاولي مجدداً.",

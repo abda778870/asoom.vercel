@@ -1,5 +1,6 @@
 /** Public SHEIN metadata only. No login, browser impersonation, cookies or anti-bot bypass. */
 import { productIdentity } from "./product";
+import { readBoundedResponse } from "../server/bounded-response";
 export type LinkObservation = {
   url: string;
   at: string;
@@ -13,6 +14,7 @@ export type LinkObservation = {
   warning: string;
 };
 export function allowedSheinUrl(value: string) {
+  if (value.length > 4096) throw Error("SUPPLIER_URL_LIMIT");
   const u = new URL(value);
   if (
     u.protocol !== "https:" ||
@@ -37,9 +39,12 @@ export function parsePublicProduct(
     warning:
       "لم تتوفر بيانات عامة مؤكدة؛ أرفقي صورة أو أدخلي السعر المرجعي. لا نتجاوز حظر الموقع.",
   };
+  if (Buffer.byteLength(html, "utf8") > 1024 * 1024) return result;
+  let evidenceSource = "Public JSON-LD Product.offers";
   const products: Record<string, unknown>[] = [];
+  let nodes = 0;
   function visit(v: unknown, depth = 0) {
-    if (!v || typeof v !== "object" || depth > 8) return;
+    if (!v || typeof v !== "object" || depth > 8 || ++nodes > 2000) return;
     if (Array.isArray(v)) {
       for (const item of v.slice(0, 100)) visit(item, depth + 1);
       return;
@@ -87,7 +92,11 @@ export function parsePublicProduct(
       const key = (attrs.property || attrs.name || "").toLowerCase();
       if (key && attrs.content) meta[key] = attrs.content;
     }
-    if (meta["og:type"]?.toLowerCase().includes("product")) {
+    if (
+      meta["og:type"]?.toLowerCase() === "product" ||
+      meta["og:type"]?.toLowerCase() === "og:product"
+    ) {
+      evidenceSource = "Public Open Graph product:price";
       products.push({
         "@type": "Product",
         name: meta["og:title"],
@@ -111,16 +120,19 @@ export function parsePublicProduct(
   if (typeof p.sku === "string" && p.sku.length <= 100) result.sku = p.sku;
   if (typeof p.category === "string")
     result.category = p.category.replace(/<[^>]*>/g, "").slice(0, 160);
-  const imageValue = Array.isArray(p.image) ? p.image[0] : p.image;
-  const image =
-    imageValue && typeof imageValue === "object"
-      ? (imageValue as Record<string, unknown>).url
-      : imageValue;
-  if (typeof image === "string") {
+  const images = Array.isArray(p.image) ? p.image : [p.image];
+  for (const value of images.slice(0, 20)) {
+    const image =
+      value && typeof value === "object"
+        ? (value as Record<string, unknown>).url
+        : value;
+    if (typeof image !== "string") continue;
     try {
-      const u = new URL(image);
-      result.imageUrl = allowedProductImageUrl(u.href).href;
-    } catch {}
+      result.imageUrl = allowedProductImageUrl(new URL(image, url).href).href;
+      break;
+    } catch {
+      /* Only an allowed HTTPS supplier image is evidence. */
+    }
   }
   const offers = Array.isArray(p.offers)
     ? p.offers
@@ -129,10 +141,32 @@ export function parsePublicProduct(
       : [];
   const prices = offers
     .filter((o): o is Record<string, unknown> => !!o && typeof o === "object")
-    .map((o) => ({
-      amount: String(o.price ?? ""),
-      currency: String(o.priceCurrency ?? "").toUpperCase(),
-    }))
+    .map((o) => {
+      // UnitPriceSpecification is public structured data, not a computed range,
+      // coupon, installment, membership price or hidden supplier endpoint.
+      const specs = Array.isArray(o.priceSpecification)
+        ? o.priceSpecification
+        : [o.priceSpecification];
+      const spec =
+        specs.length === 1 && specs[0] && typeof specs[0] === "object"
+          ? (specs[0] as Record<string, unknown>)
+          : undefined;
+      const simpleSpec =
+        spec &&
+        spec["@type"] === "UnitPriceSpecification" &&
+        !spec.priceType &&
+        !spec.validForMemberTier &&
+        !spec.billingDuration &&
+        !spec.referenceQuantity;
+      return {
+        amount: String(o.price ?? (simpleSpec ? spec.price : "") ?? "").trim(),
+        currency: String(
+          o.priceCurrency ?? (simpleSpec ? spec.priceCurrency : "") ?? "",
+        )
+          .trim()
+          .toUpperCase(),
+      };
+    })
     .filter(
       (o) =>
         /^\d{1,10}(?:\.\d{1,2})?$/.test(o.amount) &&
@@ -140,12 +174,21 @@ export function parsePublicProduct(
         ["SAR", "USD", "YER", "AED", "EUR", "GBP"].includes(o.currency),
     );
   const unique = [
-    ...new Map(prices.map((p) => [p.currency + ":" + p.amount, p])).values(),
+    ...new Map(
+      prices.map((p) => [
+        p.currency +
+          ":" +
+          BigInt(p.amount.split(".")[0]) +
+          "." +
+          (p.amount.split(".")[1] || "").padEnd(2, "0"),
+        p,
+      ]),
+    ).values(),
   ];
-  if (unique.length === 1) {
+  if (unique.length === 1 && prices.length === offers.length) {
     result.referencePrice = unique[0].amount;
     result.referenceCurrency = unique[0].currency;
-    result.evidence = "Public JSON-LD Product.offers";
+    result.evidence = evidenceSource;
     result.warning =
       "سعر عام مرجعي رُصد الآن؛ قد يختلف حسب المنطقة والحساب. ليس سعر شراء نهائيًا أو فاتورة معتمدة.";
   } else
@@ -182,29 +225,8 @@ export async function observePublicLink(
         await response.body?.cancel();
         break;
       }
-      const reader = response.body?.getReader();
-      if (!reader) break;
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      try {
-        for (;;) {
-          const r = await reader.read();
-          if (r.done) break;
-          size += r.value.length;
-          if (size > 1024 * 1024) {
-            await reader.cancel();
-            throw Error("PUBLIC_PAGE_LIMIT");
-          }
-          chunks.push(r.value);
-        }
-      } finally {
-        reader.releaseLock();
-      }
-      return parsePublicProduct(
-        Buffer.concat(chunks).toString("utf8"),
-        url.href,
-        started,
-      );
+      const bytes = await readBoundedResponse(response, 1024 * 1024, 8000);
+      return parsePublicProduct(bytes.toString("utf8"), url.href, started);
     }
   } catch {
     /* Explicit honest fallback, never synthesize an extracted price. */
@@ -220,6 +242,7 @@ export async function observePublicLink(
 
 /** Only known public supplier CDN domains; no arbitrary URLs, credentials, SVG or internal-address proxy. */
 export function allowedProductImageUrl(value: string) {
+  if (value.length > 4096) throw Error("SUPPLIER_URL_LIMIT");
   const u = new URL(value);
   if (
     u.protocol !== "https:" ||
@@ -265,26 +288,9 @@ export async function fetchProductImage(
       await r.body?.cancel();
       throw Error("PRODUCT_IMAGE_UNAVAILABLE");
     }
-    const reader = r.body?.getReader();
-    if (!reader) throw Error("PRODUCT_IMAGE_UNAVAILABLE");
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      for (;;) {
-        const part = await reader.read();
-        if (part.done) break;
-        size += part.value.length;
-        if (size > limit) {
-          await reader.cancel();
-          throw Error("PRODUCT_IMAGE_LIMIT");
-        }
-        chunks.push(part.value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    if (!size) throw Error("PRODUCT_IMAGE_UNAVAILABLE");
-    return Buffer.concat(chunks);
+    const bytes = await readBoundedResponse(r, limit, 8000);
+    if (!bytes.length) throw Error("PRODUCT_IMAGE_UNAVAILABLE");
+    return bytes;
   }
   throw Error("PRODUCT_IMAGE_REDIRECT_LIMIT");
 }

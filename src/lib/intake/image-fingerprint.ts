@@ -3,6 +3,7 @@ export async function perceptualImageHash(bytes: Uint8Array) {
   const data = await sharp(bytes, { limitInputPixels: 40e6 })
     .rotate()
     .resize(9, 8, { fit: "fill" })
+    .removeAlpha()
     .greyscale()
     .raw()
     .toBuffer();
