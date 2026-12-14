@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { normalizeOrderSearch } from "@/lib/order-query";
 import { formatExact } from "@/lib/operations/format-exact";
 import PrivateIntakeImage from "./private-intake-image";
 import IntakeArchiveStatus from "./intake-archive-status";
@@ -68,6 +69,7 @@ export default function IntegratedDesk({
   focus?: string;
   initialOrderId?: string;
 }) {
+  const [lookup, setLookup] = useState("");
   const [inbox, setInbox] = useState<Inbox>([]),
     [customer, setCustomer] = useState(
       customerId || data.customers[0]?.id || "",
@@ -151,6 +153,17 @@ export default function IntegratedDesk({
     if (view !== "intake" && profile.role === "admin" && order)
       loadPanel(order).catch((e) => setMessage(e.message));
   }, [order, profile.id]);
+  const term = normalizeOrderSearch(lookup);
+  const customersById = new Map(data.customers.map((c) => [c.id, c]));
+  const matchesOrder = (o: AppData["orders"][number]) => {
+    const c = customersById.get(o.customerId);
+    return (
+      !term ||
+      normalizeOrderSearch(o.number + " " + c?.name + " " + c?.phone).includes(
+        term,
+      )
+    );
+  };
   if (profile.role !== "admin")
     return (
       <p role="status" className="ops-note">
@@ -710,6 +723,23 @@ export default function IntegratedDesk({
               )}
             </div>
           )}
+          {view === "finance" && (
+            <label>
+              البحث في طلبات المحافظ
+              <input
+                className="task-input"
+                type="search"
+                value={lookup}
+                placeholder="رقم الطلب أو الاسم أو الهاتف"
+                onChange={(e) => {
+                  setLookup(e.target.value);
+                  setAction(null);
+                  setOrder("");
+                  setPanel(null);
+                }}
+              />
+            </label>
+          )}
           <label>
             الطلب
             <select
@@ -721,7 +751,11 @@ export default function IntegratedDesk({
             >
               <option value="">اختاري طلبًا</option>
               {data.orders
-                .filter((o) => !customerId || o.customerId === customerId)
+                .filter(
+                  (o) =>
+                    (!customerId || o.customerId === customerId) &&
+                    matchesOrder(o),
+                )
                 .map((o) => (
                   <option key={o.id} value={o.id}>
                     #AS-{o.number} —{" "}
@@ -730,6 +764,13 @@ export default function IntegratedDesk({
                 ))}
             </select>
           </label>
+          {view === "finance" && term && !order && (
+            <p role="status" className="ops-note">
+              {data.orders.some(matchesOrder)
+                ? "اختاري الطلب من نتائج البحث لعرض رصيد العميلة."
+                : "لا توجد طلبات مطابقة."}
+            </p>
+          )}
           {panel && panel.orderId === order && (
             <>
               <div className="ops-facts desk-facts">

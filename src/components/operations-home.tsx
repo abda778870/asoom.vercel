@@ -103,6 +103,7 @@ export default function OperationsHome({
   navigate: (page: WorkspacePage) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("");
   const words = normalizeOrderSearch(query).split(" ");
   const sections = groups
     .map(([title, ids], index) => ({
@@ -118,7 +119,7 @@ export default function OperationsHome({
           ),
         ),
     }))
-    .filter((g) => g.items.length);
+    .filter((g) => g.items.length && (!group || g.title === group));
   return (
     <section aria-label="مركز العمليات" className="operations-home">
       <header>
@@ -131,10 +132,27 @@ export default function OperationsHome({
           onChange={(e) => setQuery(e.target.value)}
         />
       </header>
+      <nav className="task-switch" aria-label="تصفية مهام المتجر">
+        {["", ...groups.map(([title]) => title)].map((title) => (
+          <button
+            key={title}
+            aria-pressed={group === title}
+            onClick={() => setGroup(title)}
+          >
+            {title || "الكل"}
+          </button>
+        ))}
+      </nav>
       {!sections.length && (
         <div role="status">
           لم نجد هذه المهمة.{" "}
-          <button className="btn secondary" onClick={() => setQuery("")}>
+          <button
+            className="btn secondary"
+            onClick={() => {
+              setQuery("");
+              setGroup("");
+            }}
+          >
             عرض كل المهام
           </button>
         </div>

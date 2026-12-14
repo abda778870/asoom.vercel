@@ -8,10 +8,21 @@ export default function AdvisorOverview({
 }: {
   production: boolean;
 }) {
+  const [topic, setTopic] = useState("all");
+  const topics: Record<string, string> = {
+    shipping: "الشحن",
+    returns: "المرتجعات",
+    purchase: "الشراء",
+    pricing: "التسعير",
+    transfers: "التحصيل",
+  };
   const [limit, setLimit] = useState(5);
   const [data, setData] = useState<Overview | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const alerts =
+    data?.alerts.filter((a) => topic === "all" || a.destination === topic) ||
+    [];
   async function load(params = "") {
     setBusy(true);
     setError("");
@@ -32,6 +43,7 @@ export default function AdvisorOverview({
       const p = await r.json();
       if (!r.ok) throw Error(p.error || "تعذر قراءة بيانات المستشار.");
       setLimit(5);
+      setTopic("all");
       setData(p);
     } catch (e) {
       setError((e as Error).message);
@@ -53,6 +65,10 @@ export default function AdvisorOverview({
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
+          if (String(fd.get("from")) > String(fd.get("to"))) {
+            setError("اختاري تاريخ نهاية لا يسبق تاريخ البداية.");
+            return;
+          }
           void load(
             "?" +
               new URLSearchParams({
@@ -92,13 +108,36 @@ export default function AdvisorOverview({
           <section className="advisor-inbox">
             {" "}
             <h3>ما الذي يحتاج مراجعة؟ ({data.alerts.length})</h3>
+            {data.alerts.length > 0 && (
+              <label>
+                مجال التنبيه
+                <select
+                  className="task-input"
+                  value={topic}
+                  onChange={(e) => {
+                    setTopic(e.target.value);
+                    setLimit(5);
+                  }}
+                >
+                  <option value="all">كل التنبيهات</option>
+                  {Array.from(
+                    new Set(data.alerts.map((a) => a.destination)),
+                  ).map((t) => (
+                    <option key={t} value={t}>
+                      {topics[t] || t} (
+                      {data.alerts.filter((a) => a.destination === t).length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {!data.alerts.length && (
               <p>
                 لا تنبيهات ضمن الطلبات المحددة؛ هذا لا يضمن غياب مشاكل خارج
                 النطاق.
               </p>
             )}
-            {data.alerts.slice(0, limit).map((a, i) => (
+            {alerts.slice(0, limit).map((a, i) => (
               <article className="intake-reference" key={a.orderId + ":" + i}>
                 <b>#AS-{a.number}</b>
                 <p>{a.reason}</p>
@@ -118,12 +157,12 @@ export default function AdvisorOverview({
                 </a>
               </article>
             ))}
-            {data.alerts.length > limit && (
+            {alerts.length > limit && (
               <button
                 className="btn secondary"
                 onClick={() => setLimit((n) => n + 5)}
               >
-                عرض المزيد من التنبيهات ({data.alerts.length - limit})
+                عرض المزيد من التنبيهات ({alerts.length - limit})
               </button>
             )}
           </section>

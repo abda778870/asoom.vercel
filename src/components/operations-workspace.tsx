@@ -113,6 +113,7 @@ export default function OperationsWorkspace(
 ) {
   const { data, profile, open, port } = props;
   const [text, setText] = useState("");
+  const [batch, setBatch] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(
     props.initialOrderId || null,
@@ -122,6 +123,11 @@ export default function OperationsWorkspace(
     props.initialSection || "overview",
   );
   const [audience, setAudience] = useState<"orders" | "customers">("orders");
+  const delivery =
+    props.initialSection === "shipping" || props.initialSection === "returns";
+  const groups = delivery
+    ? Array.from(new Set(data.orders.map((o) => o.batch).filter(Boolean)))
+    : [];
   const orders = queryOrders(
     customerId
       ? data.orders.filter((item) => item.customerId === customerId)
@@ -133,7 +139,7 @@ export default function OperationsWorkspace(
       status: filter as
         "all" | "pending" | "shipping" | "completed" | "cancelled",
     },
-  ).orders;
+  ).orders.filter((o) => !delivery || !batch || o.batch === batch);
   const customerNames = new Map(data.customers.map((c) => [c.id, c.name]));
   const order = data.orders.find((item) => item.id === selected);
   const customer = data.customers.find((item) => item.id === order?.customerId);
@@ -284,6 +290,20 @@ export default function OperationsWorkspace(
                   placeholder="رقم الطلب، العميل أو الهاتف"
                 />
               </div>
+              {delivery && groups.length > 0 && (
+                <select
+                  aria-label="تصفية حسب الشحنة"
+                  value={batch}
+                  onChange={(e) => setBatch(e.target.value)}
+                >
+                  <option value="">كل الشحنات</option>
+                  {groups.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              )}
               <select
                 aria-label="حالة طلبات التشغيل"
                 value={filter}
@@ -316,6 +336,11 @@ export default function OperationsWorkspace(
                       {customerNames.get(item.customerId) || "عميل غير متاح"}
                     </strong>
                     <span className="ops-muted">{item.product}</span>
+                    {delivery && item.batch && (
+                      <small>
+                        الشحنة · <bdi>{item.batch}</bdi>
+                      </small>
+                    )}
                     <span className="ops-row-top">
                       <b>
                         {money(item.total)} {currencyLabel[item.currency]}
@@ -658,6 +683,8 @@ function EnginePanelContent({
   port?: OperationsPort;
   question: string;
 }) {
+  const [recordText, setRecordText] = useState(""),
+    [stage, setStage] = useState("");
   const [panel, setPanel] = useState<OperationPanel | null>(null),
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
@@ -670,6 +697,8 @@ function EnginePanelContent({
     setLoading(true);
     setError("");
     setPanel(null);
+    setRecordText("");
+    setStage("");
     setAction(null);
     port
       .load(
@@ -739,6 +768,58 @@ function EnginePanelContent({
       </div>
     );
   if (!panel) return null;
+  const isFlow = section === "shipping" || section === "returns";
+  const labels: Record<string, string> = {
+    received: "تم الاستلام",
+    preparing: "قيد التجهيز",
+    purchased: "تم الشراء",
+    "in-parcel": "داخل الطرد",
+    delivered: "تم التسليم",
+    pending: "بانتظار المراجعة",
+    approved: "معتمد",
+    settled: "تمت التسوية",
+  };
+  const term = normalizeOrderSearch(recordText);
+  const rows = isFlow
+    ? panel.records.filter(
+        (r) =>
+          (!stage || r.status === stage) &&
+          normalizeOrderSearch(
+            [r.title, r.detail, r.id.slice(0, 8)].join(" "),
+          ).includes(term),
+      )
+    : panel.records;
+  function renderAction(item: OperationAction) {
+    return (
+      <div key={item.id}>
+        <button
+          className="btn secondary"
+          disabled={!!item.disabledReason}
+          onClick={() => {
+            setMessage("");
+            setAction(item);
+          }}
+        >
+          {item.label}
+        </button>
+        {item.disabledReason && (
+          <small className="ops-muted">{item.disabledReason}</small>
+        )}
+      </div>
+    );
+  }
+  const linked = new Map<string, OperationAction[]>();
+  const ids = new Set(panel.records.map((r) => r.id));
+  const general = panel.actions.filter((a) => {
+    if (!isFlow) return true;
+    const match =
+      /^(?:parcel\.(?:track|pack|deliver)|return\.(?:approve|settle)):(.+)$/.exec(
+        a.id,
+      );
+    if (!match || !ids.has(match[1])) return true;
+    linked.set(match[1], [...(linked.get(match[1]) || []), a]);
+    return false;
+  });
   return (
     <div className="ops-engine-panel">
       <div className="ops-row-top">
@@ -787,14 +868,74 @@ function EnginePanelContent({
           <Fact key={index} {...fact} />
         ))}
       </div>
+      {isFlow && panel.records.length > 0 && (
+        <div className="record-tools">
+          <label>
+            {section === "shipping"
+              ? "بحث بالتتبع أو الناقل أو المنتج"
+              : "بحث برقم المرتجع أو المنتج أو السبب"}
+            <input
+              className="task-input"
+              type="search"
+              value={recordText}
+              onChange={(e) => setRecordText(e.target.value)}
+            />
+          </label>
+          <label>
+            حالة السجل
+            <select
+              className="task-input"
+              value={stage}
+              onChange={(e) => setStage(e.target.value)}
+            >
+              <option value="">كل الحالات</option>
+              {Array.from(new Set(panel.records.map((r) => r.status))).map(
+                (status) => (
+                  <option value={status} key={status}>
+                    {labels[status] || status}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <span role="status">
+            المعروض {rows.length} من {panel.records.length}
+          </span>
+          {(stage || recordText) && (
+            <button
+              className="btn secondary"
+              onClick={() => {
+                setStage("");
+                setRecordText("");
+              }}
+            >
+              مسح التصفية
+            </button>
+          )}
+        </div>
+      )}
       <div className="ops-records">
-        {panel.records.map((record) => (
+        {rows.map((record) => (
           <article key={record.id}>
             <div className="ops-row-top">
               <strong>{record.title}</strong>
-              <span>{record.status}</span>
+              <span>
+                {isFlow
+                  ? labels[record.status] || record.status
+                  : record.status}
+              </span>
             </div>
+            {section === "returns" && (
+              <small>
+                رقم المرتجع <bdi>{record.id.slice(0, 8)}</bdi>
+              </small>
+            )}
             <p>{record.detail}</p>
+            {linked.has(record.id) && (
+              <div className="ops-actions">
+                {linked.get(record.id)?.map(renderAction)}
+              </div>
+            )}
             {record.evidenceId && (
               <ProofEvidence
                 port={port}
@@ -810,25 +951,7 @@ function EnginePanelContent({
       )}
       {/* The advisor is deliberately read-only, even if an adapter incorrectly offers actions. */}
       {section !== "advisor" && (
-        <div className="ops-actions">
-          {panel.actions.map((item) => (
-            <div key={item.id}>
-              <button
-                className="btn secondary"
-                disabled={!!item.disabledReason}
-                onClick={() => {
-                  setMessage("");
-                  setAction(item);
-                }}
-              >
-                {item.label}
-              </button>
-              {item.disabledReason && (
-                <small className="ops-muted">{item.disabledReason}</small>
-              )}
-            </div>
-          ))}
-        </div>
+        <div className="ops-actions">{general.map(renderAction)}</div>
       )}
       {action && (
         <ActionDialog

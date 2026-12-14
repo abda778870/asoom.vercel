@@ -54,8 +54,8 @@
     },
     {
       "path": "src/components/views.tsx",
-      "sha256": "2d6ab9dc73daf0198f13c44abd976f858db96824ac09d7b488f7da1dbfc81b1d",
-      "reason": "Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
+      "sha256": "1d4d7e0a2e8e29ab5f50e521cbf70cff69b025afb811dff6e84ae9dedab996dc",
+      "reason": "Combined UI over 77ca833. Outstanding balances, receipt filtering and currency-scoped report export. Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
     },
     {
       "path": "src/lib/domain.ts",
@@ -104,8 +104,8 @@
     },
     {
       "path": "src/app/responsive.css",
-      "sha256": "beb9171a86a4c0e46a7ddbe0dfb7157944c114565bdcb3a77054b997726c1d71",
-      "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+      "sha256": "6c70a3674ddbd2e7c8a59e9691b08efc4f78772e9c62613f12a62f3055d46d97",
+      "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
     },
     {
       "path": "src/components/image-picker.tsx",

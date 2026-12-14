@@ -582,10 +582,28 @@ export function PaymentsView(props: ViewProps) {
   const byId = new Map(data.orders.map((o) => [o.id, o]));
   const names = new Map(data.customers.map((c) => [c.id, c.name]));
   const term = normalizeOrderSearch(query);
+  const [receipts, setReceipts] = useState("all");
+  const balances =
+    tab === "balances"
+      ? queryOrders(
+          data.orders.filter(
+            (o) => o.currency === currency && o.status !== "cancelled",
+          ),
+          data.customers,
+          data.payments,
+          { text: query, onlyDue: true, sort: "oldest" },
+        )
+          .orders.map((order) => ({
+            order,
+            due: remaining(order, data.payments),
+          }))
+          .filter((row) => Number(row.due.toFixed(2)) > 0)
+      : [];
   const payments = data.payments.filter((p) => {
     const o = byId.get(p.orderId);
     return (
       o?.currency === currency &&
+      (receipts === "all" || Boolean(p.receipt) === (receipts === "with")) &&
       normalizeOrderSearch(
         `${o.number} ${names.get(o.customerId) || ""}`,
       ).includes(term)
@@ -666,6 +684,13 @@ export function PaymentsView(props: ViewProps) {
           >
             سجل الدفعات <span>{payments.length}</span>
           </button>
+          <button
+            className={tab === "balances" ? "active" : ""}
+            aria-pressed={tab === "balances"}
+            onClick={() => setTab("balances")}
+          >
+            المبالغ المتبقية
+          </button>
           {canManageWork(profile) && (
             <button
               className={tab === "expenses" ? "active" : ""}
@@ -682,10 +707,73 @@ export function PaymentsView(props: ViewProps) {
               onChange={setQuery}
               placeholder="بحث الدفعات باسم العميلة أو رقم الطلب"
             />
+            <select
+              className="task-input"
+              aria-label="سند الدفعة"
+              value={receipts}
+              onChange={(e) => setReceipts(e.target.value)}
+            >
+              <option value="all">كل الدفعات</option>
+              <option value="with">مع سند</option>
+              <option value="without">بدون سند</option>
+            </select>
             <span role="status">عدد الدفعات المعروضة {payments.length}</span>
           </div>
         )}
-        {tab === "payments" ? (
+        {tab === "balances" ? (
+          <section className="due-list" aria-label="متابعة التحصيل">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder="بحث بالاسم أو الهاتف أو رقم الطلب"
+            />
+            <p role="status">
+              المتبقي في النتائج · {balances.length} طلب ·{" "}
+              <bdi>
+                {money(balances.reduce((sum, row) => sum + row.due, 0))}{" "}
+                {currencyLabel[currency]}
+              </bdi>
+            </p>
+            {!balances.length && (
+              <Empty title="لا توجد مستحقات مطابقة بهذه العملة" />
+            )}
+            {balances.map(({ order, due }) => (
+              <article className="task-line" key={order.id}>
+                <div>
+                  <strong>
+                    {names.get(order.customerId)} ·{" "}
+                    <bdi>#AS-{order.number}</bdi>
+                  </strong>
+                  <small>
+                    {dateLabel(order.createdAt)} · {statusLabel[order.status]}
+                  </small>
+                </div>
+                <strong>
+                  المتبقي{" "}
+                  <bdi>
+                    {money(due)} {currencyLabel[currency]}
+                  </bdi>
+                </strong>
+                <div className="button-row">
+                  <button
+                    className="btn secondary"
+                    onClick={() => open({ type: "invoice", order })}
+                  >
+                    الفاتورة
+                  </button>
+                  {(canManageWork(profile) || profile.permissions.payment) && (
+                    <button
+                      className="btn primary"
+                      onClick={() => open({ type: "payment", order })}
+                    >
+                      تسجيل دفعة
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : tab === "payments" ? (
           payments.length ? (
             <div className="table-scroll">
               <table>
@@ -984,6 +1072,10 @@ export function downloadFile(
 export function ReportsView(props: ViewProps) {
   const { data, profile, notify } = props;
   const [period, setPeriod] = useState("all");
+  const [scope, setScope] = useState("all");
+  const included = data.orders.filter(
+    (o) => scope === "all" || o.currency === scope,
+  );
   const since =
     period === "all" ? undefined : Date.now() - Number(period) * 86400000;
   const canProfit = canManageWork(profile) || profile.permissions.profit;
@@ -1001,7 +1093,7 @@ export function ReportsView(props: ViewProps) {
         "الحالة",
         "التاريخ",
       ],
-      ...data.orders
+      ...included
         .filter((o) => !since || new Date(o.createdAt).getTime() >= since)
         .map((o) => [
           o.number,
@@ -1035,12 +1127,24 @@ export function ReportsView(props: ViewProps) {
           <ShieldCheck size={19} />
           كل عملة مستقلة · عدد طلبات الفترة{" "}
           {
-            data.orders.filter(
+            included.filter(
               (o) => !since || new Date(o.createdAt).getTime() >= since,
             ).length
           }
         </div>
         <div className="button-row">
+          <select
+            aria-label="عملة التقرير"
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+          >
+            <option value="all">كل العملات</option>
+            {(["SAR", "YER", "USD"] as Currency[]).map((c) => (
+              <option value={c} key={c}>
+                {currencyLabel[c]} · {c}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="فترة التقرير"
             value={period}
@@ -1057,76 +1161,79 @@ export function ReportsView(props: ViewProps) {
         </div>
       </div>
       <div className="report-grid">
-        {(["SAR", "YER", "USD"] as Currency[]).map((cur) => {
-          const s = totals(data, cur, since);
-          return (
-            <section className="panel report-card" key={cur}>
-              <div className="report-currency">
-                <span>
-                  {cur === "SAR" ? "🇸🇦" : cur === "YER" ? "🇾🇪" : "💵"}
-                </span>
-                <div>
-                  <h3>
-                    {cur === "SAR"
-                      ? "الريال السعودي"
-                      : cur === "YER"
-                        ? "الريال اليمني"
-                        : "الدولار الأمريكي"}
-                  </h3>
-                  <small>
-                    {cur} · {s.count} طلبات
-                  </small>
+        {(["SAR", "YER", "USD"] as Currency[])
+          .filter((c) => scope === "all" || c === scope)
+          .map((cur) => {
+            const s = totals(data, cur, since);
+            return (
+              <section className="panel report-card" key={cur}>
+                <div className="report-currency">
+                  <span>
+                    {cur === "SAR" ? "🇸🇦" : cur === "YER" ? "🇾🇪" : "💵"}
+                  </span>
+                  <div>
+                    <h3>
+                      {cur === "SAR"
+                        ? "الريال السعودي"
+                        : cur === "YER"
+                          ? "الريال اليمني"
+                          : "الدولار الأمريكي"}
+                    </h3>
+                    <small>
+                      {cur} · {s.count} طلبات
+                    </small>
+                  </div>
                 </div>
-              </div>
-              <div className="report-total">
-                <span>إجمالي المبيعات</span>
-                <strong>
-                  {money(s.sales)} <small>{currencyLabel[cur]}</small>
-                </strong>
-              </div>
-              <div className="report-rows">
-                <div>
-                  <span>تم تحصيله</span>
-                  <b className="green-text">{money(s.paid)}</b>
+                <div className="report-total">
+                  <span>إجمالي المبيعات</span>
+                  <strong>
+                    {money(s.sales)} <small>{currencyLabel[cur]}</small>
+                  </strong>
                 </div>
-                <div>
-                  <span>مستحق على العملاء</span>
-                  <b className="orange-text">{money(s.due)}</b>
-                </div>
-                <div>
+                <div className="report-rows">
+                  <div>
+                    <span>تم تحصيله</span>
+                    <b className="green-text">{money(s.paid)}</b>
+                  </div>
+                  <div>
+                    <span>مستحق على العملاء</span>
+                    <b className="orange-text">{money(s.due)}</b>
+                  </div>
+                  <div>
+                    {canProfit && (
+                      <>
+                        <span>المصاريف الجانبية</span>
+                        <b>{money(s.expenses)}</b>
+                      </>
+                    )}
+                  </div>
                   {canProfit && (
-                    <>
-                      <span>المصاريف الجانبية</span>
-                      <b>{money(s.expenses)}</b>
-                    </>
+                    <div className="profit-row">
+                      <span>صافي الربح التعاقدي</span>
+                      <b>
+                        {money(s.profit)} {currencyLabel[cur]}
+                      </b>
+                    </div>
                   )}
                 </div>
-                {canProfit && (
-                  <div className="profit-row">
-                    <span>صافي الربح التعاقدي</span>
-                    <b>
-                      {money(s.profit)} {currencyLabel[cur]}
-                    </b>
-                  </div>
+                {s.unknownCosts > 0 && canProfit && (
+                  <p className="form-note">
+                    الربح لا يشمل {s.unknownCosts} طلبات لم تُحدّد تكلفتها.
+                  </p>
                 )}
-              </div>
-              {s.unknownCosts > 0 && canProfit && (
-                <p className="form-note">
-                  الربح لا يشمل {s.unknownCosts} طلبات لم تُحدّد تكلفتها.
-                </p>
-              )}
-            </section>
-          );
-        })}
+              </section>
+            );
+          })}
       </div>
       <div className="info-banner">
         <FileSpreadsheet size={23} />
         <div>
           <strong>صورة أوضح لأعمالك</strong>
           <p>
-            الربح التعاقدي = قيمة الطلبات غير الملغاة ذات التكلفة المحددة −
-            تكلفتها − المصاريف. لا يمثّل السيولة النقدية. التحصيل والمتبقي
-            للطلبات المنشأة خلال الفترة المختارة.
+            يشمل ملف التصدير الطلبات الملغاة مع حالتها، وتستبعدها مؤشرات
+            المبيعات. الربح التعاقدي = قيمة الطلبات غير الملغاة ذات التكلفة
+            المحددة − تكلفتها − المصاريف. لا يمثّل السيولة النقدية. التحصيل
+            والمتبقي للطلبات المنشأة خلال الفترة المختارة.
           </p>
         </div>
       </div>
