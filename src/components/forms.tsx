@@ -1,4 +1,5 @@
 "use client";
+import { normalizeOrderSearch } from "@/lib/order-query";
 import ImagePicker from "./image-picker";
 import SalesDocumentViewer from "./sales-document-viewer";
 import {
@@ -188,7 +189,7 @@ export default function Forms(
     <Modal
       title={titles[modal.type]}
       subtitle={
-        modal.type === "order" ? "تفاصيل صغيرة، لتجربة بيع أجمل" : undefined
+        modal.type === "order" ? "راجعي المنتجات والمبالغ قبل الحفظ" : undefined
       }
       onClose={onClose}
       wide={
@@ -278,12 +279,34 @@ function OrderForm({
   const [pricingMode, setPricingMode] = useState<PricingMode>("manual");
   const [receipt, setReceipt] = useState<string>();
   const [dept, setDept] = useState(data.departments[0]?.id || ""),
-    [customerId, setCustomerId] = useState(data.customers[0]?.id || ""),
+    [customerId, setCustomerId] = useState(""),
+    [search, setSearch] = useState(""),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [method, setMethod] = useState("deposit"),
     [total, setTotal] = useState(""),
     [paid, setPaid] = useState("");
   const customer = data.customers.find((c) => c.id === customerId);
+  function chooseCustomer(id: string) {
+    if (customerId && customerId !== id) {
+      setReceipt(undefined);
+      setPaid("");
+      setMethod("deposit");
+    }
+    setCustomerId(id);
+  }
+  const term = normalizeOrderSearch(search);
+  const choices = data.customers.filter(
+    (c) =>
+      !term ||
+      normalizeOrderSearch(`${c.name} ${c.phone} ${c.city}`).includes(term),
+  );
+  const pieces = rows.reduce(
+    (sum, row) => sum + (Number(row.quantity) || 0),
+    0,
+  );
+  const review = useRef<HTMLDivElement>(null);
+  const products = useRef<HTMLDivElement>(null);
+  const payment = useRef<HTMLDivElement>(null);
   const num = pricingMode === "per_item" ? draftTotal(rows) : Number(total),
     initialPaid =
       method === "full" ? num : method === "delivery" ? 0 : Number(paid);
@@ -292,7 +315,8 @@ function OrderForm({
       onClose={onClose}
       label="حفظ الطلب"
       submit={async (f) => {
-        if (!customerId || !dept) throw new Error("أضيفي عميلاً وقسماً أولاً");
+        if (!customer || !data.departments.some((d) => d.id === dept))
+          throw new Error("اختاري العميلة والقسم قبل الحفظ.");
         if (!Number.isFinite(num) || num <= 0)
           throw new Error("أدخلي إجمالي طلب صحيح");
         if (
@@ -356,9 +380,53 @@ function OrderForm({
         onClose();
       }}
     >
+      <nav aria-label="أقسام الطلب" className="order-jumps">
+        {(
+          [
+            ["المنتجات", products],
+            ["الدفع", payment],
+            ["المراجعة", review],
+          ] as const
+        ).map(([title, ref]) => (
+          <button
+            type="button"
+            key={title}
+            onClick={() => {
+              ref.current?.focus({ preventScroll: true });
+              ref.current?.scrollIntoView({ block: "start" });
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
       <div className="form-section-title">
-        <span>01</span>بيانات الطلب والعميل
+        <span>01</span>العميلة والقسم
       </div>
+      {data.customers.length > 0 && (
+        <label>
+          بحث بالاسم أو الهاتف أو المدينة
+          <input
+            type="search"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            autoComplete="off"
+            value={search}
+            placeholder="اكتبي جزءًا من الاسم أو الرقم"
+            onChange={(e) => {
+              setSearch(e.target.value);
+              chooseCustomer("");
+            }}
+          />
+          {!choices.length && (
+            <small role="status">
+              لا توجد مطابقة. جرّبي رقمًا آخر أو امسحي البحث.
+            </small>
+          )}
+        </label>
+      )}
+
       <div className="form-grid">
         <label>
           القسم
@@ -383,15 +451,15 @@ function OrderForm({
           <select
             name="customerId"
             value={customerId}
-            onChange={(e) => setCustomerId(e.target.value)}
+            onChange={(e) => chooseCustomer(e.target.value)}
             required
           >
             <option value="" disabled>
-              اختاري العميل
+              اختاري العميلة
             </option>
-            {data.customers.map((c) => (
+            {choices.map((c) => (
               <option value={c.id} key={c.id}>
-                {c.name}
+                {c.name} · {c.phone.slice(-4)}
               </option>
             ))}
           </select>
@@ -415,6 +483,13 @@ function OrderForm({
           </span>
         </div>
       )}
+      <div
+        ref={products}
+        tabIndex={-1}
+        className="form-section-title order-anchor"
+      >
+        <span>02</span>المنتجات · {rows.length}
+      </div>
       <OrderItemsEditor
         rows={rows}
         imagesReady={data.itemImagesReady === true}
@@ -437,8 +512,12 @@ function OrderForm({
           </select>
         </label>
       </div>
-      <div className="form-section-title">
-        <span>02</span>المبالغ والدفع{" "}
+      <div
+        ref={payment}
+        tabIndex={-1}
+        className="form-section-title order-anchor"
+      >
+        <span>03</span>المبالغ والدفع{" "}
         <small>
           {pricingMode === "per_item"
             ? "الإجمالي محسوب من المنتجات"
@@ -493,6 +572,7 @@ function OrderForm({
           <button
             type="button"
             className={method === id ? "active" : ""}
+            aria-pressed={method === id}
             onClick={() => setMethod(id)}
             key={id}
           >
@@ -526,6 +606,25 @@ function OrderForm({
           />
         </label>
       )}
+      <div ref={review} tabIndex={-1} className="order-review order-anchor">
+        <strong>مراجعة الطلب</strong>
+        <p>
+          {customer ? (
+            <>
+              {customer.name} · <bdi>{customer.phone}</bdi>
+            </>
+          ) : (
+            "لم تختاري العميلة بعد"
+          )}
+        </p>
+        <p>
+          عدد القطع {pieces} · الإجمالي{" "}
+          <bdi>
+            {money(num || 0)} {currencyLabel[currency]}
+          </bdi>
+        </p>
+        {initialPaid > num && <p role="alert">الدفعة تتجاوز إجمالي الطلب.</p>}
+      </div>
       <div className="payment-calculation">
         <span>
           المدفوع{" "}
@@ -543,6 +642,7 @@ function OrderForm({
       </div>
       {initialPaid > 0 && (
         <ImagePicker
+          key={customerId}
           label="صورة سند الدفعة الأولى"
           value={receipt}
           onChange={setReceipt}
@@ -624,6 +724,8 @@ function PaymentForm({
 }: FormProps) {
   const [id, setId] = useState(modal.order?.id || ""),
     [image, setImage] = useState<string>();
+  const [amountText, setAmountText] = useState("");
+
   const order = data.orders.find((o) => o.id === id);
   const due = order ? remaining(order, data.payments) : 0;
   return (
@@ -631,7 +733,8 @@ function PaymentForm({
       onClose={onClose}
       label="تأكيد الدفعة"
       submit={async (f) => {
-        if (!order) throw new Error("اختاري الطلب");
+        if (!order || order.status === "cancelled")
+          throw new Error("اختاري طلبًا غير ملغى");
         const amount = Number(f.get("amount"));
         if (!Number.isFinite(amount) || amount <= 0 || amount > due)
           throw new Error("أدخلي مبلغاً صحيحاً لا يتجاوز المتبقي");
@@ -655,7 +758,15 @@ function PaymentForm({
     >
       <label>
         الطلب
-        <select value={id} onChange={(e) => setId(e.target.value)} required>
+        <select
+          value={id}
+          onChange={(e) => {
+            setId(e.target.value);
+            setImage(undefined);
+            setAmountText("");
+          }}
+          required
+        >
           <option value="">اختاري الطلب</option>
           {data.orders
             .filter(
@@ -692,6 +803,9 @@ function PaymentForm({
           key={id}
           type="number"
           name="amount"
+          inputMode="decimal"
+          value={amountText}
+          onChange={(e) => setAmountText(e.target.value)}
           min="0.01"
           step="0.01"
           max={due || undefined}
@@ -699,7 +813,32 @@ function PaymentForm({
           required
         />
       </label>
-      <ImagePicker label="صورة سند التحويل" value={image} onChange={setImage} />
+      {order && (
+        <div className="order-review">
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => setAmountText(String(due))}
+          >
+            تعبئة كامل المتبقي
+          </button>
+          <p role="status">
+            {Number(amountText) > due
+              ? "المبلغ أكبر من المتبقي"
+              : Number(amountText) > 0
+                ? `المتبقي بعد الدفعة ${money(due - Number(amountText))} ${currencyLabel[order.currency]}`
+                : "أدخلي مبلغ الدفعة لمراجعة الرصيد."}
+          </p>
+        </div>
+      )}
+      {order && (
+        <ImagePicker
+          key={id}
+          label="صورة سند التحويل"
+          value={image}
+          onChange={setImage}
+        />
+      )}
       <p className="form-note">
         سيُسجّل اسمك ووقت العملية تلقائياً في سجل النشاط.
       </p>
@@ -909,13 +1048,36 @@ function Invoice({
 }: FormProps) {
   const order = data.orders.find((o) => o.id === modal.order?.id);
   if (!order) return <p>الطلب غير موجود</p>;
-  const customer = data.customers.find((c) => c.id === order.customerId)!;
+  const customer = data.customers.find((c) => c.id === order.customerId);
+  if (!customer)
+    return (
+      <p role="alert">
+        تعذّر العثور على العميلة. حدّثي البيانات قبل مشاركة الفاتورة.
+      </p>
+    );
   const paid = paidFor(order.id, data.payments),
     due = remaining(order, data.payments);
   const canEdit = canManageWork(profile) || profile.permissions.add,
     canPay = canManageWork(profile) || profile.permissions.payment;
   return (
     <>
+      <section className="order-review" aria-label="ملخص الطلب الحالي">
+        <strong>
+          {customer.name} · <bdi>#AS-{order.number}</bdi>
+        </strong>
+        <p>
+          {statusLabel[order.status]} · المدفوع{" "}
+          <bdi>
+            {money(paid)} {currencyLabel[order.currency]}
+          </bdi>
+        </p>
+        <p>
+          المتبقي على الطلب{" "}
+          <bdi>
+            {money(due)} {currencyLabel[order.currency]}
+          </bdi>
+        </p>
+      </section>
       <SalesDocumentViewer
         document={
           invoiceDocument?.(order.id) ||

@@ -178,6 +178,13 @@ export default function SalesDocumentViewer({
         greeting={doc.kind === "statement" ? documentGreeting(doc) : undefined}
         exportControls={
           <section className="document-pdf-actions" aria-label="ملف PDF كامل">
+            <p role="status">
+              {pdfFile
+                ? "الملف جاهز. يمكنك مشاركته أو إرفاقه يدويًا."
+                : busy
+                  ? progress
+                  : `نزّلي الملف أولًا لتفعيل المشاركة. عدد الصفحات ${pages.length}.`}
+            </p>
             <div className="button-row">
               <button
                 className="btn primary"

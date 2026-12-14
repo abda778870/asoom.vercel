@@ -1919,6 +1919,7 @@ try {
       .getByRole("button", { name: "إضافة طلب جديد", exact: true })
       .click();
     let form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form.locator("[name=customerId]").selectOption({ index: 1 });
     await checkDialogLayout(form, "new-order");
     await page.setViewportSize({ width: 360, height: 740 });
     await form.getByLabel("اسم المنتج", { exact: true }).fill("ألماس 23");
@@ -2019,6 +2020,7 @@ try {
       .getByRole("button", { name: "إضافة طلب جديد", exact: true })
       .click();
     form = page.getByRole("dialog", { name: "إضافة طلب جديد" });
+    await form.locator("[name=customerId]").selectOption({ index: 1 });
     await form
       .getByLabel("اسم المنتج", { exact: true })
       .fill("طلب بإجمالي واحد");

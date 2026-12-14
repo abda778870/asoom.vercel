@@ -8,6 +8,7 @@ export default function AdvisorOverview({
 }: {
   production: boolean;
 }) {
+  const [limit, setLimit] = useState(5);
   const [data, setData] = useState<Overview | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -30,6 +31,7 @@ export default function AdvisorOverview({
       });
       const p = await r.json();
       if (!r.ok) throw Error(p.error || "تعذر قراءة بيانات المستشار.");
+      setLimit(5);
       setData(p);
     } catch (e) {
       setError((e as Error).message);
@@ -85,8 +87,46 @@ export default function AdvisorOverview({
       </form>
       {busy && <p role="status">قراءة الحقائق المسجلة…</p>}
       {error && <p role="alert">{error}</p>}
-      {data && (
+      {data && !error && !busy && (
         <>
+          <section className="advisor-inbox">
+            {" "}
+            <h3>ما الذي يحتاج مراجعة؟ ({data.alerts.length})</h3>
+            {!data.alerts.length && (
+              <p>
+                لا تنبيهات ضمن الطلبات المحددة؛ هذا لا يضمن غياب مشاكل خارج
+                النطاق.
+              </p>
+            )}
+            {data.alerts.slice(0, limit).map((a, i) => (
+              <article className="intake-reference" key={a.orderId + ":" + i}>
+                <b>#AS-{a.number}</b>
+                <p>{a.reason}</p>
+                <a
+                  className="btn secondary"
+                  href={
+                    "/?workspace=" +
+                    encodeURIComponent(
+                      a.destination === "transfers" ? "wallets" : a.destination,
+                    ) +
+                    (a.destination === "transfers" ? "&task=transfers" : "") +
+                    "&order=" +
+                    encodeURIComponent(a.orderId)
+                  }
+                >
+                  فتح الطلب للمراجعة
+                </a>
+              </article>
+            ))}
+            {data.alerts.length > limit && (
+              <button
+                className="btn secondary"
+                onClick={() => setLimit((n) => n + 5)}
+              >
+                عرض المزيد من التنبيهات ({data.alerts.length - limit})
+              </button>
+            )}
+          </section>
           <details>
             <summary>كيف تُحسب المؤشرات؟</summary>
             <p className="ops-note">{data.note}</p>
@@ -124,36 +164,6 @@ export default function AdvisorOverview({
             {data.quality.counts.unreconciled} · قديم غير موسوم:{" "}
             {data.quality.counts.legacyUntagged}
           </p>
-          <h3>ما الذي يحتاج مراجعة؟</h3>
-          {!data.alerts.length && (
-            <p>
-              لا تنبيهات ضمن الطلبات المحددة؛ هذا لا يضمن غياب مشاكل خارج
-              النطاق.
-            </p>
-          )}
-          {data.alerts.slice(0, 40).map((a, i) => (
-            <article className="intake-reference" key={a.orderId + ":" + i}>
-              <b>#AS-{a.number}</b>
-              <p>{a.reason}</p>
-              <a
-                className="btn secondary"
-                href={
-                  "/?workspace=" +
-                  encodeURIComponent(
-                    a.destination === "transfers" ? "wallets" : a.destination,
-                  ) +
-                  (a.destination === "transfers" ? "&task=transfers" : "") +
-                  "&order=" +
-                  encodeURIComponent(a.orderId)
-                }
-              >
-                فتح الطلب للمراجعة
-              </a>
-            </article>
-          ))}
-          {data.alerts.length > 40 && (
-            <p>يعرض الملخص أول 40 تنبيهًا. ضيقي الفترة لمراجعة البقية.</p>
-          )}
           <details>
             <summary>توصيات عملية مفسرة — لا تنفيذ مالي تلقائي</summary>
             {data.recommendations?.map((r) => (

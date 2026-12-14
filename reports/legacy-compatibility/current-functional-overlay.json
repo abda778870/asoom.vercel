@@ -44,8 +44,8 @@
     },
     {
       "path": "src/components/forms.tsx",
-      "sha256": "a3ef774110c555fce707c6a9c3f3585f7883bb94ede6f2e8aab00bd3efb58a8b",
-      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
+      "sha256": "33ac5f90773d546f188c719c3fc0578e2e2a3358bafd79a1b5f0cfa7ca7f02df",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
     },
     {
       "path": "src/components/sales-app.tsx",
@@ -96,6 +96,26 @@
       "path": "src/components/dashboard.tsx",
       "sha256": "df73a73535249e8205269ec60a1ad57499982ef01344fa62050fcdc4cbca70c5",
       "reason": "User-supplied UI integration over backend 1cbcd31: replace decorative dashboard copy with existing period/currency counts; no financial calculations, permissions, authentication or stored data changed."
+    },
+    {
+      "path": "scripts/smoke-config.mjs",
+      "sha256": "35ca9c26ec216e6f0973add159e4d6620d58485481bbc467650aae71eacbdef7",
+      "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+    },
+    {
+      "path": "src/app/responsive.css",
+      "sha256": "beb9171a86a4c0e46a7ddbe0dfb7157944c114565bdcb3a77054b997726c1d71",
+      "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+    },
+    {
+      "path": "src/components/image-picker.tsx",
+      "sha256": "7e799eb22119b6a8f06183669d647965b554c5f9120c557fb067b5d1d57109bc",
+      "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+    },
+    {
+      "path": "src/components/sales-document-viewer.tsx",
+      "sha256": "48abdc768ca7bc77062bb35c0190a8186a5b824a8e9c4591cfb932673a27696c",
+      "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
     }
   ]
 }

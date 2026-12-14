@@ -65,7 +65,9 @@ export default function ImagePicker({
               setBusy(true);
               setError("");
               try {
-                onChange(await compress(file));
+                const compressed = await compress(file);
+                // A change of order or customer may unmount the original picker.
+                if (input.isConnected) onChange(compressed);
               } catch (e) {
                 setError((e as Error).message);
               } finally {

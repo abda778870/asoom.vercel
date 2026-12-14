@@ -1904,3 +1904,89 @@ form label small,
   font-size: 13px;
   color: #584b60;
 }
+.order-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.order-jumps button,
+.order-review,
+.advisor-inbox {
+  background: var(--brand-surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.order-jumps button {
+  padding: 10px 4px;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--purple-dark);
+}
+.order-jumps button:hover,
+.order-jumps button:focus-visible {
+  background: #f1e7fa;
+}
+.order-review,
+.advisor-inbox {
+  background: linear-gradient(115deg, #faf4ff, #fffaf7);
+  color: var(--text);
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.order-review bdi,
+.advisor-inbox h3 {
+  font-weight: 800;
+  color: #664779;
+}
+.order-review .btn {
+  justify-self: start;
+}
+.order-anchor {
+  scroll-margin-top: 90px;
+}
+.order-anchor:focus {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.document-pdf-actions p[role="status"] {
+  line-height: 1.75;
+  margin-block: 8px;
+}
+@media (max-width: 600px) {
+  .modal .payment-methods {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .modal .payment-methods button {
+    white-space: normal;
+    line-height: 1.55;
+    padding: 9px 4px;
+    min-width: 0;
+  }
+  .modal .payment-methods button:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .modal .payment-calculation > span {
+    min-width: 0;
+    flex: 1 1 105px;
+  }
+  .modal .document-pdf-actions .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .modal .document-pdf-actions .btn {
+    flex: 1 1 126px;
+    white-space: normal;
+    min-height: 44px;
+    height: auto;
+  }
+}
