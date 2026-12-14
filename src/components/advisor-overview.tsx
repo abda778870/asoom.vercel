@@ -87,10 +87,16 @@ export default function AdvisorOverview({
       {error && <p role="alert">{error}</p>}
       {data && (
         <>
-          <p className="ops-note">{data.note}</p>
+          <details>
+            <summary>كيف تُحسب المؤشرات؟</summary>
+            <p className="ops-note">{data.note}</p>
+          </details>
           <p>
-            المقارنة مع {data.previous.from} — {data.previous.to}، بنفس عدد
-            الأيام.
+            المقارنة مع{" "}
+            <bdi>
+              {data.previous.from} — {data.previous.to}
+            </bdi>
+            ، بنفس عدد الأيام.
           </p>
           <div className="operations-destinations">
             {data.totals.map((r) => (
@@ -110,10 +116,7 @@ export default function AdvisorOverview({
             ))}
           </div>
           {!data.totals.length && (
-            <p>
-              لا توجد طلبات في الفترتين. اختاري فترة أخرى؛ لا نملأ الفراغ بأرقام
-              تقديرية.
-            </p>
+            <p>لا توجد طلبات في الفترتين. اختاري فترة أخرى.</p>
           )}
           <h3>جودة البيانات قبل القرار</h3>
           <p>

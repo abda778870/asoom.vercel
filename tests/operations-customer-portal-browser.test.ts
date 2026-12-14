@@ -139,6 +139,13 @@ test(
         await page.getByRole("heading", { name: "فاتورتك وبنودك" }).waitFor();
         await page.getByText("المقاس: 22(3XL) · اللون: Black").waitFor();
         await page.getByText("رصيد محفظتك", { exact: false }).waitFor();
+        await page
+          .getByRole("button", { name: "إثبات حوالة", exact: true })
+          .click();
+        assert.equal(
+          await page.evaluate(() => document.activeElement?.id),
+          "proof",
+        );
         await page.locator("input[name=provider]").fill("مزود اختبار");
         await page.locator("input[name=account]").fill("حساب اختبار");
         await page.locator("input[name=reference]").fill("SYNTHETIC-PROOF");

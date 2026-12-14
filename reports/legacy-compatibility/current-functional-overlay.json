@@ -49,13 +49,13 @@
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "3bc5cd9315879d5e11daa5c392527d1d2d2ea3b19ab0aafd7e015824b0ce7709",
-      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained."
+      "sha256": "3928192a134b1eeb8ea01ce0a3d3d8fa4377feb99eaf1e13b6bfa24e778a3e47",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
     },
     {
       "path": "src/components/views.tsx",
-      "sha256": "c2d5eb93e057a0e6bd8ab95ca9dae8eea4ae1f8e2e288494efe820bd60aef30c",
-      "reason": "Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset."
+      "sha256": "2d6ab9dc73daf0198f13c44abd976f858db96824ac09d7b488f7da1dbfc81b1d",
+      "reason": "Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
     },
     {
       "path": "src/lib/domain.ts",
@@ -91,6 +91,11 @@
       "path": "src/lib/telegram-client.ts",
       "sha256": "61d752891014ab155c13894e136049aa2d301c872cadf1097bb3ca48ff818dfe",
       "reason": "Backend security: bound Telegram response bytes/time and validate positive message/file-size and nonempty opaque document IDs before accepting archive confirmations; original bot and endpoint protocol retained."
+    },
+    {
+      "path": "src/components/dashboard.tsx",
+      "sha256": "df73a73535249e8205269ec60a1ad57499982ef01344fa62050fcdc4cbca70c5",
+      "reason": "User-supplied UI integration over backend 1cbcd31: replace decorative dashboard copy with existing period/currency counts; no financial calculations, permissions, authentication or stored data changed."
     }
   ]
 }

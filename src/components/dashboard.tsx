@@ -115,14 +115,19 @@ export default function Dashboard(props: ViewProps) {
         <div className="banner-content">
           <span className="banner-tag">
             <Sparkles size={13} />
-            كل التفاصيل… بروح تشبهك
+            {currencyLabel[currency]} · آخر {days} يومًا
           </span>
-          <h2>عالمكِ… بكل تفاصيله الجميلة.</h2>
+          <h2>
+            {total
+              ? `طلبات الفترة · ${total}`
+              : "لا توجد طلبات نشطة أو مكتملة في الفترة"}
+          </h2>
           <p>
-            طلباتكِ، عملاؤكِ، وأفكاركِ الكبيرة. مساحة واحدة، واحتمالات بلا حدود.
+            قيد التجهيز {counts.pending} · في الشحن {counts.shipping} · مكتملة{" "}
+            {counts.completed}
           </p>
           <button onClick={() => navigate("orders")}>
-            تابعي طلباتك اليوم <ArrowUpLeft size={16} />
+            عرض كل الطلبات <ArrowUpLeft size={16} />
           </button>
         </div>
         <div className="banner-art brand-hero-art" aria-hidden="true">

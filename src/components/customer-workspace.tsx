@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ViewProps } from "./sales-app";
 import IntegratedDesk from "./integrated-desk";
 import {
+  canManageWork,
   currencyLabel,
   money,
   paidFor,
@@ -53,12 +54,14 @@ export default function CustomerWorkspace({
           {customer.city || "لم يحدد العنوان"}
         </p>
         <div className="ops-actions">
-          <button
-            className="btn secondary"
-            onClick={() => props.open({ type: "customer", id: customerId })}
-          >
-            تعديل بيانات العميلة
-          </button>
+          {(canManageWork(props.profile) || props.profile.permissions.add) && (
+            <button
+              className="btn secondary"
+              onClick={() => props.open({ type: "customer", id: customerId })}
+            >
+              تعديل بيانات العميلة
+            </button>
+          )}
           <button
             className="btn secondary"
             onClick={() => props.open({ type: "statement", id: customerId })}
@@ -72,16 +75,23 @@ export default function CustomerWorkspace({
         role="group"
         aria-label="أقسام ملف العميلة"
       >
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            className={tab === id ? "active" : ""}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
+        {tabs
+          .filter(
+            ([id]) =>
+              props.profile.role === "admin" ||
+              id === "history" ||
+              id === "payments",
+          )
+          .map(([id, label]) => (
+            <button
+              key={id}
+              className={tab === id ? "active" : ""}
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
       </div>
       {tab === "history" && (
         <section className="operations-destinations" aria-label="طلبات العميلة">

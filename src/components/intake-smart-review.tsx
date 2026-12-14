@@ -1,6 +1,6 @@
 "use client";
 import PrivateIntakeImage from "./private-intake-image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { smartApi } from "@/lib/intake/admin-api";
 import { decimalString, exponent } from "@/lib/intake/smart-pricing";
 import type { ProductAttributes } from "@/lib/intake/product";
@@ -59,6 +59,8 @@ export default function IntakeSmartReview({
     [currency, setCurrency] = useState(item.pricing?.currency || "SAR"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const edited = useRef(false);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     let mounted = true;
     void limited(async () => {
@@ -79,7 +81,7 @@ export default function IntakeSmartReview({
         setAnalysis(result);
         setName((n) => n || result.product.name || "");
         // Do not replace a persisted reviewed price or a value typed while analysis was pending.
-        if (!item.pricing && result.proposal) {
+        if (!edited.current && !item.pricing && result.proposal) {
           setPrice((p) => p || result.proposal!.unitPrice);
           setCurrency((c) => (c === "SAR" ? result.proposal!.currency : c));
         }
@@ -90,7 +92,7 @@ export default function IntakeSmartReview({
     return () => {
       mounted = false;
     };
-  }, [production, requestId, item.id, item.pricing]);
+  }, [production, requestId, item.id, item.pricing, attempt]);
   return (
     <section className="smart-review" aria-label="تحليل المنتج واقتراح السعر">
       {!analysis && !message && (
@@ -100,6 +102,18 @@ export default function IntakeSmartReview({
       )}
       {analysis && (
         <>
+          {analysis.observation?.name && (
+            <strong>{analysis.observation.name}</strong>
+          )}
+          {analysis.observation?.referencePrice && (
+            <p>
+              سعر المورد وقت القراءة{" "}
+              <bdi>
+                {analysis.observation.referencePrice}{" "}
+                {analysis.observation.referenceCurrency}
+              </bdi>
+            </p>
+          )}
           {analysis.imageUrl && (
             <PrivateIntakeImage
               url={analysis.imageUrl}
@@ -170,6 +184,18 @@ export default function IntakeSmartReview({
           )}
         </>
       )}
+      {!analysis && message && (
+        <button
+          className="btn secondary"
+          disabled={busy}
+          onClick={() => {
+            setMessage("");
+            retry((n) => n + 1);
+          }}
+        >
+          إعادة التحليل
+        </button>
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -204,7 +230,10 @@ export default function IntakeSmartReview({
           سعر الوحدة المراجع
           <input
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              edited.current = true;
+              setPrice(e.target.value);
+            }}
             required
             inputMode="decimal"
           />
@@ -213,7 +242,10 @@ export default function IntakeSmartReview({
           عملة السعر
           <select
             value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
+            onChange={(e) => {
+              edited.current = true;
+              setCurrency(e.target.value);
+            }}
           >
             <option>SAR</option>
             <option>YER</option>

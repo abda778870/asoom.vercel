@@ -93,6 +93,7 @@ export default function IntegratedDesk({
   const [selectedGroup, setSelectedGroup] = useState(
     view === "advisor" ? "opportunity." : "wallet.",
   );
+  const [links, setLinks] = useState(Boolean(customerId));
   const activeGroup = focus || selectedGroup;
   const [preview, setPreview] = useState<IntakePage | null>(null);
   const csrf = useRef(""),
@@ -150,7 +151,12 @@ export default function IntegratedDesk({
     if (view !== "intake" && profile.role === "admin" && order)
       loadPanel(order).catch((e) => setMessage(e.message));
   }, [order, profile.id]);
-  if (profile.role !== "admin") return null;
+  if (profile.role !== "admin")
+    return (
+      <p role="status" className="ops-note">
+        هذه الأدوات متاحة لمالكة المتجر فقط.
+      </p>
+    );
   async function task(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -208,7 +214,7 @@ export default function IntegratedDesk({
             })
           }
         >
-          تحديث الاستقبال والسجلات
+          تحديث البيانات
         </button>
       </section>
       {message && (
@@ -218,7 +224,25 @@ export default function IntegratedDesk({
       )}
       {(view === "all" || view === "intake") && (
         <>
-          <section className="panel">
+          {view === "intake" && (
+            <nav className="ops-section-tabs" aria-label="مهام الاستقبال">
+              <button
+                aria-pressed={!links}
+                className={!links ? "active" : ""}
+                onClick={() => setLinks(false)}
+              >
+                الطلبات الواردة
+              </button>
+              <button
+                aria-pressed={links}
+                className={links ? "active" : ""}
+                onClick={() => setLinks(true)}
+              >
+                إنشاء رابط للعميلة
+              </button>
+            </nav>
+          )}
+          <section className="panel" hidden={view === "intake" && !links}>
             <IntakeArchiveStatus production={production} />
             <h3>رابط خاص باسم العميلة</h3>
             <label>
@@ -330,7 +354,7 @@ export default function IntegratedDesk({
               </div>
             )}
           </section>
-          {preview && (
+          {preview && (view === "all" || links) && (
             <section
               className="panel purchase-helper"
               aria-label="معاينة العميلة الآمنة"
@@ -365,7 +389,7 @@ export default function IntegratedDesk({
               </button>
             </section>
           )}
-          <section className="panel">
+          <section className="panel" hidden={view === "intake" && links}>
             <h3>الطلبات الواردة من بوابة العميلة</h3>
             {!inbox.length && <p>لم تُنشأ طلبات استقبال بعد.</p>}
             {inbox.map((r) => (

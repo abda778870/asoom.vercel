@@ -1,4 +1,5 @@
 "use client";
+import { normalizeOrderSearch } from "@/lib/order-query";
 import { useCallback, useEffect, useState, useRef } from "react";
 import type { AppData } from "@/lib/domain";
 import CopyShare from "./copy-share";
@@ -49,7 +50,11 @@ export default function PurchaseCenter({
     };
   }, [data, load]);
   const visible = groups
-    .filter((g) => `${g.name} ${g.sku} ${g.size} ${g.color}`.includes(query))
+    .filter((g) =>
+      normalizeOrderSearch(`${g.name} ${g.sku} ${g.size} ${g.color}`).includes(
+        normalizeOrderSearch(query),
+      ),
+    )
     .map((g) => ({
       ...g,
       owners: g.owners.filter((o) => filter === "all" || o.eligible),
@@ -87,6 +92,13 @@ export default function PurchaseCenter({
         </button>
       </div>
       {message && <p role="status">{message}</p>}
+      {groups.length > 0 && (
+        <p role="status">
+          {visible.length
+            ? `مجموعات المنتجات المعروضة ${visible.length}`
+            : "لا توجد نتائج. غيّري البحث أو اعرضي أسباب التعليق."}
+        </p>
+      )}
       <div className="operations-destinations">
         {visible.map((g) => (
           <article className="intake-reference" key={g.key}>

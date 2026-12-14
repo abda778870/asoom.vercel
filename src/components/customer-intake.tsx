@@ -139,7 +139,11 @@ export default function CustomerIntake() {
             ...Object.fromEntries(
               Object.entries(result).filter(
                 ([k, v]) =>
-                  k === "extraction" || (!current[k as keyof Queued] && v),
+                  k === "extraction" ||
+                  (((k !== "referencePrice" && k !== "referenceCurrency") ||
+                    (!current.referencePrice && !current.referenceCurrency)) &&
+                    !current[k as keyof Queued] &&
+                    v),
               ),
             ),
           });
@@ -356,6 +360,7 @@ export default function CustomerIntake() {
       refreshCards();
       if (items.some((i) => i.file)) void readCards(items);
     } catch (e) {
+      refreshCards();
       setMessage(
         "تعذر حفظ بعض العناصر على الجهاز: " +
           (e as Error).message +
@@ -438,12 +443,27 @@ export default function CustomerIntake() {
           )}
           {data.state === "draft" && (
             <section className="customer-request-summary">
+              <ol className="intake-steps">
+                {["إضافة المنتجات", "مراجعة وحفظ", "إرسال الطلب"].map(
+                  (label, i) => (
+                    <li
+                      key={label}
+                      aria-current={
+                        i === (queued ? 1 : data.count ? 2 : 0)
+                          ? "step"
+                          : undefined
+                      }
+                    >
+                      {label}
+                    </li>
+                  ),
+                )}
+              </ol>
               <h2>أضيفي صورًا أو روابط أو الاثنين معًا</h2>
               <p>
-                كل صورة أو رابط يُضاف كبطاقة مستقلة بمقاس ولون وكمية. لإرفاق رابط
-                بالصورة ألصقيه داخل بطاقتها؛ لن نربط الصور والروابط عشوائيًا.
-                تُحفظ المسودة على هذا الجهاز، وتُقرأ الصور محليًا دون إرسالها إلى
-                خدمة OCR خارجية. لا تغلقي الصفحة أثناء الرفع.{" "}
+                تُقرأ الصور على جهازك. لكل صورة أو رابط بطاقة مستقلة. لربط صورة
+                برابط، أضيفي الرابط داخل بطاقتها. أبقي الصفحة مفتوحة أثناء
+                الرفع.
               </p>
               <form
                 onSubmit={async (e) => {
@@ -489,7 +509,13 @@ export default function CustomerIntake() {
                 </label>
                 <label>
                   روابط المنتجات — رابط في كل سطر
-                  <textarea name="links" rows={4} disabled={busy || ocrBusy} />
+                  <textarea
+                    dir="ltr"
+                    placeholder="https://…"
+                    name="links"
+                    rows={2}
+                    disabled={busy || ocrBusy}
+                  />
                 </label>
                 <button className="btn primary" disabled={busy || ocrBusy}>
                   إضافة للمراجعة
@@ -548,6 +574,7 @@ export default function CustomerIntake() {
                 queued > 0 && (
                   <button
                     className="btn secondary"
+                    disabled={ocrBusy || localPending > 0}
                     onClick={() => void processQueue()}
                   >
                     حفظ المنتجات المراجعة / استكمال الرفع

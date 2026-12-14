@@ -134,6 +134,7 @@ export default function OperationsWorkspace(
         "all" | "pending" | "shipping" | "completed" | "cancelled",
     },
   ).orders;
+  const customerNames = new Map(data.customers.map((c) => [c.id, c.name]));
   const order = data.orders.find((item) => item.id === selected);
   const customer = data.customers.find((item) => item.id === order?.customerId);
   const canAdd = canManageWork(profile) || profile.permissions.add;
@@ -149,7 +150,11 @@ export default function OperationsWorkspace(
         <div>
           <span className="ops-eyebrow">مساحة العمل اليومية</span>
           <h2>من الطلب إلى التسليم</h2>
-          <p>كل طلب، مستنداته ومتابعته في مكان واحد، بنفس أدواتك المعتادة.</p>
+          <p>
+            {props.initialSection && props.initialSection !== "overview"
+              ? `اختاري طلبًا لبدء مهمة «${guidance[props.initialSection].title}».`
+              : "اختاري طلبًا لعرض تفاصيله أو ابحثي باسم العميلة."}
+          </p>
         </div>
         <div className="ops-actions">
           {canAdd && (
@@ -308,8 +313,7 @@ export default function OperationsWorkspace(
                       <Badge status={item.status} />
                     </span>
                     <strong>
-                      {data.customers.find((c) => c.id === item.customerId)
-                        ?.name || "عميل غير متاح"}
+                      {customerNames.get(item.customerId) || "عميل غير متاح"}
                     </strong>
                     <span className="ops-muted">{item.product}</span>
                     <span className="ops-row-top">
@@ -387,6 +391,24 @@ export default function OperationsWorkspace(
                       )}
                   </div>
                 </header>
+                <label className="compact-task">
+                  قسم الطلب
+                  <select
+                    value={section}
+                    onChange={(e) => {
+                      const option = operationSections.find(
+                        ([id]) => id === e.target.value,
+                      );
+                      if (option) setSection(option[0]);
+                    }}
+                  >
+                    {operationSections.map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <div
                   className="ops-section-tabs"
                   role="group"
@@ -478,14 +500,17 @@ export default function OperationsWorkspace(
                     <>
                       <h3>{guidance[section].title}</h3>
                       <p className="ops-muted">{guidance[section].text}</p>
-                      <ol className="ops-steps">
-                        {guidance[section].steps.map((step, index) => (
-                          <li key={step}>
-                            <span>{index + 1}</span>
-                            {step}
-                          </li>
-                        ))}
-                      </ol>
+                      <details className="task-guide">
+                        <summary>خطوات العمل</summary>
+                        <ol className="ops-steps">
+                          {guidance[section].steps.map((step, index) => (
+                            <li key={step}>
+                              <span>{index + 1}</span>
+                              {step}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
                       {section === "pricing" && (
                         <div className="ops-facts">
                           <Fact

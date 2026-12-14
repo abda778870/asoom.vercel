@@ -80,3 +80,9 @@ test("SHEIN URL identity accepts legitimate product IDs, rejects misleading host
   assert.equal(productIdentity("javascript:alert(1)"), null);
   assert.equal(productIdentity("https://user:password@shein.com"), null);
 });
+test("OCR separates old prices on other lines and preserves decimal commas", () => {
+  const product = parseProductText("قبل SAR 90.00\nالآن SAR 49,90", 95);
+  assert.equal(product.referencePrice, "49.90");
+  assert.equal(parseProductText("١٬٢٣٤٫٥٠ ر.س", 91).referencePrice, "1234.50");
+  assert.equal(parseProductText("SAR 1,23,40", 96).referencePrice, "");
+});

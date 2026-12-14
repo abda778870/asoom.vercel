@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { normalizeOrderSearch } from "@/lib/order-query";
 import {
   ArrowLeft,
   ShoppingBag,
@@ -10,6 +12,9 @@ import {
   RotateCcw,
   Sparkles,
   LibraryBig,
+  Layers3,
+  Banknote,
+  ChartColumn,
 } from "lucide-react";
 import type { WorkspacePage } from "@/lib/workspace-navigation";
 const destinations = [
@@ -67,35 +72,96 @@ const destinations = [
     text: "قراءة بيانات النشاط والتوصيات؛ دون تنفيذ مالي تلقائي.",
     icon: Sparkles,
   },
+  {
+    id: "batches",
+    title: "التجميع والشحنات",
+    text: "جمع الطلبات في دفعات ومتابعة الشحنات.",
+    icon: Layers3,
+  },
+  {
+    id: "payments",
+    title: "المدفوعات والمصاريف",
+    text: "تسجيل الحركة المالية ومراجعة سجل الدفع.",
+    icon: Banknote,
+  },
+  {
+    id: "reports",
+    title: "التقارير",
+    text: "مراجعة المبيعات ونتائج النشاط.",
+    icon: ChartColumn,
+  },
+] as const;
+const groups = [
+  ["استقبال الطلب", ["intake", "catalog", "pricing"]],
+  ["الفوترة والتحصيل", ["invoices", "payments", "wallets"]],
+  ["الشراء والتوصيل", ["purchase", "batches", "shipping", "returns"]],
+  ["متابعة النشاط", ["advisor", "reports"]],
 ] as const;
 export default function OperationsHome({
   navigate,
 }: {
   navigate: (page: WorkspacePage) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const words = normalizeOrderSearch(query).split(" ");
+  const sections = groups
+    .map(([title, ids], index) => ({
+      title,
+      index,
+      items: ids
+        .map((id) => destinations.find((d) => d.id === id)!)
+        .filter((d) =>
+          words.every((w) =>
+            normalizeOrderSearch([title, d.title, d.text].join(" ")).includes(
+              w,
+            ),
+          ),
+        ),
+    }))
+    .filter((g) => g.items.length);
   return (
     <section aria-label="مركز العمليات" className="operations-home">
       <header>
         <h2>ما المهمة التالية؟</h2>
-        <p>
-          اختاري مساحة واحدة. كل مساحة تستخدم محركات العمل الحالية دون تكرار
-          الحسابات.
-        </p>
+        <input
+          type="search"
+          value={query}
+          aria-label="البحث عن مهمة"
+          placeholder="ابحثي عن مهمة، مثل الشحن أو الفواتير"
+          onChange={(e) => setQuery(e.target.value)}
+        />
       </header>
-      <div className="operations-destinations">
-        {destinations.map((d) => (
-          <button
-            className="panel operation-destination"
-            key={d.id}
-            onClick={() => navigate(d.id)}
-          >
-            <d.icon size={26} />
-            <strong>{d.title}</strong>
-            <span>{d.text}</span>
-            <ArrowLeft size={17} />
+      {!sections.length && (
+        <div role="status">
+          لم نجد هذه المهمة.{" "}
+          <button className="btn secondary" onClick={() => setQuery("")}>
+            عرض كل المهام
           </button>
-        ))}
-      </div>
+        </div>
+      )}
+      {sections.map(({ title, items, index: i }) => (
+        <section key={title} className="journey-group">
+          <h3>
+            <span>0{i + 1}</span>
+            {title}
+          </h3>
+          <div className="operations-destinations">
+            {items.map((d) => (
+              <button
+                className="panel operation-destination"
+                key={d.id}
+                data-destination={d.id}
+                onClick={() => navigate(d.id)}
+              >
+                <d.icon size={26} />
+                <strong>{d.title}</strong>
+                <span>{d.text}</span>
+                <ArrowLeft size={17} />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </section>
   );
 }

@@ -82,16 +82,16 @@ export function parseProductText(
   let conflictingLabels = false;
   for (const m of text.matchAll(price)) {
     const mark = (m[1] || m[4]).toUpperCase().replace(/\s/g, ""),
-      amount = (m[2] || m[3]).replace(/,/g, "");
-    const rawAmount = m[2] || m[3];
-    // Validate the WHOLE number before removing grouping. Never read 12.345 as
-    // 12.34, or turn decimal-comma/garbled OCR 12,34 into a 1,234-unit price.
-    if (
-      !/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(rawAmount) ||
-      Number(amount) <= 0 ||
-      Number(amount) > 1e9
-    )
-      continue;
+      rawAmount = m[2] || m[3];
+    // Merge the supplied decimal-comma support WITHOUT restoring prefix matches
+    // or stripping arbitrary grouping. One comma + 1–2 digits is decimal;
+    // groups of exactly three remain thousands. Other mixed forms need review.
+    const amount = /^\d+,\d{1,2}$/.test(rawAmount)
+      ? rawAmount.replace(",", ".")
+      : /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(rawAmount)
+        ? rawAmount.replace(/,/g, "")
+        : "";
+    if (!amount || Number(amount) <= 0 || Number(amount) > 1e9) continue;
     const currency = /SAR|ر\.?س|سعودي/.test(mark)
       ? "SAR"
       : /YER|يمني/.test(mark)

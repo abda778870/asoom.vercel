@@ -2,9 +2,9 @@
 import { useMemo, useState } from "react";
 import type { ViewProps } from "./sales-app";
 import { normalizeOrderSearch } from "@/lib/order-query";
-import { money } from "@/lib/domain";
+import { canManageWork, money } from "@/lib/domain";
 /** Existing order history, not a second catalog database or an uncertain automatic merge. */
-export default function ProductHistory({ data, open }: ViewProps) {
+export default function ProductHistory({ data, open, profile }: ViewProps) {
   const [query, setQuery] = useState(""),
     [page, setPage] = useState(0);
   const lines = useMemo(
@@ -73,22 +73,24 @@ export default function ProductHistory({ data, open }: ViewProps) {
               >
                 فتح الطلب والفاتورة
               </button>
-              <button
-                className="btn secondary"
-                onClick={() =>
-                  open({
-                    type: "order",
-                    seedProduct: {
-                      name: item.name,
-                      details: item.details,
-                      imagePath: item.image,
-                      imageUrl: item.imageUrl,
-                    },
-                  })
-                }
-              >
-                استخدام في طلب جديد بسعر جديد
-              </button>
+              {(canManageWork(profile) || profile.permissions.add) && (
+                <button
+                  className="btn secondary"
+                  onClick={() =>
+                    open({
+                      type: "order",
+                      seedProduct: {
+                        name: item.name,
+                        details: item.details,
+                        imagePath: item.image,
+                        imageUrl: item.imageUrl,
+                      },
+                    })
+                  }
+                >
+                  استخدام في طلب جديد بسعر جديد
+                </button>
+              )}
             </p>
           </article>
         ))}

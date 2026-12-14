@@ -26,6 +26,22 @@ export default function AdvisorWorkspace({
   ];
   return (
     <section aria-label="مساحة المستشار التجاري">
+      <label className="compact-task">
+        مهمة المستشار
+        <select
+          value={tab}
+          onChange={(e) => {
+            const option = tabs.find(([id]) => id === e.target.value);
+            if (option) setTab(option[0]);
+          }}
+        >
+          {tabs.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <nav className="ops-section-tabs" aria-label="أقسام المستشار">
         {tabs.map(([id, label]) => (
           <button

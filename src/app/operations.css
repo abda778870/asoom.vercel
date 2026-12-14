@@ -735,3 +735,301 @@
     grid-column: 1/-1;
   }
 }
+.journey-group {
+  margin-block: 1.5rem;
+}
+.journey-group h3,
+.price-observation {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-weight: 700;
+  margin-bottom: 0.8rem;
+}
+.journey-group h3 span,
+.price-observation,
+.intake-steps li[aria-current] {
+  background: #f3edfa;
+  color: #633d87;
+  padding: 0.45rem 0.75rem;
+  border-radius: 12px;
+}
+.journey-group .operation-destination {
+  min-height: 0;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: 18px;
+  gap: 6px 12px;
+}
+.journey-group .operation-destination span {
+  grid-column: 2/-1;
+  line-height: 1.6;
+}
+.journey-group .operation-destination svg:last-child {
+  grid-area: 1/3;
+}
+.operations-desk [hidden] {
+  display: none;
+}
+.intake-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 1rem;
+  gap: 4px;
+  text-align: center;
+  list-style: none;
+  padding: 0;
+}
+.intake-steps li {
+  padding: 0.45rem;
+  align-content: center;
+}
+.price-observation {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+:is(.workspace-view, .customer-portal)
+  :is(.btn, .ops-section-tabs button, .operation-destination) {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  line-height: 1.55;
+  word-break: normal;
+  overflow-wrap: break-word;
+  letter-spacing: normal;
+}
+@media (max-width: 800px) {
+  body .bottom-nav button {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 2px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .workspace-view .ops-section-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 0;
+    overflow: visible;
+  }
+  .workspace-view .ops-section-tabs button {
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .workspace-view .ops-section-tabs button.active {
+    background: #f3edfa;
+    color: #633d87;
+  }
+  .workspace-view .ops-section-tabs button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .customer-portal :is(input, textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .journey-group .operations-destinations {
+    gap: 8px;
+  }
+}
+label.compact-task {
+  display: none;
+}
+@media (max-width: 800px) {
+  .workspace-view label.compact-task {
+    display: grid;
+    gap: 6px;
+    font-weight: 700;
+    padding: 12px 16px;
+  }
+  .workspace-view .compact-task select {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 16px;
+    background: white;
+    color: #633d87;
+  }
+  .workspace-view .compact-task + .ops-section-tabs {
+    display: none;
+  }
+}
+.workday.panel {
+  padding: clamp(14px, 2vw, 24px);
+  margin-bottom: 18px;
+}
+.workday header,
+.workday button,
+.operations-home > header,
+.task-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.workday h2,
+.operations-home > header h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.workday header button,
+.batch-review button {
+  color: var(--purple-dark);
+  min-height: 44px;
+  font-weight: 700;
+}
+.workday > div,
+.customer-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.workday > div > button,
+.customer-portal .customer-jumps button {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--brand-surface, #fff);
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.55;
+  min-width: 0;
+}
+.workday > div > button {
+  justify-content: flex-start;
+  text-align: start;
+}
+.workday small {
+  display: block;
+  font-weight: 500;
+}
+.workday b {
+  margin-inline-start: auto;
+  font-size: 1.3rem;
+}
+.workday svg,
+.workday b,
+.batch-review summary,
+.task-guide summary {
+  color: var(--purple-dark);
+}
+.workday > div button:hover,
+.customer-portal .customer-jumps button:hover {
+  border-color: var(--purple);
+  background: #f8f1fc;
+}
+.operations-home > header input,
+.task-switch select {
+  border: 1px solid var(--border);
+  background: var(--brand-surface, #fff);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-height: 46px;
+  width: min(100%, 380px);
+  font-size: 16px;
+}
+.task-switch {
+  margin: 0 0 16px;
+  font-weight: 700;
+  justify-content: flex-start;
+}
+.batch-review button {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.batch-review summary,
+.task-guide summary {
+  font-weight: 700;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.customer-jumps {
+  margin: 0;
+  gap: 8px;
+}
+.customer-portal .customer-jumps button {
+  padding: 10px 4px;
+  font-size: 14px;
+  min-height: 46px;
+}
+.customer-portal .customer-request-summary[id] {
+  scroll-margin-top: 12px;
+}
+.customer-portal .customer-request-summary[id]:focus {
+  outline: 2px solid var(--purple);
+}
+.workspace-view .welcome-banner {
+  min-height: 0;
+  padding-block: 18px;
+}
+.workspace-view .welcome-banner h2 {
+  font-size: clamp(18px, 2vw, 25px);
+  line-height: 1.5;
+}
+@media (max-width: 720px) {
+  .workday > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .workday > div > button:first-child {
+    grid-column: 1/-1;
+  }
+  .workday > div > button:first-child small {
+    display: inline;
+    margin-inline-start: 10px;
+  }
+  .workday > div > button {
+    padding: 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .workday > div > button:not(:first-child) svg {
+    display: none;
+  }
+  .workday header {
+    gap: 4px;
+  }
+  .workday h2 {
+    font-size: 16px;
+  }
+  .workday header button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .workspace-view .status-options,
+  .workspace-view .settings-panel > .list-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+  }
+  .workspace-view .status-options button,
+  .workspace-view .settings-panel > .list-tabs button {
+    flex: 1 1 125px;
+    white-space: normal;
+    min-height: 44px;
+    padding: 8px;
+    justify-content: center;
+  }
+  .task-switch {
+    gap: 6px;
+  }
+  .task-switch select,
+  .operations-home > header input {
+    width: 100%;
+    min-width: 0;
+  }
+  .workspace-view .view-toolbar > .search-field,
+  .workspace-view .list-toolbar > .search-field {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

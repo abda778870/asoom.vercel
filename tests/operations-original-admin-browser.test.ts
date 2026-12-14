@@ -108,7 +108,7 @@ for (const width of [360, 1280]) {
       if (u.pathname === "/")
         return route.fulfill({
           contentType: "text/html",
-          body: `<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
+          body: `<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>${["globals.css", "brand-theme.css", "responsive.css", "operations.css"].map((p) => readFileSync("src/app/" + p, "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id='root'></div><script src='/fixture.js'></script></html>`,
         });
       if (u.pathname === "/fixture.js")
         return route.fulfill({
@@ -227,6 +227,44 @@ for (const width of [360, 1280]) {
       await page
         .getByRole("heading", { name: "مساحة العمل اليومية" })
         .waitFor();
+      await page
+        .locator(".workday")
+        .getByRole("button", { name: /في الشحن/ })
+        .click();
+      await page
+        .locator(".status-options [aria-pressed=true]")
+        .filter({ hasText: "في الشحن" })
+        .waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("task"), "shipping");
+      await page.goBack();
+      await page
+        .getByRole("button", { name: "فتح مركز العمليات", exact: true })
+        .click();
+      const findTask = page.getByLabel("البحث عن مهمة");
+      await findTask.fill("المصاريف");
+      await page.locator('[data-destination="payments"]').click();
+      await page
+        .getByLabel("بحث الدفعات باسم العميلة أو رقم الطلب")
+        .fill("١٠٤٨");
+      await page.locator("tbody").getByText("#AS-1048").first().waitFor();
+      assert.equal(await page.locator("tbody tr").count(), 1);
+      await page.goBack();
+      await page.locator('[data-destination="batches"]').click();
+      await page.getByLabel("رقم الدفعة أو الطلب أو اسم العميلة").fill("١٠٤٨");
+      const parcel = page.locator(".batch-review");
+      await parcel.locator("summary").click();
+      const members = data.orders.filter(
+        (o) =>
+          o.batch === data.orders[0].batch &&
+          o.departmentId === data.orders[0].departmentId,
+      );
+      assert.equal(await parcel.getByRole("button").count(), members.length);
+      await page
+        .getByText(
+          "عدد العميلات " + new Set(members.map((o) => o.customerId)).size,
+          { exact: true },
+        )
+        .waitFor();
       for (const [id, label] of operationEntries) {
         if (id === "extension") {
           assert.equal(
@@ -245,8 +283,10 @@ for (const width of [360, 1280]) {
               .click();
           await page
             .locator("aside")
-            .getByRole("button", { name: label, exact: true })
+            .getByRole("button", { name: "مركز العمليات", exact: true })
             .click();
+          if (id !== "operations")
+            await page.locator(`[data-destination="${id}"]`).click();
         }
         assert.equal(new URL(page.url()).searchParams.get("workspace"), id);
         await page
@@ -274,6 +314,9 @@ for (const width of [360, 1280]) {
             .click();
         }
         if (id === "intake") {
+          await page
+            .getByRole("button", { name: "إنشاء رابط للعميلة", exact: true })
+            .click();
           await page
             .getByRole("button", {
               name: "إنشاء رابط استقبال خاص",
@@ -316,9 +359,14 @@ for (const width of [360, 1280]) {
           await page
             .getByRole("button", { name: "الحجوزات وتقدم الشراء", exact: true })
             .click();
-        if (id === "advisor")
+        if (id === "advisor" && width <= 800)
+          await page.getByLabel("مهمة المستشار").selectOption("order");
+        else if (id === "advisor")
           await page
-            .getByText("استشارة مرتبطة بطلب محدد", { exact: true })
+            .getByRole("button", {
+              name: "استشارة مرتبطة بطلب محدد",
+              exact: true,
+            })
             .click();
         if (
           [
@@ -429,7 +477,8 @@ for (const width of [360, 1280]) {
             .getByRole("dialog")
             .getByRole("button", { name: "إغلاق", exact: true })
             .first()
-            .click();
+            .click({ noWaitAfter: true });
+          await page.getByRole("dialog").waitFor({ state: "hidden" });
           assert.equal(
             await page
               .locator('a[href="/downloads/asoom-purchase-extension.zip"]')

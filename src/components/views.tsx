@@ -1,6 +1,10 @@
 "use client";
 import { TrashButton, canRecycle } from "./recycle-bin";
-import { queryOrders, type OrderSort } from "@/lib/order-query";
+import {
+  normalizeOrderSearch,
+  queryOrders,
+  type OrderSort,
+} from "@/lib/order-query";
 import "@/app/order-query.css";
 import { canManageWork } from "@/lib/domain";
 import { useRef, useState } from "react";
@@ -27,7 +31,6 @@ import {
   Shirt,
   Smartphone,
   Trash2,
-  Truck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -186,15 +189,17 @@ export function OrderTable(
     <Empty
       title="لا توجد طلبات بعد"
       action={
-        <button
-          className="btn primary"
-          onClick={() =>
-            open({ type: data.customers.length ? "order" : "customer" })
-          }
-        >
-          <Plus size={16} />
-          {data.customers.length ? "إضافة أول طلب" : "إضافة أول عميل"}
-        </button>
+        (canManageWork(profile) || profile.permissions.add) && (
+          <button
+            className="btn primary"
+            onClick={() =>
+              open({ type: data.customers.length ? "order" : "customer" })
+            }
+          >
+            <Plus size={16} />
+            {data.customers.length ? "إضافة أول طلب" : "إضافة أول عميل"}
+          </button>
+        )
       }
     />
   );
@@ -225,10 +230,16 @@ function SearchField({
     </div>
   );
 }
-export function OrdersView(props: ViewProps) {
+export function OrdersView(
+  props: ViewProps & { initialStatus?: string | null },
+) {
   const { data } = props;
   const [q, setQ] = useState(""),
-    [status, setStatus] = useState("all"),
+    [status, setStatus] = useState<string>(
+      props.initialStatus === "pending" || props.initialStatus === "shipping"
+        ? props.initialStatus
+        : "all",
+    ),
     [dept, setDept] = useState("all"),
     [page, setPage] = useState(1),
     [onlyDue, setOnlyDue] = useState(false),
@@ -268,49 +279,6 @@ export function OrdersView(props: ViewProps) {
   };
   return (
     <>
-      <div className="order-summary">
-        <div>
-          <span className="summary-icon purple">
-            <Package size={23} />
-          </span>
-          <p>
-            كل الطلبات<strong>{data.orders.length}</strong>
-          </p>
-        </div>
-        <div>
-          <span className="summary-icon orange">
-            <Layers3 size={23} />
-          </span>
-          <p>
-            قيد التجهيز
-            <strong>
-              {data.orders.filter((o) => o.status === "pending").length}
-            </strong>
-          </p>
-        </div>
-        <div>
-          <span className="summary-icon blue">
-            <Truck size={23} />
-          </span>
-          <p>
-            في الشحن
-            <strong>
-              {data.orders.filter((o) => o.status === "shipping").length}
-            </strong>
-          </p>
-        </div>
-        <div>
-          <span className="summary-icon green">
-            <Check size={23} />
-          </span>
-          <p>
-            تم التسليم
-            <strong>
-              {data.orders.filter((o) => o.status === "completed").length}
-            </strong>
-          </p>
-        </div>
-      </div>
       <section className="panel">
         <div className="list-toolbar">
           <SearchField
@@ -331,6 +299,7 @@ export function OrdersView(props: ViewProps) {
             ))}
           </select>
           <button
+            aria-pressed={onlyDue}
             className={`btn ${onlyDue ? "primary" : "secondary"}`}
             onClick={() => reset(() => setOnlyDue(!onlyDue))}
           >
@@ -338,10 +307,11 @@ export function OrdersView(props: ViewProps) {
             غير المسدد
           </button>
         </div>
-        <div className="list-tabs">
+        <div className="list-tabs status-options">
           {["all", "pending", "shipping", "completed", "cancelled"].map((s) => (
             <button
               key={s}
+              aria-pressed={status === s}
               className={status === s ? "active" : ""}
               onClick={() => reset(() => setStatus(s))}
             >
@@ -463,7 +433,9 @@ export function CustomersView(props: ViewProps) {
   const customers = data.customers.filter(
     (c) =>
       (tag === "all" || c.tag === tag) &&
-      `${c.name} ${c.phone} ${c.city}`.includes(q),
+      normalizeOrderSearch(`${c.name} ${c.phone} ${c.city}`).includes(
+        normalizeOrderSearch(q),
+      ),
   );
   return (
     <>
@@ -485,13 +457,15 @@ export function CustomersView(props: ViewProps) {
             </option>
           ))}
         </select>
-        <button
-          className="btn primary"
-          onClick={() => open({ type: "customer" })}
-        >
-          <Plus size={17} />
-          إضافة عميل
-        </button>
+        {(canManageWork(props.profile) || props.profile.permissions.add) && (
+          <button
+            className="btn primary"
+            onClick={() => open({ type: "customer" })}
+          >
+            <Plus size={17} />
+            إضافة عميل
+          </button>
+        )}
       </div>
       <div className="customer-grid">
         {customers.map((c, i) => {
@@ -555,12 +529,15 @@ export function CustomersView(props: ViewProps) {
                     ملف العميلة
                   </button>
                 )}
-                <button
-                  className="btn secondary"
-                  onClick={() => open({ type: "customer", id: c.id })}
-                >
-                  تعديل البيانات
-                </button>
+                {(canManageWork(props.profile) ||
+                  props.profile.permissions.add) && (
+                  <button
+                    className="btn secondary"
+                    onClick={() => open({ type: "customer", id: c.id })}
+                  >
+                    تعديل البيانات
+                  </button>
+                )}
                 <a
                   className="btn whatsapp"
                   target="_blank"
@@ -588,7 +565,9 @@ export function CustomersView(props: ViewProps) {
           text={
             data.customers.length
               ? "جرّبي تغيير البحث أو التصنيف"
-              : "أضيفي أول عميل من زر إضافة عميل، ثم ابدئي تسجيل طلباتك."
+              : canManageWork(props.profile) || props.profile.permissions.add
+                ? "أضيفي أول عميلة لبدء تسجيل الطلبات."
+                : "لا توجد عميلات للعرض."
           }
         />
       )}
@@ -599,9 +578,19 @@ export function PaymentsView(props: ViewProps) {
   const { data, currency, setCurrency, open, profile } = props;
   const [tab, setTab] = useState("payments");
   const stats = totals(data, currency);
-  const payments = data.payments.filter(
-    (p) => data.orders.find((o) => o.id === p.orderId)?.currency === currency,
-  );
+  const [query, setQuery] = useState("");
+  const byId = new Map(data.orders.map((o) => [o.id, o]));
+  const names = new Map(data.customers.map((c) => [c.id, c.name]));
+  const term = normalizeOrderSearch(query);
+  const payments = data.payments.filter((p) => {
+    const o = byId.get(p.orderId);
+    return (
+      o?.currency === currency &&
+      normalizeOrderSearch(
+        `${o.number} ${names.get(o.customerId) || ""}`,
+      ).includes(term)
+    );
+  });
   return (
     <>
       <div className="view-toolbar">
@@ -616,13 +605,15 @@ export function PaymentsView(props: ViewProps) {
               تسجيل مصروف
             </button>
           )}
-          <button
-            className="btn primary"
-            onClick={() => open({ type: "payment" })}
-          >
-            <Plus size={16} />
-            تسجيل دفعة
-          </button>
+          {(canManageWork(profile) || profile.permissions.payment) && (
+            <button
+              className="btn primary"
+              onClick={() => open({ type: "payment" })}
+            >
+              <Plus size={16} />
+              تسجيل دفعة
+            </button>
+          )}
         </div>
       </div>
       <div className="financial-grid">
@@ -684,6 +675,16 @@ export function PaymentsView(props: ViewProps) {
             </button>
           )}
         </div>
+        {tab === "payments" && (
+          <div className="list-toolbar">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder="بحث الدفعات باسم العميلة أو رقم الطلب"
+            />
+            <span role="status">عدد الدفعات المعروضة {payments.length}</span>
+          </div>
+        )}
         {tab === "payments" ? (
           payments.length ? (
             <div className="table-scroll">
@@ -701,7 +702,7 @@ export function PaymentsView(props: ViewProps) {
                 </thead>
                 <tbody>
                   {payments.map((p) => {
-                    const o = data.orders.find((o) => o.id === p.orderId)!;
+                    const o = byId.get(p.orderId)!;
                     return (
                       <tr key={p.id}>
                         <td>
@@ -754,7 +755,11 @@ export function PaymentsView(props: ViewProps) {
               </table>
             </div>
           ) : (
-            <Empty title="لا توجد دفعات بهذه العملة" />
+            <Empty
+              title={
+                term ? "لا توجد دفعات مطابقة" : "لا توجد دفعات بهذه العملة"
+              }
+            />
           )
         ) : (
           <div className="table-scroll">
@@ -799,15 +804,27 @@ export function PaymentsView(props: ViewProps) {
     </>
   );
 }
-export function BatchesView(props: ViewProps) {
+export function BatchesView(props: ViewProps & { isolated?: boolean }) {
   const { data, mutate, notify } = props;
   const [busy, setBusy] = useState("");
-  const batches = Array.from(
-    new Set(
-      data.orders
-        .filter((o) => o.batch)
-        .map((o) => `${o.departmentId}|${o.batch}`),
-    ),
+  const [query, setQuery] = useState("");
+  const grouped = new Map<string, Order[]>();
+  const names = new Map(data.customers.map((c) => [c.id, c.name]));
+  for (const o of data.orders) {
+    if (!o.batch) continue;
+    const key = JSON.stringify([o.departmentId, o.batch]);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key)!.push(o);
+  }
+  const term = normalizeOrderSearch(query);
+  const batches = Array.from(grouped).filter(
+    ([, orders]) =>
+      !term ||
+      orders.some((o) =>
+        normalizeOrderSearch(
+          `${o.batch} ${o.number} ${names.get(o.customerId) || ""}`,
+        ).includes(term),
+      ),
   );
   return (
     <>
@@ -816,17 +833,23 @@ export function BatchesView(props: ViewProps) {
         <div>
           <strong>شحنة واحدة، تحديث واحد.</strong>
           <p>
-            اجمعي طلبات شي إن برقم دفعة واحد عند إضافة الطلب. حدّثي جميع طلباتها
-            هنا بضغطة زر.
+            {props.isolated
+              ? "في المعاينة يمكنك مراجعة الشحنة وفواتيرها. تحديث الحالة الجماعي غير متاح هنا."
+              : "راجعي الطلبات قبل تغيير الحالة. التحديث يشمل كل طلبات الدفعة في القسم نفسه."}
           </p>
         </div>
       </div>
+      <div className="list-toolbar">
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="رقم الدفعة أو الطلب أو اسم العميلة"
+        />
+        <span role="status">عدد الشحنات {batches.length}</span>
+      </div>
       <div className="batch-grid">
-        {batches.map((key) => {
-          const [departmentId, batch] = key.split("|");
-          const orders = data.orders.filter(
-            (o) => o.batch === batch && o.departmentId === departmentId,
-          );
+        {batches.map(([key, orders]) => {
+          const { departmentId, batch } = orders[0];
           const statuses = Array.from(new Set(orders.map((o) => o.status)));
           return (
             <section key={key} className="panel batch-card">
@@ -858,7 +881,9 @@ export function BatchesView(props: ViewProps) {
                     index={i}
                   />
                 ))}
-                <span>{orders.length} عملاء بانتظار الفرحة</span>
+                <span>
+                  عدد العميلات {new Set(orders.map((o) => o.customerId)).size}
+                </span>
               </div>
               <div className="batch-progress">
                 <span
@@ -874,50 +899,71 @@ export function BatchesView(props: ViewProps) {
                   {orders.length}
                 </strong>
               </div>
-              <label>
-                تحديث حالة كل الطلبات
-                <select
-                  disabled={busy === key}
-                  value=""
-                  onChange={async (e) => {
-                    if (!e.target.value) return;
-                    if (
-                      !confirm(
-                        `تحديث ${orders.length} طلبات في الدفعة ${batch} إلى ${statusLabel[e.target.value as Status]}؟`,
-                      )
-                    )
-                      return;
-                    setBusy(key);
-                    try {
-                      await mutate("batch", {
-                        batch,
-                        departmentId,
-                        status: e.target.value,
-                      });
-                      notify("تم تحديث جميع طلبات الدفعة");
-                    } catch (e) {
-                      notify((e as Error).message);
-                    } finally {
-                      setBusy("");
-                    }
-                  }}
-                >
-                  <option value="">اختاري الحالة الجديدة</option>
-                  {Object.entries(statusLabel).map(([s, l]) => (
-                    <option value={s} key={s}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <details className="batch-review">
+                <summary>مراجعة طلبات الشحنة ({orders.length})</summary>
+                {orders.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => props.open({ type: "invoice", order: o })}
+                  >
+                    <bdi>#AS-{o.number}</bdi> {names.get(o.customerId)} ·{" "}
+                    {statusLabel[o.status]}
+                  </button>
+                ))}
+              </details>
+              {!props.isolated &&
+                (canManageWork(props.profile) ||
+                  props.profile.permissions.add) && (
+                  <label>
+                    تحديث حالة كل الطلبات
+                    <select
+                      disabled={Boolean(busy)}
+                      value=""
+                      onChange={async (e) => {
+                        if (!e.target.value) return;
+                        if (
+                          !confirm(
+                            `تحديث ${orders.length} طلبات في الدفعة ${batch} إلى ${statusLabel[e.target.value as Status]}؟`,
+                          )
+                        )
+                          return;
+                        setBusy(key);
+                        try {
+                          await mutate("batch", {
+                            batch,
+                            departmentId,
+                            status: e.target.value,
+                          });
+                          notify("تم تحديث جميع طلبات الدفعة");
+                        } catch (e) {
+                          notify((e as Error).message);
+                        } finally {
+                          setBusy("");
+                        }
+                      }}
+                    >
+                      <option value="">اختاري الحالة الجديدة</option>
+                      {Object.entries(statusLabel).map(([s, l]) => (
+                        <option value={s} key={s}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
             </section>
           );
         })}
       </div>
       {!batches.length && (
         <Empty
-          title="لا توجد شحنات مجمعة"
-          text="أضيفي رقم دفعة إلى طلبات شي إن لتجميعها هنا"
+          title={term ? "لا توجد شحنات مطابقة" : "لا توجد شحنات مجمعة"}
+          text={
+            term
+              ? "جرّبي رقم الطلب أو اسم العميلة"
+              : "أضيفي رقم دفعة إلى طلبات شي إن لتجميعها هنا"
+          }
         />
       )}
     </>
@@ -987,7 +1033,12 @@ export function ReportsView(props: ViewProps) {
       <div className="view-toolbar">
         <div className="info-inline">
           <ShieldCheck size={19} />
-          كل عملة مستقلة، دون تحويل أو خلط
+          كل عملة مستقلة · عدد طلبات الفترة{" "}
+          {
+            data.orders.filter(
+              (o) => !since || new Date(o.createdAt).getTime() >= since,
+            ).length
+          }
         </div>
         <div className="button-row">
           <select
@@ -1001,7 +1052,7 @@ export function ReportsView(props: ViewProps) {
           </select>
           <button className="btn primary" onClick={exportCsv}>
             <FileSpreadsheet size={17} />
-            تصدير Excel / CSV
+            تنزيل التقرير بصيغة CSV
           </button>
         </div>
       </div>

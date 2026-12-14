@@ -7,8 +7,8 @@ test("OCR rejects malformed amounts rather than truncating or stripping arbitrar
   for (const text of [
     "SAR 12.345",
     "12.345 SAR",
-    "SAR 12,34",
-    "12,34 SAR",
+    "SAR 1.234,50",
+    "1.234,50 SAR",
     "SAR 1,,234",
     "SAR 1,23,456",
     "SAR 1.2.3",
@@ -30,9 +30,13 @@ test("OCR rejects malformed amounts rather than truncating or stripping arbitrar
   }
 });
 
-test("OCR preserves valid grouped and Arabic amounts without locale guessing", () => {
+test("OCR distinguishes explicit decimal commas from strict thousands grouping and Arabic digits", () => {
   for (const [text, amount, currency] of [
     ["SAR 1,234.50", "1234.50", "SAR"],
+    ["SAR 12,34", "12.34", "SAR"],
+    ["12,34 SAR", "12.34", "SAR"],
+    ["SAR 49,9", "49.9", "SAR"],
+    ["SAR 1,234", "1234", "SAR"],
     ["١٬٢٣٤٫٥٠ ر.س", "1234.50", "SAR"],
     ["۱۲۳٫۴۵ SAR", "123.45", "SAR"],
     ["GBP 4.34", "4.34", "GBP"],

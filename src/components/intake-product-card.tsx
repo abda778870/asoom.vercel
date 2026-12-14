@@ -129,7 +129,8 @@ export default function IntakeProductCard({
         {identity?.supplier === "SHEIN" && (
           <small>
             رابط SHEIN {identity.productId && `· كود ${identity.productId}`} —
-            السعر قد يختلف حسب البلد والحساب.
+            تراجع الإدارة بيانات الرابط بعد إرسال الطلب. قد يختلف السعر حسب
+            البلد والحساب.
           </small>
         )}
         <label>
@@ -142,6 +143,25 @@ export default function IntakeProductCard({
             onChange={(e) => field("note", e.target.value)}
           />
         </label>
+        <div className="price-observation" role="status">
+          {item.referencePrice ? (
+            <>
+              <span>السعر المرجعي</span>
+              <strong>
+                <bdi>
+                  {item.referencePrice}{" "}
+                  {item.referenceCurrency || "حددي العملة"}
+                </bdi>
+              </strong>
+            </>
+          ) : reading ? (
+            "جارٍ استخراج السعر…"
+          ) : item.extraction?.candidates.length ? (
+            "اختاري السعر الصحيح من التفاصيل"
+          ) : (
+            "يمكنك إدخال السعر من التفاصيل إن تعذرت قراءته"
+          )}
+        </div>
         {item.extraction && (
           <p role="status">
             قُرئت الصورة · الثقة {Math.round(item.extraction.confidence)}% ·{" "}
@@ -169,7 +189,11 @@ export default function IntakeProductCard({
             onClick={() => setAdvanced(!advanced)}
             aria-expanded={advanced}
           >
-            السعر المرجعي والتفاصيل
+            {advanced
+              ? "إغلاق التفاصيل"
+              : item.extraction?.needsReview
+                ? "مراجعة السعر والتفاصيل"
+                : "السعر المرجعي والتفاصيل"}
           </button>
           {onRemove && (
             <button

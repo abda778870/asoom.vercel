@@ -120,22 +120,6 @@ export default function IntegratedCustomer() {
       {busy && <p role="status">بانتظار تأكيد الخادم…</p>}
       {data && (
         <>
-          <section
-            className="customer-request-summary"
-            aria-label="مساعد حالة طلبك"
-          >
-            <h2>اسألي عن طلبك</h2>
-            <p>
-              إجابات تلقائية من سجلك الحالي فقط، وليست وعودًا من المورد. حدّثي
-              طلبك لقراءة آخر حالة.
-            </p>
-            {data.answers?.map((a) => (
-              <details key={a.id}>
-                <summary>{a.question}</summary>
-                <p>{a.answer}</p>
-              </details>
-            ))}
-          </section>
           <aside>
             <button
               disabled={busy}
@@ -187,7 +171,29 @@ export default function IntegratedCustomer() {
               الجهاز المشترك.
             </p>
           </section>
-          <section className="customer-request-summary">
+          <nav className="customer-jumps" aria-label="أقسام طلبك">
+            {[
+              ["bill", "الفاتورة"],
+              ["balance", "المدفوعات"],
+              ["proof", "إثبات حوالة"],
+              ["parcels", "الشحن"],
+              ["returns", "المرتجعات"],
+              ["help", "الأسئلة"],
+            ].map(([id, title]) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => {
+                  const target = document.getElementById(id);
+                  target?.focus({ preventScroll: true });
+                  target?.scrollIntoView({ block: "start" });
+                }}
+              >
+                {title}
+              </button>
+            ))}
+          </nav>
+          <section className="customer-request-summary" id="bill" tabIndex={-1}>
             <h2>فاتورتك وبنودك</h2>
             {data.lines.map((line, index) => (
               <article key={index}>
@@ -227,7 +233,11 @@ export default function IntegratedCustomer() {
               طباعة ملخص طلبك أو حفظ PDF
             </button>
           </section>
-          <section className="customer-request-summary">
+          <section
+            className="customer-request-summary"
+            tabIndex={-1}
+            id="balance"
+          >
             <h2>التحصيل والمحفظة</h2>
             {data.wallet && (
               <p>
@@ -258,7 +268,11 @@ export default function IntegratedCustomer() {
               </p>
             ))}
           </section>
-          <section className="customer-request-summary">
+          <section
+            className="customer-request-summary"
+            tabIndex={-1}
+            id="proof"
+          >
             <h2>إرسال إثبات حوالة للمراجعة</h2>
             <p>
               هذا إثبات بيانات فقط وليس دفعة معتمدة، ولا يغيّر حالة التحصيل
@@ -371,7 +385,11 @@ export default function IntegratedCustomer() {
               </fieldset>
             </form>
           </section>
-          <section className="customer-request-summary">
+          <section
+            className="customer-request-summary"
+            tabIndex={-1}
+            id="parcels"
+          >
             <h2>الشحن والتسليم</h2>
             {data.parcels.length ? (
               data.parcels.map((p, index) => (
@@ -390,7 +408,11 @@ export default function IntegratedCustomer() {
               <p>لم تُسجل طرود لهذا الطلب بعد.</p>
             )}
           </section>
-          <section className="customer-request-summary">
+          <section
+            className="customer-request-summary"
+            tabIndex={-1}
+            id="returns"
+          >
             <h2>متابعة المرتجعات</h2>
             {data.returns.length ? (
               data.returns.map((r, index) => (
@@ -406,6 +428,27 @@ export default function IntegratedCustomer() {
             ) : (
               <p>لا توجد مرتجعات مسجلة.</p>
             )}
+          </section>
+          <section
+            id="help"
+            tabIndex={-1}
+            className="customer-request-summary"
+            aria-label="مساعد حالة طلبك"
+          >
+            <h2>اسألي عن طلبك</h2>
+            <p>
+              إجابات تلقائية من سجلك الحالي فقط، وليست وعودًا من المورد. حدّثي
+              طلبك لقراءة آخر حالة.
+            </p>
+            {!data.answers?.length && (
+              <p>لا توجد إجابات إضافية لهذا الطلب حاليًا.</p>
+            )}
+            {data.answers?.map((a) => (
+              <details key={a.id}>
+                <summary>{a.question}</summary>
+                <p>{a.answer}</p>
+              </details>
+            ))}
           </section>
         </>
       )}
