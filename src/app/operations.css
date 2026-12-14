@@ -1033,3 +1033,56 @@ label.compact-task {
     max-width: 100%;
   }
 }
+
+.smart-review .review-prices,
+.smart-review .review-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.smart-review .review-prices > div,
+.smart-review .review-decision {
+  padding: 12px;
+  background: #f8f4fb;
+  border: 1px solid #e5d8ef;
+  border-radius: 14px;
+  color: #563265;
+  line-height: 1.65;
+}
+.smart-review .review-prices {
+  margin-bottom: 12px;
+}
+.smart-review .review-prices bdi,
+.smart-review .review-decision bdi {
+  display: block;
+  font-weight: 750;
+  font-size: 1.05rem;
+}
+.smart-review .review-prices > div:first-child {
+  background: #fafafa;
+  color: #514c54;
+}
+.smart-review .review-fields label {
+  margin: 0;
+  grid-template-rows: 1fr auto;
+  align-content: end;
+}
+.smart-review .review-fields input,
+.smart-review .review-fields select {
+  margin: 0;
+  height: 48px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.smart-review .btn {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.smart-review form {
+  margin-block-start: 14px;
+}
+.smart-review [aria-invalid="true"] {
+  border-color: #ac3458;
+}

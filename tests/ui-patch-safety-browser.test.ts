@@ -1,4 +1,5 @@
 // Synthetic browser integration only: no supplier, Telegram or production requests.
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -25,16 +26,25 @@ createRoot(document.getElementById('root')).render(params.has('batches')?<Batche
     define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' },
   });
   const support = await offlineBrowserOptions();
-  const browser = await chromium.launch(support.options);
+  const browser = await chromium.launch(
+    process.env.ASOOM_TEST_BROWSER
+      ? { executablePath: process.env.ASOOM_TEST_BROWSER }
+      : support.options,
+  );
   try {
     for (const scenario of [
       "untouched",
+      "money360",
+      "money768",
+      "money1366",
       "price",
       "currency",
       "retry",
       "persisted",
     ]) {
-      const page = await browser.newPage();
+      const width = Number(scenario.slice(5)) || 360;
+      const page = await browser.newPage({ viewport: { width, height: 940 } });
+      let submitted: { unitPrice: string; currency: string } | undefined;
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       let release!: () => void;
@@ -43,7 +53,11 @@ createRoot(document.getElementById('root')).render(params.has('batches')?<Batche
       });
       let calls = 0;
       const analysis = {
-        product: { name: "Supplier product" },
+        product: {
+          name: "Supplier product",
+          referencePrice: "42.00",
+          referenceCurrency: "USD",
+        },
         observation: {
           name: "Supplier product",
           referencePrice: "49.90",
@@ -52,6 +66,10 @@ createRoot(document.getElementById('root')).render(params.has('batches')?<Batche
         proposal: {
           unitPrice: "70.00",
           currency: "USD",
+          converted: "42",
+          shipping: "5",
+          fee: "3",
+          projectedProfit: "20",
           warning: "Review required",
         },
         matches: [],
@@ -83,6 +101,10 @@ createRoot(document.getElementById('root')).render(params.has('batches')?<Batche
             });
           await pending;
           return route.fulfill({ json: analysis });
+        }
+        if (path === "/api/operations/intake/admin/price") {
+          submitted = route.request().postDataJSON();
+          return route.fulfill({ json: { ok: true } });
         }
         throw Error("Unexpected request: " + path);
       });
@@ -119,11 +141,55 @@ createRoot(document.getElementById('root')).render(params.has('batches')?<Batche
           await currency.inputValue(),
           scenario === "currency"
             ? "YER"
-            : scenario === "untouched"
+            : scenario === "untouched" || scenario.startsWith("money")
               ? "USD"
               : "SAR",
           scenario,
         );
+        if (scenario.startsWith("money")) {
+          await page.evaluate(() => {
+            document.documentElement.dir = "rtl";
+            document.documentElement.lang = "ar";
+          });
+          await page.addStyleTag({
+            content:
+              ["globals", "brand-theme", "operations", "responsive"]
+                .map((n) =>
+                  readFileSync("src/app/" + n + ".css", "utf8").replace(
+                    '@import "tailwindcss";',
+                    "",
+                  ),
+                )
+                .join("\n") + "#root{max-width:640px;padding:16px;margin:auto}",
+          });
+          await page.getByText(/سعر الرابط مختلف/).waitFor();
+          const save = page.getByRole("button", {
+            name: "مراجعة وحفظ تسعير المنتج",
+          });
+          await price.fill("1,234");
+          assert.equal(await save.isDisabled(), true);
+          await currency.selectOption("YER");
+          await price.fill("٤٩٫٩٠");
+          assert.equal(await save.isDisabled(), true);
+          await page.getByText("استخدام السعر المقترح وعملته").click();
+          assert.equal(await price.inputValue(), "70.00");
+          assert.equal(await currency.inputValue(), "USD");
+          await price.fill("٦٩،٩٠");
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          if (process.env.ASOOM_SHOTS)
+            await page.screenshot({
+              path: process.env.ASOOM_SHOTS + "/" + width + ".png",
+              fullPage: true,
+            });
+          await save.click();
+          await page.getByText(/حُفظ السعر المراجع/).waitFor();
+          assert.equal(submitted?.unitPrice, "69.90");
+          assert.equal(submitted?.currency, "USD");
+        }
         assert.equal(calls, scenario === "retry" ? 2 : 1);
         assert.deepEqual(errors, []);
       } finally {
