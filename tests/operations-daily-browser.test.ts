@@ -107,7 +107,7 @@ test(
         }
         res.setHeader("Content-Type", "text/html");
         res.end(
-          `<html lang="ar" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><div id="root"></div><script src="/fixture.js"></script></html>`,
+          `<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><div id="root"></div><script src="/fixture.js"></script></html>`,
         );
       } catch (e) {
         res.statusCode = 500;
@@ -117,7 +117,11 @@ test(
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const support = await offlineBrowserOptions(),
-      browser = await chromium.launch(support.options);
+      browser = await chromium.launch(
+        process.env.ASOOM_TEST_BROWSER
+          ? { executablePath: process.env.ASOOM_TEST_BROWSER }
+          : support.options,
+      );
     const errors: string[] = [];
     const dialogSave = async (page: Page) => {
       const dialog = page.getByRole("dialog");
@@ -304,6 +308,22 @@ test(
           name: "فاتورة المورد المجمعة",
         });
         await batch.getByRole("checkbox").first().waitFor();
+        const search = batch.getByRole("searchbox");
+        await search.fill("٣٠٠١");
+        assert.equal(await batch.getByRole("checkbox").count(), 1);
+        await batch.getByRole("checkbox").check();
+        await search.fill("٣٠٠٠");
+        assert.equal(await batch.getByRole("checkbox").count(), 2);
+        await search.fill("");
+        const currency = batch.getByRole("combobox");
+        await batch.locator("[name=total]").fill("555");
+        page.once("dialog", (d) => d.dismiss());
+        await currency.selectOption("USD");
+        assert.equal(await currency.inputValue(), "SAR");
+        page.once("dialog", (d) => d.accept());
+        await currency.selectOption("USD");
+        assert.equal(await batch.locator("[name=total]").inputValue(), "");
+        await batch.getByRole("combobox").selectOption("SAR");
         for (const checkbox of await batch.getByRole("checkbox").all())
           await checkbox.check();
         const costInputs = batch.locator('input[placeholder="0.00"]');
@@ -329,6 +349,33 @@ test(
           null,
           "preview does not save",
         );
+        const snap = async (stage: string) => {
+          assert.ok(
+            await batch.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+          );
+          if (process.env.ASOOM_SHOTS)
+            await batch.screenshot({
+              path:
+                process.env.ASOOM_SHOTS + "/" + width + "-" + stage + ".png",
+            });
+        };
+        await snap("preview");
+        await batch.getByText("العودة لتعديل البيانات").click();
+        assert.equal(await costInputs.nth(0).inputValue(), "40");
+        assert.equal(await costInputs.nth(1).inputValue(), "60");
+        for (const [key, value] of Object.entries({
+          total: "90",
+          coupon: "10",
+          shared: "3",
+          reference: "SYNTHETIC-BATCH-" + width,
+        }))
+          assert.equal(
+            await batch.locator("input[name=" + key + "]").inputValue(),
+            value,
+          );
+        await snap("edit");
+        await batch.getByText("مراجعة التوزيع قبل الاعتماد").click();
+        await batch.getByText("العودة لتعديل البيانات").waitFor();
         await batch.getByRole("checkbox").check();
         await batch
           .getByRole("button", {

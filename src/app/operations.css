@@ -1107,3 +1107,79 @@ label.compact-task {
 .customer-portal .intake-next span {
   font-size: 0.93rem;
 }
+
+.supplier-review form[hidden] {
+  display: none;
+}
+.supplier-review fieldset {
+  margin: 16px 0;
+  min-inline-size: 0;
+}
+.supplier-review legend,
+.supplier-review summary {
+  font-weight: 700;
+  color: #64377a;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.supplier-review .batch-count {
+  margin-block: 14px;
+  padding: 12px;
+  background: #f8f2fb;
+  color: #593166;
+  border-inline-start: 4px solid #895699;
+  border-radius: 12px;
+  line-height: 1.7;
+}
+.supplier-review small {
+  display: block;
+  line-height: 1.7;
+}
+.supplier-review input:not([type="checkbox"]),
+.supplier-review select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-block-start: 6px;
+}
+.supplier-review .intake-reference:has(input:checked) {
+  background: #fbf7fd;
+  border-color: #9567ab;
+}
+.supplier-review .btn {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.supplier-review label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.supplier-review label input[type="checkbox"] {
+  width: 23px;
+  height: 23px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: #76428d;
+}
+.supplier-review .batch-breakdown p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 6px 0;
+}
+.supplier-review .batch-breakdown p:last-child {
+  border-top: 1px solid #e4dce8;
+  padding-top: 8px;
+  font-weight: 700;
+  color: #653477;
+}
+.supplier-review bdi {
+  overflow-wrap: anywhere;
+}
