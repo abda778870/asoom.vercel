@@ -1086,3 +1086,24 @@ label.compact-task {
 .smart-review [aria-invalid="true"] {
   border-color: #ac3458;
 }
+
+.customer-portal .intake-next {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  margin-block: 12px;
+  min-width: 0;
+  background: #faf6fc;
+  border: 1px solid #e7dbef;
+  border-inline-start: 4px solid #84519b;
+  border-radius: 14px;
+  color: #503361;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.customer-portal .intake-next strong {
+  font-size: 1rem;
+}
+.customer-portal .intake-next span {
+  font-size: 0.93rem;
+}

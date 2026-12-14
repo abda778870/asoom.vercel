@@ -43,8 +43,13 @@ test(
     const server = createServer(async (req, res) => {
       const path = new URL(req.url!, "http://test.invalid").pathname;
       requests.push(path);
+      if (path === "/brand/monogram.svg") {
+        res.setHeader("content-type", "image/svg+xml");
+        res.end(readFileSync("public/brand/monogram.svg"));
+        return;
+      }
       if (path === "/fixture.js") {
-        res.setHeader("content-type", "text/javascript");
+        res.setHeader("content-type", "text/javascript; charset=utf-8");
         res.end(bundle.outputFiles[0].contents);
         return;
       }
@@ -56,7 +61,7 @@ test(
         res.setHeader(
           "content-type",
           path.endsWith(".js")
-            ? "text/javascript"
+            ? "text/javascript; charset=utf-8"
             : path.endsWith(".wasm")
               ? "application/wasm"
               : "application/octet-stream",
@@ -103,7 +108,7 @@ test(
       }
       res.setHeader("content-type", "text/html");
       res.end(
-        `<!doctype html><html lang="ar" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}input,textarea,button{font:inherit}button{cursor:pointer}${readFileSync("src/app/operations.css", "utf8")}</style><div id="root"></div><script src="/fixture.js"></script></html>`,
+        `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}input,textarea,button{font:inherit}button{cursor:pointer}${["globals", "brand-theme", "operations", "responsive"].map((n) => readFileSync("src/app/" + n + ".css", "utf8").replace('@import "tailwindcss";', "")).join("\n")}</style><div id="root"></div><script src="/fixture.js"></script></html>`,
       );
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -111,7 +116,11 @@ test(
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;
     const support = await offlineBrowserOptions(),
-      browser = await chromium.launch(support.options);
+      browser = await chromium.launch(
+        process.env.ASOOM_TEST_BROWSER
+          ? { executablePath: process.env.ASOOM_TEST_BROWSER }
+          : support.options,
+      );
     try {
       for (const width of [360, 768, 1280]) {
         saved = [];
@@ -142,6 +151,21 @@ test(
           .fill(
             "https://ar.shein.com/Dress-p-12345678.html\nhttps://example.invalid/product-2",
           );
+        await page.getByText(/ستظهر 3 بطاقات منفصلة/).waitFor();
+        const snap = async (stage: string) => {
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          if (process.env.ASOOM_SHOTS)
+            await page.screenshot({
+              path:
+                process.env.ASOOM_SHOTS + "/" + width + "-" + stage + ".png",
+              fullPage: true,
+            });
+        };
+        await snap("selected");
         await page
           .getByRole("button", { name: "إضافة للمراجعة", exact: true })
           .click();
@@ -233,6 +257,25 @@ test(
           );
         } else assert.match(extraction.text, /49[.,]90/);
         assert.ok(extraction.confidence > 0);
+        const send = page.getByRole("button", {
+          name: "إرسال الطلب للإدارة للمراجعة",
+          exact: true,
+        });
+        assert.ok(await send.isEnabled());
+        const links = page.locator("textarea[name=links]");
+        await links.fill("https://ar.shein.com/Dress-p-12345678.html");
+        assert.ok(await send.isDisabled());
+        await links.fill("");
+        const photos = page.locator("input[name=photos]");
+        await photos.setInputFiles({
+          name: "test.png",
+          mimeType: "image/png",
+          buffer: png,
+        });
+        assert.ok(await send.isDisabled());
+        await photos.setInputFiles([]);
+        assert.ok(await send.isEnabled());
+        await snap("ready");
         await page
           .getByRole("button", {
             name: "إرسال الطلب للإدارة للمراجعة",

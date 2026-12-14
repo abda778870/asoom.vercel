@@ -72,6 +72,14 @@ export default function CustomerIntake() {
     [progress, setProgress] = useState(""),
     [queued, setQueued] = useState(0),
     [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState(0),
+    [links, setLinks] = useState(""),
+    [adding, setAdding] = useState(false),
+    [sending, setSending] = useState(false),
+    [ready, setReady] = useState(false);
+  const linkCount = links.split(/\r?\n/).filter((line) => line.trim()).length;
+  const selected = photos + linkCount;
+  const locked = !ready || adding || sending;
   const csrf = useRef(""),
     requestId = useRef(""),
     working = useRef(false),
@@ -90,14 +98,14 @@ export default function CustomerIntake() {
   const [localPending, setLocalPending] = useState(0);
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
-      if (localPending || busy || ocrBusy) {
+      if (localPending || busy || ocrBusy || selected || adding || sending) {
         event.preventDefault();
         event.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [localPending, busy, ocrBusy]);
+  }, [localPending, busy, ocrBusy, selected, adding, sending]);
   function updateCard(item: Queued) {
     queue.current = queue.current.map((i) => (i.id === item.id ? item : i));
     refreshCards();
@@ -217,12 +225,12 @@ export default function CustomerIntake() {
       setMessage("راجعي رابط وكمية كل منتج قبل الحفظ.");
       return;
     }
-    await persistence.current;
     working.current = true;
     paused.current = false;
     setBusy(true);
     setMessage("");
     try {
+      await persistence.current;
       for (const item of queue.current) {
         if (item.done) continue;
         if (paused.current) break;
@@ -329,6 +337,7 @@ export default function CustomerIntake() {
       const page = await load();
       queue.current = await queueStore(session.requestId, "get");
       refreshCards();
+      setReady(true);
       if (page.state === "draft" && queue.current.length)
         setMessage("استعدنا مسودتك من هذا الجهاز. راجعيها ثم استكملي الحفظ.");
     })().catch(() =>
@@ -342,6 +351,7 @@ export default function CustomerIntake() {
     };
   }, []);
   async function add(items: Queued[]) {
+    let stored = 0;
     try {
       let localOrder = queue.current.reduce(
         (max, i) => Math.max(max, (i.localOrder || 0) + 1),
@@ -355,10 +365,11 @@ export default function CustomerIntake() {
           );
         await queueStore(requestId.current, "put", item);
         queue.current.push(item);
+        stored++;
         setQueued((q) => q + 1);
       }
       refreshCards();
-      if (items.some((i) => i.file)) void readCards(items);
+      return items.length;
     } catch (e) {
       refreshCards();
       setMessage(
@@ -366,6 +377,7 @@ export default function CustomerIntake() {
           (e as Error).message +
           " . العناصر المحفوظة متاحة للاستكمال.",
       );
+      return stored;
     }
   }
   return (
@@ -449,7 +461,14 @@ export default function CustomerIntake() {
                     <li
                       key={label}
                       aria-current={
-                        i === (queued ? 1 : data.count ? 2 : 0)
+                        i ===
+                        (selected || adding
+                          ? 0
+                          : queued
+                            ? 1
+                            : data.count
+                              ? 2
+                              : 0)
                           ? "step"
                           : undefined
                       }
@@ -468,6 +487,7 @@ export default function CustomerIntake() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (locked || busy || ocrBusy) return;
                   const form = e.currentTarget,
                     fd = new FormData(form),
                     files = (fd.getAll("photos") as File[]).filter(
@@ -493,18 +513,49 @@ export default function CustomerIntake() {
                       quantity: 1,
                     })),
                   ];
-                  form.reset();
-                  await add(items);
+                  setAdding(true);
+                  setProgress("");
+                  try {
+                    const count = await add(items);
+                    const accepted = items.slice(0, count);
+                    if (count === items.length) {
+                      form.reset();
+                      setPhotos(0);
+                      setLinks("");
+                    } else if (count > 0) {
+                      const remaining = items.slice(count);
+                      const transfer = new DataTransfer();
+                      remaining.forEach((i) => {
+                        if (i.file) transfer.items.add(i.file);
+                      });
+                      (
+                        form.elements.namedItem("photos") as HTMLInputElement
+                      ).files = transfer.files;
+                      setPhotos(transfer.files.length);
+                      setLinks(
+                        remaining
+                          .filter((i) => !i.file)
+                          .map((i) => i.url)
+                          .join("\n"),
+                      );
+                    }
+                    if (accepted.some((i) => i.file)) void readCards(accepted);
+                  } finally {
+                    setAdding(false);
+                  }
                 }}
               >
                 <label>
                   صور المنتجات
                   <input
                     name="photos"
+                    onChange={(e) =>
+                      setPhotos(e.currentTarget.files?.length || 0)
+                    }
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                     multiple
-                    disabled={busy || ocrBusy}
+                    disabled={busy || ocrBusy || locked}
                   />
                 </label>
                 <label>
@@ -513,11 +564,33 @@ export default function CustomerIntake() {
                     dir="ltr"
                     placeholder="https://…"
                     name="links"
+                    value={links}
+                    onChange={(e) => setLinks(e.target.value)}
                     rows={2}
-                    disabled={busy || ocrBusy}
+                    disabled={busy || ocrBusy || locked}
                   />
                 </label>
-                <button className="btn primary" disabled={busy || ocrBusy}>
+                {selected > 0 && (
+                  <div className="intake-next" role="status">
+                    <strong>
+                      الصور {photos} · الروابط {linkCount}
+                    </strong>
+                    <span>
+                      لم تُضف إلى المسودة بعد. اضغطي «إضافة للمراجعة» قبل
+                      الإرسال.
+                    </span>
+                    {photos > 0 && linkCount > 0 && (
+                      <span>
+                        ستظهر {selected} بطاقات منفصلة. لنفس المنتج، أضيفي
+                        الرابط داخل بطاقة الصورة.
+                      </span>
+                    )}
+                  </div>
+                )}
+                <button
+                  className="btn primary"
+                  disabled={!selected || busy || ocrBusy || locked}
+                >
                   إضافة للمراجعة
                 </button>
               </form>
@@ -533,7 +606,7 @@ export default function CustomerIntake() {
                   key={item.id}
                   item={item}
                   index={index}
-                  disabled={busy || ocrBusy}
+                  disabled={busy || ocrBusy || locked}
                   onChange={updateCard}
                   onRemoveLabel={
                     item.saved ? "إلغاء التعديل" : "حذف من المسودة"
@@ -558,9 +631,29 @@ export default function CustomerIntake() {
                   إيقاف القراءة مع حفظ المسودة
                 </button>
               )}
-              <p aria-live="polite">
-                {progress} · {queued} بانتظار تأكيد الحفظ
-              </p>
+              {(queued > 0 || data.count > 0 || !!progress) && (
+                <div aria-live="polite" className="intake-next">
+                  <strong>
+                    المحفوظ في الطلب {data.count} · بانتظار الحفظ {queued}
+                  </strong>
+                  {progress && <span>{progress}</span>}
+                  <span>
+                    {!ready
+                      ? "جارٍ استعادة المسودة…"
+                      : adding
+                        ? "جارٍ إضافة المنتجات…"
+                        : sending
+                          ? "جارٍ إرسال طلبك…"
+                          : selected
+                            ? "أضيفي الصور أو الروابط المحددة للمراجعة أولًا."
+                            : queued
+                              ? "راجعي الكمية والمقاس واللون ثم احفظي المنتجات."
+                              : data.count
+                                ? "تم الحفظ. أرسلي الطلب للإدارة عند اكتمال اختياراتك."
+                                : "اختاري صورة أو الصقي رابط منتج للبدء."}
+                  </span>
+                </div>
+              )}
               {busy ? (
                 <button
                   className="btn secondary"
@@ -574,7 +667,7 @@ export default function CustomerIntake() {
                 queued > 0 && (
                   <button
                     className="btn secondary"
-                    disabled={ocrBusy || localPending > 0}
+                    disabled={ocrBusy || locked || localPending > 0}
                     onClick={() => void processQueue()}
                   >
                     حفظ المنتجات المراجعة / استكمال الرفع
@@ -583,8 +676,17 @@ export default function CustomerIntake() {
               )}
               <button
                 className="btn primary"
-                disabled={busy || ocrBusy || queued > 0 || data.count === 0}
+                disabled={
+                  locked ||
+                  selected > 0 ||
+                  localPending > 0 ||
+                  busy ||
+                  ocrBusy ||
+                  queued > 0 ||
+                  data.count === 0
+                }
                 onClick={async () => {
+                  setSending(true);
                   try {
                     const r = await api<{ message: string }>(
                       "submit",
@@ -595,6 +697,8 @@ export default function CustomerIntake() {
                     await load();
                   } catch (e) {
                     setMessage((e as Error).message);
+                  } finally {
+                    setSending(false);
                   }
                 }}
               >
@@ -602,61 +706,78 @@ export default function CustomerIntake() {
               </button>
             </section>
           )}
-          <section className="customer-request-summary">
-            <h2>منتجات محفوظة — 25 في الصفحة</h2>
-            {data.items
-              .filter((i) => !cards.some((c) => c.id === i.id))
-              .map((i, index) => (
-                <IntakeProductCard
-                  key={i.id}
-                  item={i}
-                  index={index}
-                  saved
-                  onRemove={
-                    data.state === "draft"
-                      ? async () => {
-                          if (!window.confirm("حذف هذا المنتج من مسودة الطلب؟"))
-                            return;
-                          setBusy(true);
-                          try {
-                            await api("item/" + i.id, "DELETE", {
-                              expectedRevision: i.revision || 0,
-                            });
-                            await load();
-                          } catch (e) {
-                            setMessage((e as Error).message);
-                          } finally {
-                            setBusy(false);
+          {(data.count > 0 || data.items.length > 0) && (
+            <section className="customer-request-summary">
+              <h2>منتجات محفوظة {data.count > 25 && "— 25 في الصفحة"}</h2>
+              {data.items
+                .filter((i) => !cards.some((c) => c.id === i.id))
+                .map((i, index) => (
+                  <IntakeProductCard
+                    key={i.id}
+                    item={i}
+                    index={index}
+                    saved
+                    onRemove={
+                      data.state === "draft"
+                        ? async () => {
+                            if (
+                              !window.confirm("حذف هذا المنتج من مسودة الطلب؟")
+                            )
+                              return;
+                            setBusy(true);
+                            try {
+                              await api("item/" + i.id, "DELETE", {
+                                expectedRevision: i.revision || 0,
+                              });
+                              await load();
+                            } catch (e) {
+                              setMessage((e as Error).message);
+                            } finally {
+                              setBusy(false);
+                            }
                           }
-                        }
-                      : undefined
-                  }
-                  disabled={data.state !== "draft" || busy || ocrBusy}
-                  onChange={(item) => {
-                    const edit = { ...item, saved: true };
-                    queue.current.push(edit);
-                    updateCard(edit);
-                  }}
-                />
-              ))}
-            <button className="btn secondary" onClick={() => void load()}>
-              الصفحة الأولى
-            </button>
-            {data.nextCursor && (
-              <button
-                className="btn secondary"
-                onClick={() => void load(data.nextCursor!)}
-              >
-                الصفحة التالية
-              </button>
-            )}
-          </section>
+                        : undefined
+                    }
+                    disabled={
+                      data.state !== "draft" || busy || ocrBusy || locked
+                    }
+                    onChange={(item) => {
+                      const edit = { ...item, saved: true };
+                      queue.current.push(edit);
+                      updateCard(edit);
+                    }}
+                  />
+                ))}
+              {(data.count > 25 || data.nextCursor || !data.items.length) && (
+                <button className="btn secondary" onClick={() => void load()}>
+                  الصفحة الأولى
+                </button>
+              )}
+              {data.nextCursor && (
+                <button
+                  className="btn secondary"
+                  onClick={() => void load(data.nextCursor!)}
+                >
+                  الصفحة التالية
+                </button>
+              )}
+            </section>
+          )}
           <button
             className="btn secondary"
-            disabled={busy || ocrBusy}
+            disabled={busy || ocrBusy || sending || adding}
             onClick={async () => {
+              if (
+                selected &&
+                !window.confirm(
+                  "لم تضيفي اختياراتك الأخيرة للمسودة. هل تريدين الخروج دون إضافتها؟",
+                )
+              )
+                return;
               await persistence.current;
               await api("logout", "POST", {});
+              setPhotos(0);
+              setLinks("");
               setData(null);
               setMessage(
                 "أغلقت الجلسة. الملفات المعلقة غير المرسلة تبقى على جهازك فقط.",
