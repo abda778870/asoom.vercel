@@ -44,18 +44,18 @@
     },
     {
       "path": "src/components/forms.tsx",
-      "sha256": "33ac5f90773d546f188c719c3fc0578e2e2a3358bafd79a1b5f0cfa7ca7f02df",
-      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+      "sha256": "0efcde3690b1fdee62c64f652b2eac734c6f0e8d059d063c07e9c271e9bc99dc",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "3928192a134b1eeb8ea01ce0a3d3d8fa4377feb99eaf1e13b6bfa24e778a3e47",
-      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
+      "sha256": "e23501037da71eb511faa97af38febcb8db87e8814ed294160628a31e9560585",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
     },
     {
       "path": "src/components/views.tsx",
-      "sha256": "1d4d7e0a2e8e29ab5f50e521cbf70cff69b025afb811dff6e84ae9dedab996dc",
-      "reason": "Combined UI over 77ca833. Outstanding balances, receipt filtering and currency-scoped report export. Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained."
+      "sha256": "e05401e19e5d3902c70d23de1bedf82ea05e612f27a2959233494795399206f2",
+      "reason": "Combined UI over 77ca833. Outstanding balances, receipt filtering and currency-scoped report export. Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
     },
     {
       "path": "src/lib/domain.ts",
@@ -69,8 +69,8 @@
     },
     {
       "path": "src/components/order-items-editor.tsx",
-      "reason": "Explicit per-product size, color and link controls persist in original details without schema/data/auth changes.",
-      "sha256": "5621a09092a8f350cb7457f529d95b8334a1d6c7b2b11adf17d1f50e05cf9408"
+      "reason": "Explicit per-product size, color and link controls persist in original details without schema/data/auth changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes.",
+      "sha256": "9f60affad7353feff36b05e0d012435c4bf211c7588b2dd4a8b2ed54a4b4c11a"
     },
     {
       "path": "vercel.json",
@@ -104,8 +104,8 @@
     },
     {
       "path": "src/app/responsive.css",
-      "sha256": "6c70a3674ddbd2e7c8a59e9691b08efc4f78772e9c62613f12a62f3055d46d97",
-      "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+      "sha256": "5b29fb6134e89229ec4641feb1560cb819847e6415c2f6e7dece9dff048b39eb",
+      "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
     },
     {
       "path": "src/components/image-picker.tsx",
@@ -116,6 +116,11 @@
       "path": "src/components/sales-document-viewer.tsx",
       "sha256": "48abdc768ca7bc77062bb35c0190a8186a5b824a8e9c4591cfb932673a27696c",
       "reason": "User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes."
+    },
+    {
+      "path": "src/components/ui.tsx",
+      "reason": "Board-guided task-first redesign: visible enabled modal focus targets only; original business contracts, immutable150-file manifest and server permissions unchanged.",
+      "sha256": "465f6ebb6b7822667b0bfd2c2ee791ce95d395039eb3a3d144a080e857b88903"
     }
   ]
 }

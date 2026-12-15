@@ -1,51 +1,108 @@
 "use client";
-import { Package, Truck, ScanLine, ArrowLeft } from "lucide-react";
+import {
+  Package,
+  Truck,
+  ScanLine,
+  ArrowLeft,
+  Plus,
+  ShoppingBag,
+} from "lucide-react";
 import type { AppData } from "@/lib/domain";
 import type { WorkspacePage } from "@/lib/workspace-navigation";
 
+/** Task-first landing. Counts are loaded orders, never invented today's sales. */
 export default function Workday({
   admin,
   data,
   navigate,
+  onNewOrder,
 }: {
   admin: boolean;
   data: AppData;
   navigate: (page: WorkspacePage, task?: string) => void;
+  onNewOrder?: () => void;
 }) {
   const counts = { pending: 0, shipping: 0 };
   for (const { status } of data.orders)
     if (status === "pending" || status === "shipping") counts[status]++;
   return (
-    <section className="panel workday" aria-label="واجهات التشغيل الجديدة">
-      <header>
-        <h2>مساحة العمل اليومية</h2>
-        <button onClick={() => navigate("operations")}>
+    <section
+      className="workday daily-start"
+      aria-label="واجهات التشغيل الجديدة"
+    >
+      <header className="daily-heading">
+        <div>
+          <span className="task-eyebrow">
+            {admin ? "إدارة المتجر" : "مساحة الموظف"}
+          </span>
+          <h2>مساحة العمل اليومية</h2>
+          <p>مهمة واحدة في كل خطوة. من أين نبدأ؟</p>
+        </div>
+        <button className="text-btn" onClick={() => navigate("operations")}>
           فتح مركز العمليات <ArrowLeft size={16} />
         </button>
       </header>
-      <div>
-        <button onClick={() => navigate(admin ? "intake" : "catalog")}>
-          <ScanLine />
-          <span>
-            {admin ? "استقبال الطلبات" : "مكتبة المنتجات"}
-            <small>{admin ? "الروابط والوارد" : "بحث في المنتجات"}</small>
+      {onNewOrder && (
+        <button className="daily-hero" onClick={onNewOrder}>
+          <span className="daily-hero-icon">
+            <ShoppingBag size={28} />
           </span>
+          <span>
+            <small>استقبال طلب</small>
+            <strong>طلب جديد</strong>
+            <span>اختاري العميلة ثم أضيفي منتجاتها</span>
+          </span>
+          <Plus size={25} aria-hidden="true" />
         </button>
+      )}
+      <h3>طلبات تحتاج متابعتك</h3>
+      <div className="daily-tasks">
+        {admin && (
+          <button onClick={() => navigate("intake")}>
+            <span className="task-icon">
+              <ScanLine />
+            </span>
+            <span>
+              <strong>مراجعة المنتجات</strong>
+              <small>روابط العميلات والصور الواردة</small>
+            </span>
+            <ArrowLeft size={17} />
+          </button>
+        )}
         <button onClick={() => navigate("orders", "pending")}>
-          <Package />
-          <span>
-            قيد التجهيز<small>كل الفترات</small>
+          <span className="task-icon">
+            <Package />
           </span>
-          <b>{counts.pending}</b>
+          <span>
+            <strong>قيد التجهيز</strong>
+            <small>الطلبات المسجلة · كل الفترات</small>
+          </span>
+          <b className="task-count">{counts.pending}</b>
         </button>
         <button onClick={() => navigate("orders", "shipping")}>
-          <Truck />
-          <span>
-            في الشحن<small>كل الفترات</small>
+          <span className="task-icon">
+            <Truck />
           </span>
-          <b>{counts.shipping}</b>
+          <span>
+            <strong>في الشحن</strong>
+            <small>متابعة الطلب حتى التسليم</small>
+          </span>
+          <b className="task-count">{counts.shipping}</b>
         </button>
       </div>
+      {!onNewOrder && (
+        <p className="form-note">
+          يمكنك متابعة الطلبات؛ إضافة طلب جديد تحتاج صلاحية الإضافة.
+        </p>
+      )}
+      {onNewOrder && (
+        <div className="daily-primary">
+          <button className="btn primary" onClick={onNewOrder}>
+            <Plus size={18} />
+            بدء طلب جديد
+          </button>
+        </div>
+      )}
     </section>
   );
 }

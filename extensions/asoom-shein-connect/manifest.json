@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "ASOOM SHEIN CONNECT",
+  "version": "0.1.0",
+  "description": "مساعد مراجعة محلي لقائمة ASOOM. لا يرحل السلة تلقائياً ولا يؤكد شراءً أو دفعاً.",
+  "action": {
+    "default_title": "ASOOM SHEIN CONNECT",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self'; style-src 'self'"
+  }
+}

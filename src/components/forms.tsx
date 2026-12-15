@@ -116,19 +116,48 @@ function FormShell({
   submit,
   onClose,
   label = "حفظ البيانات",
+  stage,
 }: {
   children: ReactNode;
   submit: (f: FormData) => Promise<void>;
   onClose: () => void;
   label?: string;
+  stage?: { index: number; go: (index: number) => void; locked?: boolean };
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   return (
     <form
+      className={stage ? "guided-order-form" : undefined}
+      noValidate={Boolean(stage)}
       onSubmit={async (e) => {
         e.preventDefault();
         setError("");
+        if (stage?.locked) return;
+        if (stage) {
+          const fields = e.currentTarget.querySelectorAll<
+            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+          >(
+            stage.index < 2
+              ? `[data-order-step="${stage.index}"] input, [data-order-step="${stage.index}"] select, [data-order-step="${stage.index}"] textarea`
+              : "input, select, textarea",
+          );
+          for (const field of fields) {
+            if (!field.checkValidity()) {
+              const index = Number(
+                field.closest<HTMLElement>("[data-order-step]")?.dataset
+                  .orderStep || 0,
+              );
+              stage.go(index);
+              requestAnimationFrame(() => field.reportValidity());
+              return;
+            }
+          }
+          if (stage.index < 2) {
+            stage.go(stage.index + 1);
+            return;
+          }
+        }
         setBusy(true);
         try {
           if (e.currentTarget.querySelector('[data-image-processing="true"]'))
@@ -150,14 +179,37 @@ function FormShell({
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="btn primary" disabled={busy}>
+        <button
+          type="submit"
+          className="btn primary"
+          disabled={busy || stage?.locked}
+        >
           {busy ? (
             <LoaderCircle className="spin" size={17} />
           ) : (
             <Check size={17} />
           )}{" "}
-          {busy ? "جارٍ الحفظ…" : label}
+          {busy
+            ? "جارٍ الحفظ…"
+            : stage && stage.index < 2
+              ? stage.index === 0
+                ? "التالي · إضافة المنتجات"
+                : "التالي · مراجعة الطلب"
+              : label}
         </button>
+        {stage && stage.index > 0 && (
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={busy}
+            onClick={() => {
+              setError("");
+              stage.go(stage.index - 1);
+            }}
+          >
+            السابق
+          </button>
+        )}
         <button
           type="button"
           className="btn secondary"
@@ -171,7 +223,11 @@ function FormShell({
   );
 }
 export default function Forms(
-  props: ViewProps & { modal: NonNullable<ModalState>; onClose: () => void },
+  props: ViewProps & {
+    modal: NonNullable<ModalState>;
+    onClose: () => void;
+    guidedOrder?: boolean;
+  },
 ) {
   const { modal, onClose } = props;
   const titles = {
@@ -253,6 +309,7 @@ export default function Forms(
 type FormProps = ViewProps & {
   modal: NonNullable<ModalState>;
   onClose: () => void;
+  guidedOrder?: boolean;
 };
 function OrderForm({
   data,
@@ -262,9 +319,29 @@ function OrderForm({
   onClose,
   uploadImage,
   modal,
+  guidedOrder = false,
+  open,
 }: FormProps) {
   const orderId = useRef(uid()).current;
   const imageCache = useRef<ItemUploadCache>(new Map());
+  const [step, setStep] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const [saveWarning, setSaveWarning] = useState("");
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState("");
+  const [addedCustomer, setAddedCustomer] = useState<Customer>();
+  const quickFields = useRef<HTMLFieldSetElement>(null);
+  function goStep(index: number) {
+    setStep(index);
+    requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>(
+        `[data-order-step="${index}"]`,
+      );
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "start" });
+    });
+  }
   const [rows, setRows] = useState<ItemDraft[]>([
     {
       key: uid(),
@@ -282,15 +359,17 @@ function OrderForm({
     [customerId, setCustomerId] = useState(""),
     [search, setSearch] = useState(""),
     [currency, setCurrency] = useState<Currency>("SAR"),
-    [method, setMethod] = useState("deposit"),
+    [method, setMethod] = useState(guidedOrder ? "delivery" : "deposit"),
     [total, setTotal] = useState(""),
     [paid, setPaid] = useState("");
-  const customer = data.customers.find((c) => c.id === customerId);
+  const customer =
+    data.customers.find((c) => c.id === customerId) ||
+    (addedCustomer?.id === customerId ? addedCustomer : undefined);
   function chooseCustomer(id: string) {
     if (customerId && customerId !== id) {
       setReceipt(undefined);
       setPaid("");
-      setMethod("deposit");
+      setMethod(guidedOrder ? "delivery" : "deposit");
     }
     setCustomerId(id);
   }
@@ -310,9 +389,44 @@ function OrderForm({
   const num = pricingMode === "per_item" ? draftTotal(rows) : Number(total),
     initialPaid =
       method === "full" ? num : method === "delivery" ? 0 : Number(paid);
+  if (guidedOrder && saved) {
+    const confirmed = data.orders.find((o) => o.id === orderId);
+    return (
+      <section className="order-saved" role="status">
+        <div className="saved-confirmation">
+          <Check size={36} />
+          <h2>تم حفظ الطلب</h2>
+          <strong>
+            {confirmed
+              ? `طلب AS-${confirmed.number}`
+              : "تم الحفظ؛ رقم الطلب بانتظار تحديث القائمة"}
+          </strong>
+          <p>الخطوة التالية: مراجعة الطلب قبل الفوترة والشراء.</p>
+        </div>
+        {saveWarning && <p className="form-note">{saveWarning}</p>}
+        <p className="form-note">
+          لم يُنفّذ شراء أو إرسال تلقائيًا. تسجيل الدفعات عملية منفصلة.
+        </p>
+        {confirmed && (
+          <button
+            className="btn secondary"
+            onClick={() => open({ type: "invoice", order: confirmed })}
+          >
+            عرض تفاصيل الطلب
+          </button>
+        )}
+        <button className="btn primary" onClick={onClose}>
+          العودة لعمل اليوم
+        </button>
+      </section>
+    );
+  }
   return (
     <FormShell
       onClose={onClose}
+      stage={
+        guidedOrder ? { index: step, go: goStep, locked: quickBusy } : undefined
+      }
       label="حفظ الطلب"
       submit={async (f) => {
         if (!customer || !data.departments.some((d) => d.id === dept))
@@ -377,277 +491,438 @@ function OrderForm({
             ? `تمت إضافة الطلب. ${archiveWarning}`
             : "تمت إضافة الطلب بنجاح ✨",
         );
-        onClose();
+        if (guidedOrder) {
+          setSaveWarning(archiveWarning);
+          setSaved(true);
+        } else onClose();
       }}
     >
-      <nav aria-label="أقسام الطلب" className="order-jumps">
-        {(
-          [
-            ["المنتجات", products],
-            ["الدفع", payment],
-            ["المراجعة", review],
-          ] as const
-        ).map(([title, ref]) => (
-          <button
-            type="button"
-            key={title}
-            onClick={() => {
-              ref.current?.focus({ preventScroll: true });
-              ref.current?.scrollIntoView({ block: "start" });
-            }}
-          >
-            {title}
-          </button>
-        ))}
-      </nav>
-      <div className="form-section-title">
-        <span>01</span>العميلة والقسم
-      </div>
-      {data.customers.length > 0 && (
-        <label>
-          بحث بالاسم أو الهاتف أو المدينة
-          <input
-            type="search"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            autoComplete="off"
-            value={search}
-            placeholder="اكتبي جزءًا من الاسم أو الرقم"
-            onChange={(e) => {
-              setSearch(e.target.value);
-              chooseCustomer("");
-            }}
-          />
-          {!choices.length && (
-            <small role="status">
-              لا توجد مطابقة. جرّبي رقمًا آخر أو امسحي البحث.
-            </small>
-          )}
-        </label>
-      )}
-
-      <div className="form-grid">
-        <label>
-          القسم
-          <select
-            name="departmentId"
-            value={dept}
-            onChange={(e) => setDept(e.target.value)}
-            required
-          >
-            <option value="" disabled>
-              اختاري القسم
-            </option>
-            {data.departments.map((d) => (
-              <option value={d.id} key={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          العميل
-          <select
-            name="customerId"
-            value={customerId}
-            onChange={(e) => chooseCustomer(e.target.value)}
-            required
-          >
-            <option value="" disabled>
-              اختاري العميلة
-            </option>
-            {choices.map((c) => (
-              <option value={c.id} key={c.id}>
-                {c.name} · {c.phone.slice(-4)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {!data.customers.length && (
-        <p className="form-error">
-          أضيفي أول عميل من صفحة العملاء قبل إنشاء الطلب.
-        </p>
-      )}
-      {customer && (
-        <div className={`customer-alert ${customer.tag}`}>
-          <i />
-          {tagLabel[customer.tag]}
-          <span>
-            {customer.tag === "prepaid"
-              ? "يفضّل تحصيل المبلغ كاملاً قبل الشحن"
-              : customer.tag === "deposit"
-                ? "تأكدي من استلام العربون قبل تأكيد الطلب"
-                : "سجل دفع موثوق، تجربة سعيدة"}
-          </span>
-        </div>
-      )}
-      <div
-        ref={products}
-        tabIndex={-1}
-        className="form-section-title order-anchor"
-      >
-        <span>02</span>المنتجات · {rows.length}
-      </div>
-      <OrderItemsEditor
-        rows={rows}
-        imagesReady={data.itemImagesReady === true}
-        onChange={setRows}
-        mode={pricingMode}
-        onModeChange={setPricingMode}
-        currency={currency}
-      />
-      <div className="form-grid">
-        <label>
-          رقم السلة / الدفعة
-          <input name="batch" maxLength={60} />
-        </label>
-        <label>
-          حالة الطلب
-          <select name="status">
-            <option value="pending">قيد التجهيز</option>
-            <option value="shipping">في الشحن</option>
-            <option value="completed">مكتمل</option>
-          </select>
-        </label>
-      </div>
-      <div
-        ref={payment}
-        tabIndex={-1}
-        className="form-section-title order-anchor"
-      >
-        <span>03</span>المبالغ والدفع{" "}
-        <small>
-          {pricingMode === "per_item"
-            ? "الإجمالي محسوب من المنتجات"
-            : "أدخلي إجمالي الطلب كاملاً"}
-        </small>
-      </div>
-      <div className="form-grid">
-        <label className="order-total-field">
-          إجمالي الطلب
-          <div className="money-input">
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              name="total"
-              value={pricingMode === "per_item" ? num || "" : total}
-              readOnly={pricingMode === "per_item"}
-              onChange={(e) => setTotal(e.target.value)}
-              placeholder="0.00"
-              required
-            />
-            <select
-              aria-label="عملة الطلب"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
+      {guidedOrder && (
+        <ol className="order-progress" aria-label="خطوات الطلب">
+          {["العميلة", "المنتجات", "المراجعة"].map((title, index) => (
+            <li
+              key={title}
+              aria-current={step === index ? "step" : undefined}
+              data-complete={index < step}
             >
-              <option>SAR</option>
-              <option>YER</option>
-              <option>USD</option>
-            </select>
-          </div>
-        </label>
-        {canManageWork(profile) && (
+              <span>{index + 1}</span>
+              {title}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!guidedOrder && (
+        <nav aria-label="أقسام الطلب" className="order-jumps">
+          {(
+            [
+              ["المنتجات", products],
+              ["الدفع", payment],
+              ["المراجعة", review],
+            ] as const
+          ).map(([title, ref]) => (
+            <button
+              type="button"
+              key={title}
+              onClick={() => {
+                ref.current?.focus({ preventScroll: true });
+                ref.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+      )}
+      <section
+        data-order-step="0"
+        tabIndex={-1}
+        hidden={guidedOrder && step !== 0}
+      >
+        <div className="form-section-title">
+          <span>01</span>العميلة والقسم
+        </div>
+        {data.customers.length > 0 && (
           <label>
-            إجمالي التكلفة <small>إدارة العمل · اختياري</small>
+            بحث بالاسم أو الهاتف أو المدينة
             <input
-              name="cost"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="لحساب صافي الربح"
+              type="search"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              autoComplete="off"
+              value={search}
+              placeholder="اكتبي جزءًا من الاسم أو الرقم"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                chooseCustomer("");
+              }}
             />
+            {!choices.length && (
+              <small role="status">
+                لا توجد مطابقة. جرّبي رقمًا آخر أو امسحي البحث.
+              </small>
+            )}
           </label>
         )}
-      </div>
-      <div className="payment-methods">
-        {[
-          ["full", "دفع كامل"],
-          ["deposit", "عربون / دفعة جزئية"],
-          ["delivery", "عند الاستلام"],
-        ].map(([id, label]) => (
-          <button
-            type="button"
-            className={method === id ? "active" : ""}
-            aria-pressed={method === id}
-            onClick={() => setMethod(id)}
-            key={id}
-          >
-            <span />
-            {label}
-          </button>
-        ))}
-      </div>
-      {method === "deposit" && (
-        <label>
-          <span className="field-label-row">
-            المبلغ المدفوع
+
+        <div className="form-grid">
+          <label>
+            القسم
+            <select
+              name="departmentId"
+              value={dept}
+              onChange={(e) => setDept(e.target.value)}
+              required
+            >
+              <option value="" disabled>
+                اختاري القسم
+              </option>
+              {data.departments.map((d) => (
+                <option value={d.id} key={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            العميل
+            <select
+              name="customerId"
+              value={customerId}
+              onChange={(e) => chooseCustomer(e.target.value)}
+              required
+            >
+              <option value="" disabled>
+                اختاري العميلة
+              </option>
+              {addedCustomer &&
+                !choices.some((c) => c.id === addedCustomer.id) && (
+                  <option value={addedCustomer.id}>{addedCustomer.name}</option>
+                )}
+              {choices.map((c) => (
+                <option value={c.id} key={c.id}>
+                  {c.name} · {c.phone.slice(-4)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {guidedOrder && (
+          <>
+            <button
+              type="button"
+              className="btn secondary quick-customer-toggle"
+              aria-expanded={quickAdd}
+              onClick={() => setQuickAdd(!quickAdd)}
+            >
+              <Plus size={17} />
+              إضافة عميلة جديدة
+            </button>
+            {quickAdd && (
+              <fieldset
+                className="quick-customer"
+                ref={quickFields}
+                disabled={quickBusy}
+              >
+                <legend>بيانات العميلة الجديدة</legend>
+                <label>
+                  اسم العميلة
+                  <input data-quick="name" maxLength={100} />
+                </label>
+                <label>
+                  رقم الواتساب
+                  <input
+                    data-quick="phone"
+                    type="tel"
+                    dir="ltr"
+                    maxLength={18}
+                  />
+                </label>
+                <label>
+                  المدينة / العنوان
+                  <input data-quick="city" maxLength={200} />
+                </label>
+                {quickError && (
+                  <p role="alert" className="form-error">
+                    {quickError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={quickBusy}
+                  onClick={async () => {
+                    const get = (name: string) =>
+                      quickFields.current
+                        ?.querySelector<HTMLInputElement>(
+                          `[data-quick="${name}"]`,
+                        )
+                        ?.value.trim() || "";
+                    const name = get("name"),
+                      phone = get("phone").replace(/[\s-]/g, ""),
+                      city = get("city");
+                    if (!name || !/^\+?[0-9]{9,18}$/.test(phone)) {
+                      setQuickError(
+                        "أدخلي الاسم ورقم واتساب صحيحًا من 9 إلى 18 رقمًا.",
+                      );
+                      return;
+                    }
+                    setQuickBusy(true);
+                    setQuickError("");
+                    try {
+                      const entry: Customer = {
+                        id: uid(),
+                        name,
+                        phone,
+                        city,
+                        tag: "trusted",
+                      };
+                      await mutate("customer", { ...entry });
+                      setAddedCustomer(entry);
+                      setSearch("");
+                      chooseCustomer(entry.id);
+                      setQuickAdd(false);
+                    } catch (error) {
+                      setQuickError((error as Error).message);
+                    } finally {
+                      setQuickBusy(false);
+                    }
+                  }}
+                >
+                  {quickBusy ? "جارٍ حفظ العميلة…" : "حفظ العميلة واختيارها"}
+                </button>
+              </fieldset>
+            )}
+          </>
+        )}
+        {!data.customers.length && !guidedOrder && (
+          <p className="form-error">
+            أضيفي أول عميل من صفحة العملاء قبل إنشاء الطلب.
+          </p>
+        )}
+        {customer && (
+          <div className={`customer-alert ${customer.tag}`}>
+            <i />
+            {tagLabel[customer.tag]}
+            <span>
+              {customer.tag === "prepaid"
+                ? "يفضّل تحصيل المبلغ كاملاً قبل الشحن"
+                : customer.tag === "deposit"
+                  ? "تأكدي من استلام العربون قبل تأكيد الطلب"
+                  : "سجل دفع موثوق، تجربة سعيدة"}
+            </span>
+          </div>
+        )}
+      </section>
+      <section
+        data-order-step="1"
+        tabIndex={-1}
+        hidden={guidedOrder && step !== 1}
+      >
+        <div
+          ref={products}
+          tabIndex={-1}
+          className="form-section-title order-anchor"
+        >
+          <span>02</span>المنتجات · {rows.length}
+        </div>
+        <OrderItemsEditor
+          rows={rows}
+          imagesReady={data.itemImagesReady === true}
+          onChange={setRows}
+          mode={pricingMode}
+          onModeChange={setPricingMode}
+          currency={currency}
+        />
+        <div className="form-grid">
+          <label>
+            رقم السلة / الدفعة
+            <input name="batch" maxLength={60} />
+          </label>
+          <label>
+            حالة الطلب
+            <select name="status">
+              <option value="pending">قيد التجهيز</option>
+              <option value="shipping">في الشحن</option>
+              <option value="completed">مكتمل</option>
+            </select>
+          </label>
+        </div>
+        <div
+          ref={payment}
+          tabIndex={-1}
+          className="form-section-title order-anchor"
+        >
+          <span>03</span>المبالغ والدفع{" "}
+          <small>
+            {pricingMode === "per_item"
+              ? "الإجمالي محسوب من المنتجات"
+              : "أدخلي إجمالي الطلب كاملاً"}
+          </small>
+        </div>
+        <div className="form-grid">
+          <label className="order-total-field">
+            إجمالي الطلب
+            <div className="money-input">
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                name="total"
+                value={pricingMode === "per_item" ? num || "" : total}
+                readOnly={pricingMode === "per_item"}
+                onChange={(e) => setTotal(e.target.value)}
+                placeholder="0.00"
+                required
+              />
+              <select
+                aria-label="عملة الطلب"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as Currency)}
+              >
+                <option>SAR</option>
+                <option>YER</option>
+                <option>USD</option>
+              </select>
+            </div>
+          </label>
+          {canManageWork(profile) && (
+            <label>
+              إجمالي التكلفة <small>إدارة العمل · اختياري</small>
+              <input
+                name="cost"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="لحساب صافي الربح"
+              />
+            </label>
+          )}
+        </div>
+      </section>
+      <section
+        data-order-step="2"
+        tabIndex={-1}
+        hidden={guidedOrder && step !== 2}
+      >
+        {guidedOrder && (
+          <div className="review-products">
+            <h3>هل التفاصيل صحيحة؟</h3>
+            {rows.map((row, i) => (
+              <article key={row.key}>
+                <span className="task-icon">
+                  <Package size={20} />
+                </span>
+                <div>
+                  <strong>{row.name || `المنتج ${i + 1}`}</strong>
+                  <p>{row.details || "دون تفاصيل إضافية"}</p>
+                  <small>الكمية: {row.quantity}</small>
+                </div>
+              </article>
+            ))}
             <button
               type="button"
               className="text-btn"
-              onClick={() => setPaid(String(Math.round(num * 50) / 100))}
+              onClick={() => goStep(1)}
             >
-              نصف المبلغ
+              تعديل المنتجات والمقاسات
             </button>
+            <p className="form-note">
+              حفظ الطلب لا يسجّل شراءً أو إرسالًا. لتسجيل دفعة استخدمي شاشة التحصيل
+              بعد الحفظ.
+            </p>
+          </div>
+        )}
+        {!guidedOrder && (
+          <>
+            <div className="payment-methods">
+              {[
+                ["full", "دفع كامل"],
+                ["deposit", "عربون / دفعة جزئية"],
+                ["delivery", "عند الاستلام"],
+              ].map(([id, label]) => (
+                <button
+                  type="button"
+                  className={method === id ? "active" : ""}
+                  aria-pressed={method === id}
+                  onClick={() => setMethod(id)}
+                  key={id}
+                >
+                  <span />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {method === "deposit" && (
+              <label>
+                <span className="field-label-row">
+                  المبلغ المدفوع
+                  <button
+                    type="button"
+                    className="text-btn"
+                    onClick={() => setPaid(String(Math.round(num * 50) / 100))}
+                  >
+                    نصف المبلغ
+                  </button>
+                </span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max={num || undefined}
+                  name="initialPaid"
+                  value={paid}
+                  onChange={(e) => setPaid(e.target.value)}
+                  placeholder="0.00"
+                  required
+                />
+              </label>
+            )}
+          </>
+        )}
+        <div ref={review} tabIndex={-1} className="order-review order-anchor">
+          <strong>مراجعة الطلب</strong>
+          <p>
+            {customer ? (
+              <>
+                {customer.name} · <bdi>{customer.phone}</bdi>
+              </>
+            ) : (
+              "لم تختاري العميلة بعد"
+            )}
+          </p>
+          <p>
+            عدد القطع {pieces} · الإجمالي{" "}
+            <bdi>
+              {money(num || 0)} {currencyLabel[currency]}
+            </bdi>
+          </p>
+          {initialPaid > num && <p role="alert">الدفعة تتجاوز إجمالي الطلب.</p>}
+        </div>
+        <div className="payment-calculation">
+          <span>
+            المدفوع{" "}
+            <b>
+              {money(initialPaid || 0)} {currencyLabel[currency]}
+            </b>
           </span>
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            max={num || undefined}
-            name="initialPaid"
-            value={paid}
-            onChange={(e) => setPaid(e.target.value)}
-            placeholder="0.00"
-            required
+          <span>
+            المتبقي{" "}
+            <b>
+              {money(Math.max(0, num - (initialPaid || 0)))}{" "}
+              {currencyLabel[currency]}
+            </b>
+          </span>
+        </div>
+        {initialPaid > 0 && (
+          <ImagePicker
+            key={customerId}
+            label="صورة سند الدفعة الأولى"
+            value={receipt}
+            onChange={setReceipt}
           />
-        </label>
-      )}
-      <div ref={review} tabIndex={-1} className="order-review order-anchor">
-        <strong>مراجعة الطلب</strong>
-        <p>
-          {customer ? (
-            <>
-              {customer.name} · <bdi>{customer.phone}</bdi>
-            </>
-          ) : (
-            "لم تختاري العميلة بعد"
-          )}
-        </p>
-        <p>
-          عدد القطع {pieces} · الإجمالي{" "}
-          <bdi>
-            {money(num || 0)} {currencyLabel[currency]}
-          </bdi>
-        </p>
-        {initialPaid > num && <p role="alert">الدفعة تتجاوز إجمالي الطلب.</p>}
-      </div>
-      <div className="payment-calculation">
-        <span>
-          المدفوع{" "}
-          <b>
-            {money(initialPaid || 0)} {currencyLabel[currency]}
-          </b>
-        </span>
-        <span>
-          المتبقي{" "}
-          <b>
-            {money(Math.max(0, num - (initialPaid || 0)))}{" "}
-            {currencyLabel[currency]}
-          </b>
-        </span>
-      </div>
-      {initialPaid > 0 && (
-        <ImagePicker
-          key={customerId}
-          label="صورة سند الدفعة الأولى"
-          value={receipt}
-          onChange={setReceipt}
-        />
-      )}
+        )}
+      </section>
     </FormShell>
   );
 }
@@ -1247,6 +1522,8 @@ function EditOrderForm({
         );
         await mutate("editOrder", {
           id: o.id,
+          customerId: o.customerId,
+          departmentId: o.departmentId,
           product: prepared.product,
           details: o.items ? o.details : "",
           items,

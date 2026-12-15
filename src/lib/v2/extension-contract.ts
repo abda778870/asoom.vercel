@@ -74,6 +74,15 @@ export function createPairingGrant(input: {
 }
 
 export function assertGrantValid(grant: PairingGrant, nowMs: number): true {
+  if (
+    !Number.isSafeInteger(nowMs) ||
+    nowMs < 0 ||
+    !Number.isSafeInteger(grant.issuedAt) ||
+    grant.issuedAt < 0 ||
+    !Number.isSafeInteger(grant.expiresAt) ||
+    grant.expiresAt - grant.issuedAt !== PAIRING_TTL_SECONDS * 1000
+  )
+    throw new MoneyError("INVALID_TIME");
   if (grant.scope !== PAIRING_PERMISSION_SCOPE)
     throw new MoneyError("INVALID_SCOPE");
   if (nowMs >= grant.expiresAt) throw new MoneyError("GRANT_EXPIRED");
@@ -91,11 +100,39 @@ export function validateExtensionPayload(payload: unknown): {
     throw new MoneyError("INVALID_PAYLOAD");
   const keys = Object.keys(payload as Record<string, unknown>);
   for (const k of keys) {
-    if ((EXTENSION_FORBIDDEN_FIELDS as readonly string[]).includes(k.toLowerCase()))
+    if (
+      (EXTENSION_FORBIDDEN_FIELDS as readonly string[]).includes(
+        k.toLowerCase(),
+      )
+    )
       throw new MoneyError(`FORBIDDEN_FIELD:${k}`);
     if (!(EXTENSION_UPLOAD_FIELDS as readonly string[]).includes(k))
       throw new MoneyError(`UNEXPECTED_FIELD:${k}`);
   }
   if (!keys.includes("sku")) throw new MoneyError("MISSING_SKU");
-  return { fields: payload as Record<string, string | number> };
+  const fields = payload as Record<string, unknown>;
+  for (const key of keys) {
+    const value = fields[key];
+    if (key === "quantity") {
+      if (
+        !Number.isSafeInteger(value) ||
+        (value as number) < 1 ||
+        (value as number) > 10000
+      )
+        throw new MoneyError("INVALID_QUANTITY");
+    } else {
+      if (
+        typeof value !== "string" ||
+        !value.trim() ||
+        value.length > (key === "title" ? 300 : 200) ||
+        /[\x00-\x1f]/.test(value)
+      )
+        throw new MoneyError(`INVALID_FIELD:${key}`);
+      if (key === "unitPriceMinor" && !/^(0|[1-9][0-9]{0,17})$/.test(value))
+        throw new MoneyError("INVALID_PRICE");
+      if (key === "currency" && !["YER", "SAR", "USD"].includes(value))
+        throw new MoneyError("INVALID_CURRENCY");
+    }
+  }
+  return { fields: { ...fields } as Record<string, string | number> };
 }

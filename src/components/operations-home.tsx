@@ -1,4 +1,5 @@
 "use client";
+import { canManageWork, type Profile } from "@/lib/domain";
 import { useState } from "react";
 import { normalizeOrderSearch } from "@/lib/order-query";
 import {
@@ -99,8 +100,10 @@ const groups = [
 ] as const;
 export default function OperationsHome({
   navigate,
+  profile,
 }: {
   navigate: (page: WorkspacePage) => void;
+  profile?: Profile;
 }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
@@ -111,6 +114,20 @@ export default function OperationsHome({
       index,
       items: ids
         .map((id) => destinations.find((d) => d.id === id)!)
+        .filter(
+          (d) =>
+            !profile ||
+            canManageWork(profile) ||
+            ![
+              "pricing",
+              "purchase",
+              "batches",
+              "advisor",
+              "reports",
+              "intake",
+              "wallets",
+            ].includes(d.id),
+        )
         .filter((d) =>
           words.every((w) =>
             normalizeOrderSearch([title, d.title, d.text].join(" ")).includes(
@@ -155,6 +172,27 @@ export default function OperationsHome({
           >
             عرض كل المهام
           </button>
+        </div>
+      )}
+      {profile && (
+        <div className="more-shortcuts" aria-label="الأدوات والإعدادات">
+          <button
+            className="btn secondary"
+            onClick={() => navigate("settings")}
+          >
+            إعدادات الحساب{profile.role === "admin" ? " والمتجر" : ""}
+          </button>
+          <button
+            className="btn secondary"
+            onClick={() => navigate("activity")}
+          >
+            سجل النشاط
+          </button>
+          {profile.role === "admin" && (
+            <button className="btn secondary" onClick={() => navigate("trash")}>
+              المحذوفات والاسترجاع
+            </button>
+          )}
         </div>
       )}
       {sections.map(({ title, items, index: i }) => (

@@ -256,6 +256,10 @@ export async function operationsHttp(
       return await (
         await import("./smart-notifications")
       ).notificationsHttp(request, segments.slice(1).join("/"), s.profile);
+    if (path === "shein-connect" && request.method === "GET") {
+      const { sheinConnectPlan } = await import("./shein-connect");
+      return reply(sheinConnectPlan(await readState(), s.profile));
+    }
     if (path === "purchase-journey")
       return await (
         await import("./purchase-journey")

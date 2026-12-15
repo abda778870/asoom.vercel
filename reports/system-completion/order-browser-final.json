@@ -1,0 +1,37 @@
+{
+  "production": false,
+  "results": [
+    {
+      "width": 360,
+      "confirmation": "طلب AS-1007",
+      "created": true,
+      "products": 2,
+      "editedSize": "XL",
+      "noHorizontalOverflow": true,
+      "errors": []
+    },
+    {
+      "width": 768,
+      "confirmation": "طلب AS-1008",
+      "created": true,
+      "products": 2,
+      "editedSize": "XL",
+      "noHorizontalOverflow": true,
+      "errors": []
+    },
+    {
+      "width": 1366,
+      "confirmation": "طلب AS-1009",
+      "created": true,
+      "products": 2,
+      "editedSize": "XL",
+      "noHorizontalOverflow": true,
+      "errors": []
+    },
+    {
+      "readOnlyRole": "viewer",
+      "createHidden": true,
+      "indicatorsHidden": true
+    }
+  ]
+}

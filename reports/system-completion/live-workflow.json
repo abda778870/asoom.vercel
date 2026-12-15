@@ -1,0 +1,170 @@
+{
+  "scope": "Real local Next.js HTTP + isolated PGlite; no external supplier/payment/Telegram calls",
+  "orderId": "abf84124-e484-44b8-82ca-a76636f89b73",
+  "results": [
+    {
+      "step": "isolated-local-login",
+      "status": "PASS"
+    },
+    {
+      "step": "create-isolated-customer",
+      "status": "PASS"
+    },
+    {
+      "step": "private-customer-intake-session",
+      "status": "PASS"
+    },
+    {
+      "step": "real-image-ocr-without-invented-price",
+      "status": "PASS"
+    },
+    {
+      "step": "actual-image-chunk-0",
+      "status": "PASS"
+    },
+    {
+      "step": "complete-private-image-upload",
+      "status": "PASS"
+    },
+    {
+      "step": "receive-ocr-image-and-shein-link",
+      "status": "PASS"
+    },
+    {
+      "step": "receive-second-shein-product",
+      "status": "PASS"
+    },
+    {
+      "step": "submit-private-intake",
+      "status": "PASS"
+    },
+    {
+      "step": "review-manual-sale-price-100",
+      "status": "PASS"
+    },
+    {
+      "step": "review-manual-sale-price-50",
+      "status": "PASS"
+    },
+    {
+      "step": "create-two-product-order-from-intake",
+      "status": "PASS"
+    },
+    {
+      "step": "apply-ten-percent-discount",
+      "status": "PASS"
+    },
+    {
+      "step": "approve-invoice-manually",
+      "status": "PASS"
+    },
+    {
+      "step": "unpaid-purchase-rejected",
+      "status": "PASS"
+    },
+    {
+      "step": "submit-transfer-proof",
+      "status": "PASS"
+    },
+    {
+      "step": "proof-does-not-create-receipt",
+      "status": "PASS"
+    },
+    {
+      "step": "duplicate-transfer-rejected",
+      "status": "PASS"
+    },
+    {
+      "step": "approve-transfer",
+      "status": "PASS"
+    },
+    {
+      "step": "retry-same-financial-operation",
+      "status": "PASS"
+    },
+    {
+      "step": "retry-did-not-duplicate-receipt",
+      "status": "PASS"
+    },
+    {
+      "step": "download-admin-connect-plan",
+      "status": "PASS"
+    },
+    {
+      "step": "reserve-paid-product",
+      "status": "PASS"
+    },
+    {
+      "step": "record-manually-confirmed-purchase",
+      "status": "PASS"
+    },
+    {
+      "step": "over-shipment-rejected",
+      "status": "PASS"
+    },
+    {
+      "step": "create-shipment",
+      "status": "PASS"
+    },
+    {
+      "step": "unpacked-delivery-rejected",
+      "status": "PASS"
+    },
+    {
+      "step": "pack-shipment",
+      "status": "PASS"
+    },
+    {
+      "step": "partial-delivery",
+      "status": "PASS"
+    },
+    {
+      "step": "deliver-rest-of-first-product",
+      "status": "PASS"
+    },
+    {
+      "step": "outstanding-second-product-prevents-completion",
+      "status": "PASS"
+    },
+    {
+      "step": "reserve-second-product",
+      "status": "PASS"
+    },
+    {
+      "step": "confirm-second-product-purchase",
+      "status": "PASS"
+    },
+    {
+      "step": "ship-second-product",
+      "status": "PASS"
+    },
+    {
+      "step": "pack-second-product",
+      "status": "PASS"
+    },
+    {
+      "step": "deliver-second-product",
+      "status": "PASS"
+    },
+    {
+      "step": "request-return-of-delivered-item",
+      "status": "PASS"
+    },
+    {
+      "step": "approve-return",
+      "status": "PASS"
+    },
+    {
+      "step": "settle-refund",
+      "status": "PASS"
+    },
+    {
+      "step": "excess-return-rejected",
+      "status": "PASS"
+    },
+    {
+      "step": "advisor-is-read-only",
+      "status": "PASS"
+    }
+  ]
+}

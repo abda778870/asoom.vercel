@@ -1,0 +1,27 @@
+{
+  "branch": "arena/df1be345-asoom-vercel",
+  "vercelProjects": [
+    {
+      "name": "asoom-vercel",
+      "projectId": "prj_yQVQ8ZD9MlNRNb7g5NFfPZnxHLKd",
+      "createDeployments": "disabled",
+      "deployHooks": []
+    },
+    {
+      "name": "asoom-vercel-zues",
+      "projectId": "prj_Yp4hdBd9xwOKbD0DvhQhFpPOMtdf",
+      "createDeployments": "disabled",
+      "deployHooks": []
+    }
+  ],
+  "githubProductionWorkflow": "disabled_manually",
+  "branchVercelConfigDeploymentEnabled": false,
+  "productionActionsPerformed": [],
+  "supabaseHealth": {
+    "db": true,
+    "auth": true,
+    "rest": true,
+    "storage": true
+  },
+  "note": "Read-only connector metadata; no secret values retained. Production backup is NOT established by this evidence."
+}

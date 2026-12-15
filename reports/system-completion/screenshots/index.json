@@ -1,0 +1,362 @@
+{
+  "scope": "Actual Next.js isolated admin preview; top-level screens, not every nested dialog",
+  "results": [
+    {
+      "width": 360,
+      "page": "today",
+      "overflow": false,
+      "screenshot": "360-today.png"
+    },
+    {
+      "width": 360,
+      "page": "orders",
+      "overflow": false,
+      "screenshot": "360-orders.png"
+    },
+    {
+      "width": 360,
+      "page": "customers",
+      "overflow": false,
+      "screenshot": "360-customers.png"
+    },
+    {
+      "width": 360,
+      "page": "payments",
+      "overflow": false,
+      "screenshot": "360-payments.png"
+    },
+    {
+      "width": 360,
+      "page": "batches",
+      "overflow": false,
+      "screenshot": "360-batches.png"
+    },
+    {
+      "width": 360,
+      "page": "reports",
+      "overflow": false,
+      "screenshot": "360-reports.png"
+    },
+    {
+      "width": 360,
+      "page": "activity",
+      "overflow": false,
+      "screenshot": "360-activity.png"
+    },
+    {
+      "width": 360,
+      "page": "settings",
+      "overflow": false,
+      "screenshot": "360-settings.png"
+    },
+    {
+      "width": 360,
+      "page": "trash",
+      "overflow": false,
+      "screenshot": "360-trash.png"
+    },
+    {
+      "width": 360,
+      "page": "operations",
+      "overflow": false,
+      "screenshot": "360-operations.png"
+    },
+    {
+      "width": 360,
+      "page": "intake",
+      "overflow": false,
+      "screenshot": "360-intake.png"
+    },
+    {
+      "width": 360,
+      "page": "catalog",
+      "overflow": false,
+      "screenshot": "360-catalog.png"
+    },
+    {
+      "width": 360,
+      "page": "pricing",
+      "overflow": false,
+      "screenshot": "360-pricing.png"
+    },
+    {
+      "width": 360,
+      "page": "invoices",
+      "overflow": false,
+      "screenshot": "360-invoices.png"
+    },
+    {
+      "width": 360,
+      "page": "wallets",
+      "overflow": false,
+      "screenshot": "360-wallets.png"
+    },
+    {
+      "width": 360,
+      "page": "purchase",
+      "overflow": false,
+      "screenshot": "360-purchase.png"
+    },
+    {
+      "width": 360,
+      "page": "shein-connect",
+      "screenshot": "360-shein-connect.png"
+    },
+    {
+      "width": 360,
+      "page": "shipping",
+      "overflow": false,
+      "screenshot": "360-shipping.png"
+    },
+    {
+      "width": 360,
+      "page": "returns",
+      "overflow": false,
+      "screenshot": "360-returns.png"
+    },
+    {
+      "width": 360,
+      "page": "advisor",
+      "overflow": false,
+      "screenshot": "360-advisor.png"
+    },
+    {
+      "width": 768,
+      "page": "today",
+      "overflow": false,
+      "screenshot": "768-today.png"
+    },
+    {
+      "width": 768,
+      "page": "orders",
+      "overflow": false,
+      "screenshot": "768-orders.png"
+    },
+    {
+      "width": 768,
+      "page": "customers",
+      "overflow": false,
+      "screenshot": "768-customers.png"
+    },
+    {
+      "width": 768,
+      "page": "payments",
+      "overflow": false,
+      "screenshot": "768-payments.png"
+    },
+    {
+      "width": 768,
+      "page": "batches",
+      "overflow": false,
+      "screenshot": "768-batches.png"
+    },
+    {
+      "width": 768,
+      "page": "reports",
+      "overflow": false,
+      "screenshot": "768-reports.png"
+    },
+    {
+      "width": 768,
+      "page": "activity",
+      "overflow": false,
+      "screenshot": "768-activity.png"
+    },
+    {
+      "width": 768,
+      "page": "settings",
+      "overflow": false,
+      "screenshot": "768-settings.png"
+    },
+    {
+      "width": 768,
+      "page": "trash",
+      "overflow": false,
+      "screenshot": "768-trash.png"
+    },
+    {
+      "width": 768,
+      "page": "operations",
+      "overflow": false,
+      "screenshot": "768-operations.png"
+    },
+    {
+      "width": 768,
+      "page": "intake",
+      "overflow": false,
+      "screenshot": "768-intake.png"
+    },
+    {
+      "width": 768,
+      "page": "catalog",
+      "overflow": false,
+      "screenshot": "768-catalog.png"
+    },
+    {
+      "width": 768,
+      "page": "pricing",
+      "overflow": false,
+      "screenshot": "768-pricing.png"
+    },
+    {
+      "width": 768,
+      "page": "invoices",
+      "overflow": false,
+      "screenshot": "768-invoices.png"
+    },
+    {
+      "width": 768,
+      "page": "wallets",
+      "overflow": false,
+      "screenshot": "768-wallets.png"
+    },
+    {
+      "width": 768,
+      "page": "purchase",
+      "overflow": false,
+      "screenshot": "768-purchase.png"
+    },
+    {
+      "width": 768,
+      "page": "shein-connect",
+      "screenshot": "768-shein-connect.png"
+    },
+    {
+      "width": 768,
+      "page": "shipping",
+      "overflow": false,
+      "screenshot": "768-shipping.png"
+    },
+    {
+      "width": 768,
+      "page": "returns",
+      "overflow": false,
+      "screenshot": "768-returns.png"
+    },
+    {
+      "width": 768,
+      "page": "advisor",
+      "overflow": false,
+      "screenshot": "768-advisor.png"
+    },
+    {
+      "width": 1366,
+      "page": "today",
+      "overflow": false,
+      "screenshot": "1366-today.png"
+    },
+    {
+      "width": 1366,
+      "page": "orders",
+      "overflow": false,
+      "screenshot": "1366-orders.png"
+    },
+    {
+      "width": 1366,
+      "page": "customers",
+      "overflow": false,
+      "screenshot": "1366-customers.png"
+    },
+    {
+      "width": 1366,
+      "page": "payments",
+      "overflow": false,
+      "screenshot": "1366-payments.png"
+    },
+    {
+      "width": 1366,
+      "page": "batches",
+      "overflow": false,
+      "screenshot": "1366-batches.png"
+    },
+    {
+      "width": 1366,
+      "page": "reports",
+      "overflow": false,
+      "screenshot": "1366-reports.png"
+    },
+    {
+      "width": 1366,
+      "page": "activity",
+      "overflow": false,
+      "screenshot": "1366-activity.png"
+    },
+    {
+      "width": 1366,
+      "page": "settings",
+      "overflow": false,
+      "screenshot": "1366-settings.png"
+    },
+    {
+      "width": 1366,
+      "page": "trash",
+      "overflow": false,
+      "screenshot": "1366-trash.png"
+    },
+    {
+      "width": 1366,
+      "page": "operations",
+      "overflow": false,
+      "screenshot": "1366-operations.png"
+    },
+    {
+      "width": 1366,
+      "page": "intake",
+      "overflow": false,
+      "screenshot": "1366-intake.png"
+    },
+    {
+      "width": 1366,
+      "page": "catalog",
+      "overflow": false,
+      "screenshot": "1366-catalog.png"
+    },
+    {
+      "width": 1366,
+      "page": "pricing",
+      "overflow": false,
+      "screenshot": "1366-pricing.png"
+    },
+    {
+      "width": 1366,
+      "page": "invoices",
+      "overflow": false,
+      "screenshot": "1366-invoices.png"
+    },
+    {
+      "width": 1366,
+      "page": "wallets",
+      "overflow": false,
+      "screenshot": "1366-wallets.png"
+    },
+    {
+      "width": 1366,
+      "page": "purchase",
+      "overflow": false,
+      "screenshot": "1366-purchase.png"
+    },
+    {
+      "width": 1366,
+      "page": "shein-connect",
+      "screenshot": "1366-shein-connect.png"
+    },
+    {
+      "width": 1366,
+      "page": "shipping",
+      "overflow": false,
+      "screenshot": "1366-shipping.png"
+    },
+    {
+      "width": 1366,
+      "page": "returns",
+      "overflow": false,
+      "screenshot": "1366-returns.png"
+    },
+    {
+      "width": 1366,
+      "page": "advisor",
+      "overflow": false,
+      "screenshot": "1366-advisor.png"
+    }
+  ]
+}

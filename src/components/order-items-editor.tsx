@@ -84,7 +84,7 @@ export default function OrderItemsEditor({
               value={row.name}
               required
               maxLength={160}
-              placeholder="مثال: ألماس 23 أو iPhone"
+              placeholder="اكتبي اسم المنتج كما راجعته"
               onChange={(e) => update(row.key, "name", e.target.value)}
             />
           </label>
@@ -242,10 +242,15 @@ function OrderVariantFields({
           type="url"
           dir="ltr"
           value={fields.url}
+          aria-label="رابط هذا المنتج"
           maxLength={2500}
           placeholder="https://…"
           onChange={(e) => change("url", e.target.value)}
         />
+        <small>
+          يُحفظ الرابط مع هذا المنتج. القراءة الآلية ومراجعة الصور متاحتان من
+          استقبال الطلبات؛ لا يُجلب سعر تلقائيًا في هذا النموذج.
+        </small>
       </label>
     </>
   );

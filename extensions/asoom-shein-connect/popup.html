@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASOOM SHEIN CONNECT</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>ASOOM SHEIN CONNECT</h1>
+      <p>مساعد مراجعة محلي — ليس ترحيلاً آلياً للسلة</p>
+    </header>
+    <main>
+      <section>
+        <label for="plan">استيراد قائمة ASOOM المؤهلة</label
+        ><input id="plan" type="file" accept=".json,application/json" />
+        <p>
+          من حساب المدير: الشراء ← مسار شراء SHEIN ← تنزيل قائمة المساعد. لا
+          تدخلي بيانات دخول SHEIN هنا.
+        </p>
+      </section>
+      <p id="message" role="status" aria-live="polite"></p>
+      <p id="summary"></p>
+      <div id="items"></div>
+      <button id="clear" type="button">
+        مسح القائمة والتقدم من هذا الجهاز
+      </button>
+      <p>
+        تُحفظ القائمة ومراجعتك محلياً في ملف مستخدم المتصفح. تحديث القائمة أو جهاز
+        آخر لا يثبت محتوى السلة. لا أسماء أو هواتف للعميلات، لا كلمات مرور أو
+        بطاقات، ولا قراءة أو إرسال لجلسة SHEIN. لا دفع آلي. الدفع والتأكد من
+        السلة بيد صاحب الحساب.
+      </p>
+    </main>
+    <script type="module" src="popup.mjs"></script>
+  </body>
+</html>

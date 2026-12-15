@@ -21,7 +21,6 @@ import {
   Users,
   Wallet,
   Layers3,
-  ChartNoAxesCombined,
   Settings,
   LogOut,
   ChevronDown,
@@ -54,7 +53,6 @@ import { BRAND_NAME, BRAND_MARK } from "@/lib/brand";
 import Workday from "./workday";
 import Dashboard from "./dashboard";
 import {
-  OrdersView,
   CustomersView,
   PaymentsView,
   BatchesView,
@@ -63,6 +61,7 @@ import {
   SettingsView,
 } from "./views";
 import Forms from "./forms";
+import OrderDesk from "./order-desk";
 import OperationsWorkspace from "./operations-workspace";
 import OperationsHome from "./operations-home";
 import IntelligenceLibrary from "./intelligence-library";
@@ -113,15 +112,11 @@ export interface ViewProps {
   search: string;
 }
 const navigation = [
-  { id: "dashboard", label: "لوحة التحكم", icon: LayoutDashboard },
+  { id: "dashboard", label: "اليوم", icon: LayoutDashboard },
   { id: "orders", label: "الطلبات", icon: ShoppingBag },
   { id: "customers", label: "العملاء", icon: Users },
-  { id: "payments", label: "المدفوعات", icon: Wallet },
-  { id: "batches", label: "الدفعات والشحنات", icon: Layers3 },
-  { id: "reports", label: "التقارير والإحصائيات", icon: ChartNoAxesCombined },
-  ...operationEntries
-    .filter(([id]) => id === "operations" || id === "advisor")
-    .map(([id, label]) => ({ id, label, icon: Layers3 })),
+  { id: "payments", label: "المالية", icon: Wallet },
+  { id: "operations", label: "مركز العمليات", icon: Layers3 },
 ] as const;
 const pageNames: Record<WorkspacePage, string> = {
   ...Object.fromEntries(operationEntries),
@@ -136,7 +131,7 @@ const pageNames: Record<WorkspacePage, string> = {
   pricing: "التسعير",
   invoices: "الفواتير",
   returns: "المرتجعات",
-  dashboard: "لوحة التحكم",
+  dashboard: "عمل اليوم",
   orders: "إدارة الطلبات",
   customers: "العملاء",
   payments: "المدفوعات والمصاريف",
@@ -846,20 +841,22 @@ export default function SalesApp({
               {!operationEntry(page) && (
                 <p>
                   {page === "dashboard"
-                    ? "اختاري مهمة للبدء أو راجعي مؤشرات المتجر."
+                    ? "اختاري المهمة، والباقي خطوة بخطوة."
                     : "تابعي بيانات المتجر من هنا."}
                 </p>
               )}
             </div>
             {!operationEntry(page) && page !== "dashboard" && (
               <div className="heading-actions">
-                <button
-                  className="btn secondary report-button"
-                  onClick={() => navigate("reports")}
-                >
-                  <Download size={16} />
-                  تصدير تقرير
-                </button>
+                {(canManageWork(profile) || profile.permissions.profit) && (
+                  <button
+                    className="btn secondary report-button"
+                    onClick={() => navigate("reports")}
+                  >
+                    <Download size={16} />
+                    تصدير تقرير
+                  </button>
+                )}
                 {(canManageWork(profile) || profile.permissions.add) && (
                   <button
                     className="btn primary"
@@ -878,14 +875,22 @@ export default function SalesApp({
           <div key={page} className="workspace-view">
             {page === "dashboard" ? (
               <>
-                {(productionOperations || workspace) && (
-                  <Workday
-                    admin={profile.role === "admin"}
-                    data={data}
-                    navigate={navigate}
-                  />
+                <Workday
+                  admin={profile.role === "admin"}
+                  data={data}
+                  navigate={navigate}
+                  onNewOrder={
+                    canManageWork(profile) || profile.permissions.add
+                      ? () => setModal({ type: "order" })
+                      : undefined
+                  }
+                />
+                {canManageWork(profile) && (
+                  <details className="daily-indicators">
+                    <summary>مؤشرات المتجر والتقارير</summary>
+                    <Dashboard {...props} />
+                  </details>
                 )}
-                <Dashboard {...props} />
               </>
             ) : operationEntry(page) ? (
               <>
@@ -927,7 +932,7 @@ export default function SalesApp({
                   </label>
                 )}
                 {page === "operations" ? (
-                  <OperationsHome navigate={navigate} />
+                  <OperationsHome navigate={navigate} profile={profile} />
                 ) : page === "catalog" ? (
                   <>
                     {profile.role === "admin" && (
@@ -1008,7 +1013,7 @@ export default function SalesApp({
                 )}
               </>
             ) : page === "orders" ? (
-              <OrdersView
+              <OrderDesk
                 key={workflowTask || "all"}
                 {...props}
                 initialStatus={workflowTask}
@@ -1067,13 +1072,13 @@ export default function SalesApp({
           </footer>
         </main>
       </div>
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" aria-label="التنقل الرئيسي">
         {[
-          { id: "dashboard", label: "الرئيسية", icon: LayoutDashboard },
+          { id: "dashboard", label: "اليوم", icon: LayoutDashboard },
           { id: "orders", label: "الطلبات", icon: ShoppingBag },
-          { id: "customers", label: "العملاء", icon: Users },
-          { id: "operations", label: "العمليات", icon: Layers3 },
-          { id: "settings", label: "الإعدادات", icon: Settings },
+          { id: "customers", label: "العميلات", icon: Users },
+          { id: "payments", label: "المالية", icon: Wallet },
+          { id: "operations", label: "المزيد", icon: Layers3 },
         ].map((n) => (
           <button
             className={
@@ -1082,6 +1087,11 @@ export default function SalesApp({
                 : ""
             }
             key={n.id}
+            aria-current={
+              page === n.id || (n.id === "operations" && operationEntry(page))
+                ? "page"
+                : undefined
+            }
             onClick={() => navigate(n.id as WorkspacePage)}
           >
             <n.icon size={21} />
@@ -1089,7 +1099,9 @@ export default function SalesApp({
           </button>
         ))}
       </nav>
-      {modal && <Forms {...props} modal={modal} onClose={closeModal} />}
+      {modal && (
+        <Forms {...props} modal={modal} onClose={closeModal} guidedOrder />
+      )}
       {toast && (
         <div role="status" className="toast">
           <span>✓</span>

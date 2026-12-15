@@ -231,7 +231,11 @@ function SearchField({
   );
 }
 export function OrdersView(
-  props: ViewProps & { initialStatus?: string | null },
+  props: ViewProps & {
+    initialStatus?: string | null;
+    cards?: boolean;
+    selectedOrderId?: string | null;
+  },
 ) {
   const { data } = props;
   const [q, setQ] = useState(""),
@@ -325,58 +329,68 @@ export function OrdersView(
             </button>
           ))}
         </div>
-        <div
-          className="list-toolbar orders-query-toolbar"
-          aria-label="خيارات البحث والتاريخ"
+        <details
+          className="order-filters"
+          open={props.cards ? undefined : true}
         >
-          <label>
-            من تاريخ (عدن)
-            <input
-              type="date"
-              aria-label="الطلبات من تاريخ"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => reset(() => setFrom(e.target.value))}
-            />
-          </label>
-          <label>
-            إلى تاريخ (عدن)
-            <input
-              type="date"
-              aria-label="الطلبات إلى تاريخ"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => reset(() => setTo(e.target.value))}
-            />
-          </label>
-          <select
-            aria-label="ترتيب الطلبات"
-            value={sort}
-            onChange={(e) => reset(() => setSort(e.target.value as OrderSort))}
+          <summary>
+            التاريخ وترتيب النتائج{hasFilters ? " · توجد تصفية" : ""}
+          </summary>
+          <div
+            className="list-toolbar orders-query-toolbar"
+            aria-label="خيارات البحث والتاريخ"
           >
-            <option value="original">الترتيب الحالي</option>
-            <option value="newest">الأحدث أولاً</option>
-            <option value="oldest">الأقدم أولاً</option>
-            <option value="number">رقم الطلب تنازلياً</option>
-          </select>
-          {hasFilters && (
-            <button
-              className="btn secondary"
-              onClick={() => {
-                setQ("");
-                setStatus("all");
-                setDept("all");
-                setOnlyDue(false);
-                setFrom("");
-                setTo("");
-                setSort("original");
-                setPage(1);
-              }}
+            <label>
+              من تاريخ (عدن)
+              <input
+                type="date"
+                aria-label="الطلبات من تاريخ"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => reset(() => setFrom(e.target.value))}
+              />
+            </label>
+            <label>
+              إلى تاريخ (عدن)
+              <input
+                type="date"
+                aria-label="الطلبات إلى تاريخ"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => reset(() => setTo(e.target.value))}
+              />
+            </label>
+            <select
+              aria-label="ترتيب الطلبات"
+              value={sort}
+              onChange={(e) =>
+                reset(() => setSort(e.target.value as OrderSort))
+              }
             >
-              مسح الفلاتر
-            </button>
-          )}
-        </div>
+              <option value="original">الترتيب الحالي</option>
+              <option value="newest">الأحدث أولاً</option>
+              <option value="oldest">الأقدم أولاً</option>
+              <option value="number">رقم الطلب تنازلياً</option>
+            </select>
+            {hasFilters && (
+              <button
+                className="btn secondary"
+                onClick={() => {
+                  setQ("");
+                  setStatus("all");
+                  setDept("all");
+                  setOnlyDue(false);
+                  setFrom("");
+                  setTo("");
+                  setSort("original");
+                  setPage(1);
+                }}
+              >
+                مسح الفلاتر
+              </button>
+            )}
+          </div>
+        </details>
         {dateError && (
           <p role="alert" className="form-error">
             {dateError}
@@ -387,6 +401,39 @@ export function OrdersView(
             title="لا توجد طلبات مطابقة"
             text="جرّبي تغيير البحث أو التاريخ أو مسح الفلاتر. لم تُحذف أي طلبات."
           />
+        ) : props.cards && filtered.length > 0 ? (
+          <div className="order-card-list" aria-label="قائمة الطلبات">
+            {filtered
+              .slice((displayPage - 1) * 8, displayPage * 8)
+              .map((order) => (
+                <button
+                  type="button"
+                  className="order-summary-card"
+                  key={order.id}
+                  data-order-id={order.id}
+                  aria-pressed={props.selectedOrderId === order.id}
+                  onClick={() => props.open({ type: "invoice", order })}
+                >
+                  <div>
+                    <strong>
+                      <bdi>AS-{order.number}</bdi>
+                    </strong>
+                    <Badge status={order.status} />
+                  </div>
+                  <h3>
+                    {data.customers.find((c) => c.id === order.customerId)
+                      ?.name || "عميلة غير متاحة"}
+                  </h3>
+                  <p>{order.product}</p>
+                  <footer>
+                    <span>
+                      {money(order.total)} {currencyLabel[order.currency]}
+                    </span>
+                    <small>فتح ملف الطلب</small>
+                  </footer>
+                </button>
+              ))}
+          </div>
         ) : (
           <OrderTable
             {...props}

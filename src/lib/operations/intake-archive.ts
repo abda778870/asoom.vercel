@@ -5,6 +5,7 @@ import type { OperationsDatabase } from "./database";
 import type { Profile } from "../domain";
 import type { TelegramConnection } from "../telegram-crypto";
 import { telegramRequest, confirmedDocument } from "../telegram-client";
+import { confirmedCustomerImage } from "./customer-image";
 
 type Upload = {
   original: Uint8Array;
@@ -162,11 +163,47 @@ async function archiveUpload(
       );
     });
   }
-  // Remove ONLY this upload's temporary bytes after BOTH archive confirmations are durable.
+  // A sendDocument receipt is not proof that the archived bytes can be recovered.
+  // Keep committed references on readback failure so retries never resend a confirmed stage.
+  const pending = (
+    await db.query<Upload>(
+      "select original,thumbnail,original_archive_path,archived_path from intake_uploads where request_id=$1 and id=$2",
+      [requestId, uploadId],
+    )
+  ).rows[0];
+  if (!pending) throw Error("MEDIA_NOT_FOUND");
+  for (const original of [true, false]) {
+    const expected = original ? pending.original : pending.thumbnail;
+    if (!expected) continue; // Already purged by a previous fully verified run.
+    const path = original
+      ? pending.original_archive_path
+      : pending.archived_path;
+    if (!path) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
+    const response = await confirmedCustomerImage(
+      db,
+      path,
+      connection,
+      transport,
+      { original },
+    );
+    const recovered = Buffer.from(await response.arrayBuffer());
+    if (
+      createHash("sha256").update(recovered).digest("hex") !==
+      createHash("sha256").update(expected).digest("hex")
+    )
+      throw Error("ARCHIVE_READBACK_CHECKSUM_MISMATCH");
+  }
+  // Remove ONLY this upload's temporary bytes after BOTH confirmed documents passed readback.
   await db.transaction(async (tx) => {
     const confirmed = await tx.query(
-      "select u.id from intake_uploads u join public.media_archive m on m.path=u.archived_path join public.media_archive o on o.path=u.original_archive_path where u.request_id=$1 and u.id=$2 and m.status='sent' and o.status='sent' and m.file_id is not null and o.file_id is not null and m.file_unique_id is not null and o.file_unique_id is not null and m.message_id is not null and o.message_id is not null and m.bot_id=$3 and o.bot_id=$3 for update of u",
-      [requestId, uploadId, connection.token.split(":")[0]],
+      "select u.id from intake_uploads u join public.media_archive m on m.path=u.archived_path join public.media_archive o on o.path=u.original_archive_path where u.request_id=$1 and u.id=$2 and m.status='sent' and o.status='sent' and m.file_id is not null and o.file_id is not null and m.file_unique_id is not null and o.file_unique_id is not null and m.message_id is not null and o.message_id is not null and m.bot_id=$3 and o.bot_id=$3 and m.path=$4 and o.path=$5 for update of u",
+      [
+        requestId,
+        uploadId,
+        connection.token.split(":")[0],
+        pending.archived_path,
+        pending.original_archive_path,
+      ],
     );
     if (!confirmed.rows.length) throw Error("ARCHIVE_REFERENCE_UNCONFIRMED");
     await tx.query(

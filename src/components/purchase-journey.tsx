@@ -84,6 +84,49 @@ export default function PurchaseJourneyScreen({
       >
         تحديث المؤهل واستعادة موضع المتابعة
       </button>
+      <details>
+        <summary>ASOOM SHEIN CONNECT — المساعد المحلي</summary>
+        <p>
+          ترحيل السلة الآلي غير مفعّل أو مختبر. نزّلي قائمة من الخادم للطلبات
+          المعتمدة والمدفوعة، ثم استورديها في الإضافة المحلية. لا تُنقل أسماء
+          العميلات أو هواتفهن أو جلسة SHEIN. المساعد يحفظ مراجعتك على هذا الجهاز
+          فقط ولا يثبت شراءً أو يحجز كمية؛ أعيدي التحقق من النظام قبل الشراء.
+        </p>
+        <a
+          className="btn secondary"
+          href="/downloads/asoom-shein-connect.zip"
+          download
+        >
+          تنزيل إضافة ASOOM SHEIN CONNECT ودليلها
+        </a>
+        <button
+          className="btn secondary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const plan = await smartApi(production, "shein-connect");
+              const url = URL.createObjectURL(
+                new Blob([JSON.stringify(plan)], { type: "application/json" }),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "asoom-shein-connect.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setMessage(
+                "نُزّلت قائمة المراجعة فقط. لم تُضف منتجات إلى السلة ولم تُسجل مشتريات.",
+              );
+            } catch (e) {
+              setMessage((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          تنزيل قائمة SHEIN المؤهلة للمساعد
+        </button>
+      </details>
       {current ? (
         <>
           <p>

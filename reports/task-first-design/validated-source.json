@@ -1,0 +1,13 @@
+{
+  "reports/legacy-compatibility/current-functional-overlay.json": "1a332b2fadb0eeb0ee9421668ff02d5d34afb8584efff4ff7838bf8faa7dbbc1",
+  "src/app/responsive.css": "5b29fb6134e89229ec4641feb1560cb819847e6415c2f6e7dece9dff048b39eb",
+  "src/components/forms.tsx": "0efcde3690b1fdee62c64f652b2eac734c6f0e8d059d063c07e9c271e9bc99dc",
+  "src/components/operations-home.tsx": "097e586d4e3cd70fb8e816a4eebdd779301b9e16ff15c7aa0bbb865437ea32f1",
+  "src/components/order-items-editor.tsx": "9f60affad7353feff36b05e0d012435c4bf211c7588b2dd4a8b2ed54a4b4c11a",
+  "src/components/sales-app.tsx": "e23501037da71eb511faa97af38febcb8db87e8814ed294160628a31e9560585",
+  "src/components/ui.tsx": "465f6ebb6b7822667b0bfd2c2ee791ce95d395039eb3a3d144a080e857b88903",
+  "src/components/views.tsx": "e05401e19e5d3902c70d23de1bedf82ea05e612f27a2959233494795399206f2",
+  "src/components/workday.tsx": "d5bdfb6180fa98246a6dc8d2a2e5fd50aabc9bca71283f38c3f4c52bd5d6fad5",
+  "src/components/order-desk.tsx": "89eada5d691dfd4778baf1bc87b0c5c430f0050d9e2e6f7ae2ed80e370e1ae58",
+  "tests/board-redesign-browser.test.ts": "6e78875940a9808de8e1323a27e89a79337cefbc5943a4553629417007ee1ae7"
+}

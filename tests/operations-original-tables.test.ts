@@ -738,12 +738,34 @@ test("Telegram confirms exact original bytes and separate derivative before adop
     const sent: Buffer[] = [];
     const connection = { token: "123456:" + "a".repeat(30), chatId: "-123456" };
     let failDerivative = true;
+    let failReadback = true;
+    const archivedBytes = new Map<string, Buffer>();
     const transport = (async (_url, init) => {
+      const url = String(_url);
+      if (url.includes("/getFile")) {
+        const id = String((init?.body as FormData).get("file_id"));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            result: {
+              file_path: `documents/${id}`,
+              file_size: archivedBytes.get(id)?.length,
+            },
+          }),
+        );
+      }
+      if (url.includes("/file/bot")) {
+        if (failReadback) return new Response("unavailable", { status: 503 });
+        return new Response(
+          new Uint8Array(archivedBytes.get(url.split("/").pop()!)!),
+        );
+      }
       const doc = (init?.body as FormData).get("document") as File;
       const bytes = Buffer.from(await doc.arrayBuffer());
       sent.push(bytes);
       if (sent.length === 2 && failDerivative)
         return new Response(JSON.stringify({ ok: false }), { status: 502 });
+      archivedBytes.set("FILE_ID_" + sent.length, bytes);
       return new Response(
         JSON.stringify({
           ok: true,
@@ -772,6 +794,61 @@ test("Telegram confirms exact original bytes and separate derivative before adop
     assert.deepEqual(sent[0], original);
     assert.deepEqual(sent[1], thumbnail);
     failDerivative = false;
+    await assert.rejects(
+      () =>
+        archiveIntakeUpload(
+          f.base,
+          req,
+          upload,
+          f.actor,
+          connection,
+          transport,
+        ),
+      /MEDIA_UNAVAILABLE/,
+    );
+    assert.equal(
+      sent.length,
+      3,
+      "Both references remain durable when readback fails",
+    );
+    const retained = (
+      await f.db.query<{ original: Uint8Array; thumbnail: Uint8Array }>(
+        "select original,thumbnail from intake_uploads where id=$1",
+        [upload],
+      )
+    ).rows[0];
+    assert.deepEqual(Buffer.from(retained.original), original);
+    assert.deepEqual(Buffer.from(retained.thumbnail), thumbnail);
+    failReadback = false;
+    const originalRemote = archivedBytes.get("FILE_ID_1")!;
+    archivedBytes.set("FILE_ID_1", Buffer.alloc(originalRemote.length, 1));
+    await assert.rejects(
+      () =>
+        archiveIntakeUpload(
+          f.base,
+          req,
+          upload,
+          f.actor,
+          connection,
+          transport,
+        ),
+      /READBACK_CHECKSUM_MISMATCH/,
+    );
+    assert.equal(
+      (
+        await f.db.query(
+          "select id from intake_uploads where id=$1 and original is not null and thumbnail is not null",
+          [upload],
+        )
+      ).rows.length,
+      1,
+    );
+    assert.equal(
+      sent.length,
+      3,
+      "A checksum failure must not resend confirmed documents",
+    );
+    archivedBytes.set("FILE_ID_1", originalRemote);
     const path = await archiveIntakeUpload(
       f.base,
       req,
@@ -1166,13 +1243,34 @@ test("public supplier image uses scoped intake, confirms original/display in exi
       ],
     );
     let documents = 0;
+    const storedDocuments = new Map<string, Uint8Array>();
     const transport = (async (u, init) => {
+      if (String(u).includes("/getFile")) {
+        const id = String((init!.body as FormData).get("file_id"));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            result: {
+              file_path: `documents/${id}`,
+              file_size: storedDocuments.get(id)?.length,
+            },
+          }),
+        );
+      }
+      if (String(u).includes("/file/bot"))
+        return new Response(
+          new Uint8Array(storedDocuments.get(String(u).split("/").pop()!)!),
+        );
       if (String(u).startsWith("https://img.ltwebstatic.com/"))
         return new Response(bytes, {
           headers: { "content-type": "image/png" },
         });
       const file = (init!.body as FormData).get("document") as File;
       documents++;
+      storedDocuments.set(
+        "FILE_" + documents,
+        new Uint8Array(await file.arrayBuffer()),
+      );
       return new Response(
         JSON.stringify({
           ok: true,

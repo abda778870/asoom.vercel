@@ -132,8 +132,14 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "Tab") {
-        const els = ref.current?.querySelectorAll<HTMLElement>(
-          "button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]",
+        const els = Array.from(
+          ref.current?.querySelectorAll<HTMLElement>(
+            "button,input,select,textarea,a[href]",
+          ) || [],
+        ).filter(
+          (element) =>
+            !element.matches(":disabled") &&
+            element.getClientRects().length > 0,
         );
         if (!els?.length) return;
         const first = els[0],

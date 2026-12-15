@@ -1,0 +1,78 @@
+{
+  "scope": "Isolated test-data snapshot only; NOT a production backup or production restore proof",
+  "encryption": "AES-256-GCM, random ephemeral in-memory 256-bit key; key destroyed after drill",
+  "ciphertextSha256": "44ff2c756be9b620db8a83fd8912e83ae50252f02fd5dae8c058a5bf87f5028b",
+  "corruptedCiphertextRejected": true,
+  "cliRestorePassed": true,
+  "businessDataEqual": true,
+  "sessionsExcluded": true,
+  "grantsRevoked": true,
+  "jobsDisabled": true,
+  "sections": [
+    {
+      "table": "workspace",
+      "expected": 1,
+      "restored": 1
+    },
+    {
+      "table": "commands",
+      "expected": 28,
+      "restored": 28
+    },
+    {
+      "table": "audit",
+      "expected": 32,
+      "restored": 32
+    },
+    {
+      "table": "private_media",
+      "expected": 1,
+      "restored": 1
+    },
+    {
+      "table": "intake_requests",
+      "expected": 1,
+      "restored": 1
+    },
+    {
+      "table": "intake_items",
+      "expected": 2,
+      "restored": 2
+    },
+    {
+      "table": "intake_uploads",
+      "expected": 1,
+      "restored": 1
+    },
+    {
+      "table": "intake_chunks",
+      "expected": 0,
+      "restored": 0
+    },
+    {
+      "table": "intake_allocations",
+      "expected": 2,
+      "restored": 2
+    },
+    {
+      "table": "operation_jobs",
+      "expected": 0,
+      "restored": 0
+    },
+    {
+      "table": "operation_runs",
+      "expected": 0,
+      "restored": 0
+    },
+    {
+      "table": "smart_notification_state",
+      "expected": 1,
+      "restored": 1
+    },
+    {
+      "table": "smart_notification_outbox",
+      "expected": 0,
+      "restored": 0
+    }
+  ]
+}
