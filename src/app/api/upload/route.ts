@@ -12,6 +12,7 @@ import {
 } from "@/lib/server";
 import { readTelegramSettings } from "@/lib/telegram-settings";
 import { telegramRequest, confirmedDocument } from "@/lib/telegram-client";
+import { verifyTelegramDocument } from "@/lib/telegram-file-verification";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
@@ -151,6 +152,15 @@ export async function POST(request: Request) {
         "وصل الملف إلى تليجرام لكن تعذر تسجيل مرجعه. تأكدي من تطبيق ترحيل 003؛ لم نحفظ أي ملف في Supabase.",
         503,
       );
+    try {
+      // Commit archive metadata first; never delete the Telegram file or its recovery reference.
+      await verifyTelegramDocument(connection, result.document.file_id, bytes);
+    } catch {
+      throw new ApiError(
+        "حُفظ مرجع المرفق، لكن لم نتأكد من استرجاع محتواه من تليجرام. أبقي الصورة وأعيدي المحاولة؛ لم نحذف الأرشيف.",
+        502,
+      );
+    }
     return NextResponse.json(
       { path, archived: true },
       { headers: { "Cache-Control": "no-store" } },

@@ -1,0 +1,57 @@
+{
+  "baseCommit": "d82ec06c5025b6f0a889b53257275a369efd04ab",
+  "candidateSourceEquality": true,
+  "comparedSourceAndConfigFiles": 357,
+  "sequentialValidation": {
+    "tests": 614,
+    "suites": 85,
+    "failures": 0,
+    "skipped": 0,
+    "durationMs": 363744.141861,
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "build": "PASS",
+    "exitCode": 0
+  },
+  "localHttpWorkflow": {
+    "checks": 41,
+    "result": "PASS",
+    "productionOrExternalWrites": false
+  },
+  "newSyntheticArchiveTests": 13,
+  "preexistingUntrackedFilesPreserved": 545,
+  "noDesignChanges": true,
+  "noProductionWrites": true,
+  "noMergeOrDeployment": true,
+  "launchReady": false,
+  "files": [
+    {
+      "path": "src/lib/archive.ts",
+      "sha256": "7665831906e18f821c8ead18f5dd50171b46a4f38a7d2ba7a0927559a90e15bd"
+    },
+    {
+      "path": "src/lib/legacy-media-archive.ts",
+      "sha256": "38c51264b9c7d7985d3799fef535e8f54a2b05056c91633896900a148d9f95cd"
+    },
+    {
+      "path": "src/lib/telegram-file-verification.ts",
+      "sha256": "1102e472f9d51fe15397319f337101c6698aef8ba8b3a5a4e3c583d57276f199"
+    },
+    {
+      "path": "src/lib/operations/proof-media.ts",
+      "sha256": "3fd9d547157ae97b8da982d28af4e080531fb7cf24cb861a1923bef80fd787d3"
+    },
+    {
+      "path": "src/app/api/upload/route.ts",
+      "sha256": "6f4c32afaa4eb012c5d31ef12ca3d4ce8e3743a600636dd72fb0baf0c37de1c1"
+    },
+    {
+      "path": "tests/legacy-media-archive.test.ts",
+      "sha256": "24a04642bb075dcce865d02c9afe8cd676c520e33a4ab56b08789f148407b414"
+    },
+    {
+      "path": "reports/legacy-compatibility/current-functional-overlay.json",
+      "sha256": "2b99e3b030da9a3d1f27edcea216adf1da23c716393ab625a775f46c91afc8ea"
+    }
+  ]
+}

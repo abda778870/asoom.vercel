@@ -1,0 +1,4293 @@
+
+> asoom-sales@1.0.0 test
+> tsx --test --test-concurrency=1 tests/*.test.ts tests/**/*.test.ts
+
+TAP version 13
+# Subtest: recovery handles SDK session, PKCE code, explicit recovery/invite token hash, absent/expired links
+ok 1 - recovery handles SDK session, PKCE code, explicit recovery/invite token hash, absent/expired links
+  ---
+  duration_ms: 2.803436
+  type: 'test'
+  ...
+# Subtest: real recovery email validation and errors never claim delivery or confirmation
+ok 2 - real recovery email validation and errors never claim delivery or confirmation
+  ---
+  duration_ms: 0.381944
+  type: 'test'
+  ...
+# Subtest: real email invitation never silently bypasses email ownership, and username login resolves current Auth identity
+ok 3 - real email invitation never silently bypasses email ownership, and username login resolves current Auth identity
+  ---
+  duration_ms: 0.532814
+  type: 'test'
+  ...
+# Subtest: unconfigured optional image archiving is explicitly skipped, not failed or marked delivered
+ok 4 - unconfigured optional image archiving is explicitly skipped, not failed or marked delivered
+  ---
+  duration_ms: 47.630829
+  type: 'test'
+  ...
+# Subtest: missing APP_URL names only the missing setting and never leaks a provided secret
+ok 5 - missing APP_URL names only the missing setting and never leaks a provided secret
+  ---
+  duration_ms: 36.824836
+  type: 'test'
+  ...
+# Subtest: valid archive configuration permits execution without claiming connection or delivery success
+ok 6 - valid archive configuration permits execution without claiming connection or delivery success
+  ---
+  duration_ms: 45.304068
+  type: 'test'
+  ...
+# Subtest: invalid configured URLs or secrets fail instead of silently disabling a configured job
+ok 7 - invalid configured URLs or secrets fail instead of silently disabling a configured job
+  ---
+  duration_ms: 36.754333
+  type: 'test'
+  ...
+# Subtest: backup is also skipped until all its secrets are configured, with no false backup success
+ok 8 - backup is also skipped until all its secrets are configured, with no false backup success
+  ---
+  duration_ms: 74.068444
+  type: 'test'
+  ...
+# Subtest: both workflows gate every execution/install step on the preflight result
+ok 9 - both workflows gate every execution/install step on the preflight result
+  ---
+  duration_ms: 13.721219
+  type: 'test'
+  ...
+# Subtest: configured archive execution succeeds only for valid confirmed deliveries or an empty queue
+ok 10 - configured archive execution succeeds only for valid confirmed deliveries or an empty queue
+  ---
+  duration_ms: 207.221047
+  type: 'test'
+  ...
+# Subtest: real network/delivery/response failures remain failed, not hidden by optional setup handling
+ok 11 - real network/delivery/response failures remain failed, not hidden by optional setup handling
+  ---
+  duration_ms: 314.997711
+  type: 'test'
+  ...
+# Subtest: public Product prices support simple unit specification and accurate OG provenance, never infer ranges/member prices
+ok 12 - public Product prices support simple unit specification and accurate OG provenance, never infer ranges/member prices
+  ---
+  duration_ms: 3.825193
+  type: 'test'
+  ...
+# Subtest: product IDs and supplier query identities do not conflate different products
+ok 13 - product IDs and supplier query identities do not conflate different products
+  ---
+  duration_ms: 1.646328
+  type: 'test'
+  ...
+# Subtest: bounded transport cancels oversized, dishonest-length and stalled streams; exact bytes survive
+ok 14 - bounded transport cancels oversized, dishonest-length and stalled streams; exact bytes survive
+  ---
+  duration_ms: 41.961243
+  type: 'test'
+  ...
+# Subtest: work budget has no unbounded queue/key growth, isolates actors and releases capacity after failure
+ok 15 - work budget has no unbounded queue/key growth, isolates actors and releases capacity after failure
+  ---
+  duration_ms: 0.849868
+  type: 'test'
+  ...
+# Subtest: Telegram rejects malformed confirmations and bounded error bodies without exposing provider content
+ok 16 - Telegram rejects malformed confirmations and bounded error bodies without exposing provider content
+  ---
+  duration_ms: 2.256495
+  type: 'test'
+  ...
+# Subtest: perceptual hash ignores channel count: an opaque alpha image and RGB representation agree
+ok 17 - perceptual hash ignores channel count: an opaque alpha image and RGB representation agree
+  ---
+  duration_ms: 9.831707
+  type: 'test'
+  ...
+# Subtest: purchase projection blocks conflicted originals even when fully paid and retains ownership
+ok 18 - purchase projection blocks conflicted originals even when fully paid and retains ownership
+  ---
+  duration_ms: 3.700557
+  type: 'test'
+  ...
+# Subtest: purchase projection indexes payments once rather than rescanning every payment for every order
+ok 19 - purchase projection indexes payments once rather than rescanning every payment for every order
+  ---
+  duration_ms: 26.795259
+  type: 'test'
+  ...
+# Subtest: pricing regression/property sweep conserves exact projected profit and rounds only upward to policy step
+ok 20 - pricing regression/property sweep conserves exact projected profit and rounds only upward to policy step
+  ---
+  duration_ms: 11.574952
+  type: 'test'
+  ...
+# Subtest: advisor rejects normalized nonexistent dates and does not extend ISO instant bounds by another day
+ok 21 - advisor rejects normalized nonexistent dates and does not extend ISO instant bounds by another day
+  ---
+  duration_ms: 0.971383
+  type: 'test'
+  ...
+# Subtest: backup verification fails closed on null, malformed, hidden and duplicate sections even with recomputed content hash
+ok 22 - backup verification fails closed on null, malformed, hidden and duplicate sections even with recomputed content hash
+  ---
+  duration_ms: 1.528957
+  type: 'test'
+  ...
+# Subtest: current backend branch explicitly disables automatic git deployments without changing main policy
+ok 23 - current backend branch explicitly disables automatic git deployments without changing main policy
+  ---
+  duration_ms: 0.384888
+  type: 'test'
+  ...
+# Subtest: price and currency are enriched atomically, never mixed with a different observation
+ok 24 - price and currency are enriched atomically, never mixed with a different observation
+  ---
+  duration_ms: 0.204625
+  type: 'test'
+  ...
+# Subtest: JSON engine ingress is byte-bounded before decoding, rejects arrays and releases stream locks
+ok 25 - JSON engine ingress is byte-bounded before decoding, rejects arrays and releases stream locks
+  ---
+  duration_ms: 2.916847
+  type: 'test'
+  ...
+# Subtest: shared archive validator rejects executable/vector, corrupt raster and pixel bombs, keeps original bytes intact
+ok 26 - shared archive validator rejects executable/vector, corrupt raster and pixel bombs, keeps original bytes intact
+  ---
+  duration_ms: 17.926163
+  type: 'test'
+  ...
+# Subtest: Telegram readback refuses truncation and sanitizes failed download URLs
+ok 27 - Telegram readback refuses truncation and sanitizes failed download URLs
+  ---
+  duration_ms: 3.767222
+  type: 'test'
+  ...
+# Subtest: temporary media reservations are durable, bounded by bytes/count, retry-safe and released only by completed cleanup
+ok 28 - temporary media reservations are durable, bounded by bytes/count, retry-safe and released only by completed cleanup
+  ---
+  duration_ms: 3152.432901
+  type: 'test'
+  ...
+# Subtest: restore preserves notification history but disables sends; older portable snapshots remain restorable
+ok 29 - restore preserves notification history but disables sends; older portable snapshots remain restorable
+  ---
+  duration_ms: 11503.753294
+  type: 'test'
+  ...
+# Subtest: Board redesign: three-step order, two products, back/retry, permissions and keyboard at 360/768/1366
+ok 30 - Board redesign: three-step order, two products, back/retry, permissions and keyboard at 360/768/1366
+  ---
+  duration_ms: 26142.563863
+  type: 'test'
+  ...
+# Subtest: the install name, theme and icon assets use ASOOM WORLDS directly
+ok 31 - the install name, theme and icon assets use ASOOM WORLDS directly
+  ---
+  duration_ms: 7.527485
+  type: 'test'
+  ...
+# Subtest: the floral A is a self-contained scalable mark, not the old shopping bag
+ok 32 - the floral A is a self-contained scalable mark, not the old shopping bag
+  ---
+  duration_ms: 0.47973
+  type: 'test'
+  ...
+# Subtest: WhatsApp invoices contain the new direct brand, never the former system title
+ok 33 - WhatsApp invoices contain the new direct brand, never the former system title
+  ---
+  duration_ms: 14.695622
+  type: 'test'
+  ...
+# Subtest: the rebrand never changes the owner's storage key or adds any business records
+ok 34 - the rebrand never changes the owner's storage key or adds any business records
+  ---
+  duration_ms: 0.359307
+  type: 'test'
+  ...
+# Subtest: offline branding is cached explicitly while financial API requests are not cached
+ok 35 - offline branding is cached explicitly while financial API requests are not cached
+  ---
+  duration_ms: 0.468557
+  type: 'test'
+  ...
+# Subtest: the application never activates a local workspace when configuration is missing
+ok 36 - the application never activates a local workspace when configuration is missing
+  ---
+  duration_ms: 1.482315
+  type: 'test'
+  ...
+# Subtest: legacy recovery is a read-only raw export, not an automatic import or overwrite
+ok 37 - legacy recovery is a read-only raw export, not an automatic import or overwrite
+  ---
+  duration_ms: 0.404779
+  type: 'test'
+  ...
+# Subtest: login does not publish an owner email as a prefilled identity
+ok 38 - login does not publish an owner email as a prefilled identity
+  ---
+  duration_ms: 0.951205
+  type: 'test'
+  ...
+# Subtest: Collections, role isolation, reports, filtered records and task navigation
+ok 39 - Collections, role isolation, reports, filtered records and task navigation
+  ---
+  duration_ms: 10977.028072
+  type: 'test'
+  ...
+# Subtest: customer summary uses the existing safe DTO and distinguishes unconfirmed edits from server-loaded content
+ok 40 - customer summary uses the existing safe DTO and distinguishes unconfirmed edits from server-loaded content
+  ---
+  duration_ms: 10.448038
+  type: 'test'
+  ...
+# Subtest: customer summary does not infer purchase or delivery from unrecognized status and escapes intake text
+ok 41 - customer summary does not infer purchase or delivery from unrecognized status and escapes intake text
+  ---
+  duration_ms: 1.376105
+  type: 'test'
+  ...
+# Subtest: migration compiles; anonymous cannot load app or read tables
+ok 42 - migration compiles; anonymous cannot load app or read tables
+  ---
+  duration_ms: 2686.084087
+  type: 'test'
+  ...
+# Subtest: admin creates order and initial payment in one database transaction
+ok 43 - admin creates order and initial payment in one database transaction
+  ---
+  duration_ms: 23.478831
+  type: 'test'
+  ...
+# Subtest: database rejects overpayment and rolls back; settlement prevents further payment
+ok 44 - database rejects overpayment and rolls back; settlement prevents further payment
+  ---
+  duration_ms: 12.863109
+  type: 'test'
+  ...
+# Subtest: editing cannot change a paid order currency or reduce total below collected amount
+ok 45 - editing cannot change a paid order currency or reduce total below collected amount
+  ---
+  duration_ms: 9.547383
+  type: 'test'
+  ...
+# Subtest: image cleanup is queued transactionally only after full settlement and confirmed archival
+ok 46 - image cleanup is queued transactionally only after full settlement and confirmed archival
+  ---
+  duration_ms: 33.495645
+  type: 'test'
+  ...
+# Subtest: staff cannot see costs, directly select cost column, delete, or grant themselves profit access
+ok 47 - staff cannot see costs, directly select cost column, delete, or grant themselves profit access
+  ---
+  duration_ms: 16.388519
+  type: 'test'
+  ...
+# Subtest: forged attachment URL rejected and inactive accounts cannot read/write
+ok 48 - forged attachment URL rejected and inactive accounts cannot read/write
+  ---
+  duration_ms: 15.596982
+  type: 'test'
+  ...
+# Subtest: FK protects departments and an invalid operation leaves no activity
+ok 49 - FK protects departments and an invalid operation leaves no activity
+  ---
+  duration_ms: 25.913881
+  type: 'test'
+  ...
+# Subtest: distributed login limiter denies attempts past configured limit
+ok 50 - distributed login limiter denies attempts past configured limit
+  ---
+  duration_ms: 5.449556
+  type: 'test'
+  ...
+# Subtest: bot settings are service-only even for authenticated admins and never included in load_app
+ok 51 - bot settings are service-only even for authenticated admins and never included in load_app
+  ---
+  duration_ms: 30.494846
+  type: 'test'
+  ...
+# Subtest: admin delegation grants actual admin rights, denies staff/self/inactive changes, and preserves accounts
+ok 52 - admin delegation grants actual admin rights, denies staff/self/inactive changes, and preserves accounts
+  ---
+  duration_ms: 13.060271
+  type: 'test'
+  ...
+# Subtest: audit failure rolls back delegated role change atomically
+ok 53 - audit failure rolls back delegated role change atomically
+  ---
+  duration_ms: 4.384142
+  type: 'test'
+  ...
+# Subtest: full work staff can manage business, but cannot manage staff, roles, backups or integrations
+ok 54 - full work staff can manage business, but cannot manage staff, roles, backups or integrations
+  ---
+  duration_ms: 36.186195
+  type: 'test'
+  ...
+# Subtest: email onboarding is service-only, identity-bound, expiring, attempt-limited and single-use
+ok 55 - email onboarding is service-only, identity-bound, expiring, attempt-limited and single-use
+  ---
+  duration_ms: 26.732817
+  type: 'test'
+  ...
+# Subtest: staff removal is admin-only, atomic, preserves attribution and denies archived accounts even with old sessions
+ok 56 - staff removal is admin-only, atomic, preserves attribution and denies archived accounts even with old sessions
+  ---
+  duration_ms: 41.631598
+  type: 'test'
+  ...
+# Subtest: multi-product pricing and initial receipt are atomic, owned, confirmed, and editable without losing payment locks
+ok 57 - multi-product pricing and initial receipt are atomic, owned, confirmed, and editable without losing payment locks
+  ---
+  duration_ms: 56.388631
+  type: 'test'
+  ...
+# Subtest: trash is reversible, financial totals exclude inherited deletions, and legacy deleteOrder is never permanent
+ok 58 - trash is reversible, financial totals exclude inherited deletions, and legacy deleteOrder is never permanent
+  ---
+  duration_ms: 49.593683
+  type: 'test'
+  ...
+# Subtest: payment restore cannot overpay; currency stays locked while deleted payments could be restored
+ok 59 - payment restore cannot overpay; currency stays locked while deleted payments could be restored
+  ---
+  duration_ms: 19.942434
+  type: 'test'
+  ...
+# Subtest: purge requires admin, exact confirmation and trash state; parent purge removes descendants, never unrelated records
+ok 60 - purge requires admin, exact confirmation and trash state; parent purge removes descendants, never unrelated records
+  ---
+  duration_ms: 18.158039
+  type: 'test'
+  ...
+# Subtest: recycle permissions and safe audit deny hidden expenses, forged kinds, non-admin activity/purge and inactive accounts
+ok 61 - recycle permissions and safe audit deny hidden expenses, forged kinds, non-admin activity/purge and inactive accounts
+  ---
+  duration_ms: 37.417495
+  type: 'test'
+  ...
+# Subtest: trash preserves media; hidden paths are unavailable; purge checks archival and queues only unshared attachments
+ok 62 - trash preserves media; hidden paths are unavailable; purge checks archival and queues only unshared attachments
+  ---
+  duration_ms: 41.327394
+  type: 'test'
+  ...
+# Subtest: audit write failure rolls back trash/restore/purge and every descendant atomically
+ok 63 - audit write failure rolls back trash/restore/purge and every descendant atomically
+  ---
+  duration_ms: 33.298206
+  type: 'test'
+  ...
+# Subtest: independent item photos survive loading and staff edits; unconfirmed, foreign and legacy-client writes fail atomically
+ok 64 - independent item photos survive loading and staff edits; unconfirmed, foreign and legacy-client writes fail atomically
+  ---
+  duration_ms: 53.030171
+  type: 'test'
+  ...
+# Subtest: item image references stay protected in trash and shared records; purge queues only the final reference
+ok 65 - item image references stay protected in trash and shared records; purge queues only the final reference
+  ---
+  duration_ms: 34.78722
+  type: 'test'
+  ...
+# Subtest: settled-order image cleanup clears every product photo without deleting product details
+ok 66 - settled-order image cleanup clears every product photo without deleting product details
+  ---
+  duration_ms: 21.127555
+  type: 'test'
+  ...
+# Subtest: deleted staff usernames can be reused case-insensitively without reviving old identities or reassigning history
+ok 67 - deleted staff usernames can be reused case-insensitively without reviving old identities or reassigning history
+  ---
+  duration_ms: 12.952507
+  type: 'test'
+  ...
+# Subtest: staff-removal API denies staff, inactive admin and self; safely forwards only authorized requests to SQL
+ok 68 - staff-removal API denies staff, inactive admin and self; safely forwards only authorized requests to SQL
+  ---
+  duration_ms: 378.322061
+  type: 'test'
+  ...
+# Subtest: new staff accounts reuse deleted usernames with independent Auth emails; live conflicts and missing schema fail before provisioning
+ok 69 - new staff accounts reuse deleted usernames with independent Auth emails; live conflicts and missing schema fail before provisioning
+  ---
+  duration_ms: 518.216079
+  type: 'test'
+  ...
+# Subtest: deployment is optional and never makes a request without configuration
+ok 70 - deployment is optional and never makes a request without configuration
+  ---
+  duration_ms: 1.408331
+  type: 'test'
+  ...
+# Subtest: deployment validates hook origin/path before sending a private POST without redirects
+ok 71 - deployment validates hook origin/path before sending a private POST without redirects
+  ---
+  duration_ms: 19.122428
+  type: 'test'
+  ...
+# Subtest: deployment failures are honest and never echo server responses or hook secrets
+ok 72 - deployment failures are honest and never echo server responses or hook secrets
+  ---
+  duration_ms: 1.740669
+  type: 'test'
+  ...
+# Subtest: deployment automation gates migrations and deployment on trusted main validation
+ok 73 - deployment automation gates migrations and deployment on trusted main validation
+  ---
+  duration_ms: 14.008932
+  type: 'test'
+  ...
+# Subtest: currencies are isolated and expense subtracts only its own currency
+ok 74 - currencies are isolated and expense subtracts only its own currency
+  ---
+  duration_ms: 2.741634
+  type: 'test'
+  ...
+# Subtest: payments reject zero, NaN, overpayment and cancelled order
+ok 75 - payments reject zero, NaN, overpayment and cancelled order
+  ---
+  duration_ms: 0.934136
+  type: 'test'
+  ...
+# Subtest: settlement is atomic in local reducer and records user; no mutation of old data
+ok 76 - settlement is atomic in local reducer and records user; no mutation of old data
+  ---
+  duration_ms: 1.646235
+  type: 'test'
+  ...
+# Subtest: staff permission and safe department deletion
+ok 77 - staff permission and safe department deletion
+  ---
+  duration_ms: 0.714765
+  type: 'test'
+  ...
+# Subtest: batch update stays in the department, media deletion requires settlement
+ok 78 - batch update stays in the department, media deletion requires settlement
+  ---
+  duration_ms: 0.953126
+  type: 'test'
+  ...
+# Subtest: unknown cost is excluded and disclosed, not silently treated as zero
+ok 79 - unknown cost is excluded and disclosed, not silently treated as zero
+  ---
+  duration_ms: 0.306157
+  type: 'test'
+  ...
+# Subtest: invoice preserves currency and whatsapp normalizes Yemen phone
+ok 80 - invoice preserves currency and whatsapp normalizes Yemen phone
+  ---
+  duration_ms: 16.772892
+  type: 'test'
+  ...
+# Subtest: email proof uses random eight digits, preserves zeros, and binds digest to every proof field
+ok 81 - email proof uses random eight digits, preserves zeros, and binds digest to every proof field
+  ---
+  duration_ms: 1.940978
+  type: 'test'
+  ...
+# Subtest: full business access is a capability and does not mutate staff into system administrators
+ok 82 - full business access is a capability and does not mutate staff into system administrators
+  ---
+  duration_ms: 0.208369
+  type: 'test'
+  ...
+# Subtest: onboarding server never trusts a client destination to confirm, or returns/logs the secret code
+ok 83 - onboarding server never trusts a client destination to confirm, or returns/logs the secret code
+  ---
+  duration_ms: 1.164129
+  type: 'test'
+  ...
+# Subtest: authenticated email API contracts reject bypasses and SMTP failures and only confirm a consumed proof
+ok 84 - authenticated email API contracts reject bypasses and SMTP failures and only confirm a consumed proof
+  ---
+  duration_ms: 597.571863
+  type: 'test'
+  ...
+# Subtest: SMTP settings encrypt with randomized authenticated domain-separated encryption and normalized app password
+ok 85 - SMTP settings encrypt with randomized authenticated domain-separated encryption and normalized app password
+  ---
+  duration_ms: 4.130502
+  type: 'test'
+  ...
+# Subtest: only fixed mail providers are accepted; Gmail sender matches login, no arbitrary SMTP host/SSRF
+ok 86 - only fixed mail providers are accepted; Gmail sender matches login, no arbitrary SMTP host/SSRF
+  ---
+  duration_ms: 0.264451
+  type: 'test'
+  ...
+# Subtest: only system admins can save/test SMTP; password is never returned, kept on blank edit, failed test leaves old settings
+ok 87 - only system admins can save/test SMTP; password is never returned, kept on blank edit, failed test leaves old settings
+  ---
+  duration_ms: 447.366767
+  type: 'test'
+  ...
+# Subtest: FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
+ok 88 - FINAL-001 restore into absent backups root preserves permanent profiles and permissions but no bearer sessions; export never mutates source
+  ---
+  duration_ms: 8310.767708
+  type: 'test'
+  ...
+# Subtest: FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
+ok 89 - FINAL-001 preview endpoints are opt-in only and fail closed under Vercel/production
+  ---
+  duration_ms: 1.573967
+  type: 'test'
+  ...
+# Subtest: private intake Chromium 360/768/1280: per-product variants, real browser OCR, draft restore and reviewed upload
+ok 90 - private intake Chromium 360/768/1280: per-product variants, real browser OCR, draft restore and reviewed upload
+  ---
+  duration_ms: 13534.090574
+  type: 'test'
+  ...
+# Subtest: OCR rejects malformed amounts rather than truncating or stripping arbitrary commas
+ok 91 - OCR rejects malformed amounts rather than truncating or stripping arbitrary commas
+  ---
+  duration_ms: 6.417822
+  type: 'test'
+  ...
+# Subtest: OCR distinguishes explicit decimal commas from strict thousands grouping and Arabic digits
+ok 92 - OCR distinguishes explicit decimal commas from strict thousands grouping and Arabic digits
+  ---
+  duration_ms: 1.165491
+  type: 'test'
+  ...
+# Subtest: before/after evidence is scoped to each price, not a nearby price or another line
+ok 93 - before/after evidence is scoped to each price, not a nearby price or another line
+  ---
+  duration_ms: 0.614051
+  type: 'test'
+  ...
+# Subtest: invalid/out-of-range OCR confidence never promotes a reference price
+ok 94 - invalid/out-of-range OCR confidence never promotes a reference price
+  ---
+  duration_ms: 0.248826
+  type: 'test'
+  ...
+# Subtest: conflicting labels never promote a single candidate
+ok 95 - conflicting labels never promote a single candidate
+  ---
+  duration_ms: 0.280484
+  type: 'test'
+  ...
+# Subtest: OCR never treats SKU, quantity, discount or timestamp as a price
+ok 96 - OCR never treats SKU, quantity, discount or timestamp as a price
+  ---
+  duration_ms: 4.297472
+  type: 'test'
+  ...
+# Subtest: OCR preserves ambiguous multiple prices, low confidence and dollar currency for review
+ok 97 - OCR preserves ambiguous multiple prices, low confidence and dollar currency for review
+  ---
+  duration_ms: 3.696361
+  type: 'test'
+  ...
+# Subtest: OCR reference observations have provenance and never imply an approved invoice
+ok 98 - OCR reference observations have provenance and never imply an approved invoice
+  ---
+  duration_ms: 1.387525
+  type: 'test'
+  ...
+# Subtest: SHEIN URL identity accepts legitimate product IDs, rejects misleading hosts and protocols
+ok 99 - SHEIN URL identity accepts legitimate product IDs, rejects misleading hosts and protocols
+  ---
+  duration_ms: 0.794514
+  type: 'test'
+  ...
+# Subtest: OCR separates old prices on other lines and preserves decimal commas
+ok 100 - OCR separates old prices on other lines and preserves decimal commas
+  ---
+  duration_ms: 0.557527
+  type: 'test'
+  ...
+# Subtest: real SHEIN screenshot crop: both actual prices and selected variant, ambiguous price is never approved
+ok 101 - real SHEIN screenshot crop: both actual prices and selected variant, ambiguous price is never approved
+  ---
+  duration_ms: 1288.795577
+  type: 'test'
+  ...
+# Subtest: real single visible-price crop: exact GBP candidate, actual confidence retained, absent product fields never invented
+ok 102 - real single visible-price crop: exact GBP candidate, actual confidence retained, absent product fields never invented
+  ---
+  duration_ms: 634.29083
+  type: 'test'
+  ...
+# Subtest: invoice pages retain all 50 products once in stable order and never recalculate financial data
+ok 103 - invoice pages retain all 50 products once in stable order and never recalculate financial data
+  ---
+  duration_ms: 2.00127
+  type: 'test'
+  ...
+# Subtest: manual and legacy invoices do not invent item prices or reassign legacy images
+ok 104 - manual and legacy invoices do not invent item prices or reassign legacy images
+  ---
+  duration_ms: 0.26367
+  type: 'test'
+  ...
+# Subtest: invoice image names distinguish every page while keeping single-page filenames compatible
+ok 105 - invoice image names distinguish every page while keeping single-page filenames compatible
+  ---
+  duration_ms: 0.378606
+  type: 'test'
+  ...
+# Subtest: WhatsApp pages keep complete products without clipping long specifications
+ok 106 - WhatsApp pages keep complete products without clipping long specifications
+  ---
+  duration_ms: 0.307442
+  type: 'test'
+  ...
+# Subtest: original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+ok 107 - original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+  ---
+  duration_ms: 22.768916
+  type: 'test'
+  ...
+# Subtest: original compatibility: same-size brand mutation is flagged by hash
+ok 108 - original compatibility: same-size brand mutation is flagged by hash
+  ---
+  duration_ms: 3.133623
+  type: 'test'
+  ...
+# Subtest: original compatibility: missing assets and directory replacements cannot pass
+ok 109 - original compatibility: missing assets and directory replacements cannot pass
+  ---
+  duration_ms: 0.807837
+  type: 'test'
+  ...
+# Subtest: original compatibility: symlink parents cannot read outside the candidate root
+ok 110 - original compatibility: symlink parents cannot read outside the candidate root
+  ---
+  duration_ms: 1.057505
+  type: 'test'
+  ...
+# Subtest: original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+ok 111 - original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+  ---
+  duration_ms: 0.94463
+  type: 'test'
+  ...
+# Subtest: original compatibility: additions remain unassessed; checker never seals them silently
+ok 112 - original compatibility: additions remain unassessed; checker never seals them silently
+  ---
+  duration_ms: 1.056662
+  type: 'test'
+  ...
+# Subtest: original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+ok 113 - original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+  ---
+  duration_ms: 51.469314
+  type: 'test'
+  ...
+# Subtest: original contract: legacy image, null cost, invoice reference and input bytes preserved
+ok 114 - original contract: legacy image, null cost, invoice reference and input bytes preserved
+  ---
+  duration_ms: 0.772913
+  type: 'test'
+  ...
+# Subtest: original contract: individual images and long descriptions survive pagination without double charging
+ok 115 - original contract: individual images and long descriptions survive pagination without double charging
+  ---
+  duration_ms: 12.833643
+  type: 'test'
+  ...
+# Subtest: original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+ok 116 - original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+  ---
+  duration_ms: 0.973258
+  type: 'test'
+  ...
+# Subtest: original contract: public connection remains fail-closed and media deletion requires archive confirmation
+ok 117 - original contract: public connection remains fail-closed and media deletion requires archive confirmation
+  ---
+  duration_ms: 0.455893
+  type: 'test'
+  ...
+# Subtest: legacy archive commits reference then verifies exact read-back before purging only the Storage duplicate
+ok 118 - legacy archive commits reference then verifies exact read-back before purging only the Storage duplicate
+  ---
+  duration_ms: 55.181956
+  type: 'test'
+  ...
+# Subtest: legacy getFile-fails failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 119 - legacy getFile-fails failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 6.045202
+  type: 'test'
+  ...
+# Subtest: legacy unsafe failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 120 - legacy unsafe failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 4.345584
+  type: 'test'
+  ...
+# Subtest: legacy size failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 121 - legacy size failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.61375
+  type: 'test'
+  ...
+# Subtest: legacy mismatch failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 122 - legacy mismatch failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 3.165683
+  type: 'test'
+  ...
+# Subtest: legacy oversize failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 123 - legacy oversize failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.743604
+  type: 'test'
+  ...
+# Subtest: legacy short failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 124 - legacy short failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 1.751376
+  type: 'test'
+  ...
+# Subtest: legacy http failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 125 - legacy http failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.064631
+  type: 'test'
+  ...
+# Subtest: legacy throw failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 126 - legacy throw failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.083001
+  type: 'test'
+  ...
+# Subtest: legacy GC needs archive, matching original bot, readable local bytes and no live OR trashed references
+ok 127 - legacy GC needs archive, matching original bot, readable local bytes and no live OR trashed references
+  ---
+  duration_ms: 1.76735
+  type: 'test'
+  ...
+# Subtest: legacy archive cannot purge when recording the confirmed reference or removing Storage fails
+ok 128 - legacy archive cannot purge when recording the confirmed reference or removing Storage fails
+  ---
+  duration_ms: 1.035243
+  type: 'test'
+  ...
+# Subtest: verification errors are bounded and never leak bot URLs or tokens
+ok 129 - verification errors are bounded and never leak bot URLs or tokens
+  ---
+  duration_ms: 0.953865
+  type: 'test'
+  ...
+# Subtest: proof read-back uses committed references with original-bot binding and exact byte comparison
+ok 130 - proof read-back uses committed references with original-bot binding and exact byte comparison
+  ---
+  duration_ms: 4.873716
+  type: 'test'
+  ...
+# Subtest: a fresh workspace has no business records, no staff, and zero totals in every currency
+ok 131 - a fresh workspace has no business records, no staff, and zero totals in every currency
+  ---
+  duration_ms: 1.737952
+  type: 'test'
+  ...
+# Subtest: existing sample storage is replaced once without touching authentication or other apps
+ok 132 - existing sample storage is replaced once without touching authentication or other apps
+  ---
+  duration_ms: 0.652613
+  type: 'test'
+  ...
+# Subtest: owner-entered records remain after reload and are never reseeded
+ok 133 - owner-entered records remain after reload and are never reseeded
+  ---
+  duration_ms: 1.674557
+  type: 'test'
+  ...
+# Subtest: new workspace objects never mutate an existing owner workspace
+ok 134 - new workspace objects never mutate an existing owner workspace
+  ---
+  duration_ms: 0.341428
+  type: 'test'
+  ...
+# Subtest: the first user order receives number 1001, not a seeded invoice number
+ok 135 - the first user order receives number 1001, not a seeded invoice number
+  ---
+  duration_ms: 0.485702
+  type: 'test'
+  ...
+# Subtest: unreadable or invalid owner storage is never overwritten or removed
+ok 136 - unreadable or invalid owner storage is never overwritten or removed
+  ---
+  duration_ms: 0.557765
+  type: 'test'
+  ...
+# Subtest: local saves fail visibly on quota errors and retain the previous stored data
+ok 137 - local saves fail visibly on quota errors and retain the previous stored data
+  ---
+  duration_ms: 0.862717
+  type: 'test'
+  ...
+# Subtest: media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+ok 138 - media deletion requires a positively confirmed archive, never missing metadata or lookup failure
+  ---
+  duration_ms: 0.926758
+  type: 'test'
+  ...
+# Subtest: all actual migrations run once, keep records on update, protect history, and roll back failed SQL and ledger atomically
+ok 139 - all actual migrations run once, keep records on update, protect history, and roll back failed SQL and ledger atomically
+  ---
+  duration_ms: 2942.956081
+  type: 'test'
+  ...
+# Subtest: existing manually applied prefix needs explicit baseline, then only remaining SQL runs
+ok 140 - existing manually applied prefix needs explicit baseline, then only remaining SQL runs
+  ---
+  duration_ms: 2021.796243
+  type: 'test'
+  ...
+# Subtest: destination requires explicit matching host, verified TLS and backup confirmation
+ok 141 - destination requires explicit matching host, verified TLS and backup confirmation
+  ---
+  duration_ms: 1.392861
+  type: 'test'
+  ...
+# Subtest: both workflows retain encrypted backup before migration and stop the deploy on failure
+ok 142 - both workflows retain encrypted backup before migration and stop the deploy on failure
+  ---
+  duration_ms: 99.003068
+  type: 'test'
+  ...
+# Subtest: configuration errors identify the missing field without echoing private connection values
+ok 143 - configuration errors identify the missing field without echoing private connection values
+  ---
+  duration_ms: 1.0244
+  type: 'test'
+  ...
+# Subtest: 011 releases already-deleted usernames on upgrade without touching Auth users or historical profiles
+ok 144 - 011 releases already-deleted usernames on upgrade without touching Auth users or historical profiles
+  ---
+  duration_ms: 2112.735503
+  type: 'test'
+  ...
+# Subtest: customer images require a confirmed current-bot archive image, keep response private and bound Telegram output
+ok 145 - customer images require a confirmed current-bot archive image, keep response private and bound Telegram output
+  ---
+  duration_ms: 43.238856
+  type: 'test'
+  ...
+# Subtest: proof archive writes no reference before Telegram confirmation and exact retry reuses the original bytes
+ok 146 - proof archive writes no reference before Telegram confirmation and exact retry reuses the original bytes
+  ---
+  duration_ms: 129.397492
+  type: 'test'
+  ...
+# Subtest: private invoice Chromium360/768/1280: adjacent image/variant/discount, scoped wallet, actual proof bytes then unconfirmed transfer
+ok 147 - private invoice Chromium360/768/1280: adjacent image/variant/discount, scoped wallet, actual proof bytes then unconfirmed transfer
+  ---
+  duration_ms: 2570.843881
+  type: 'test'
+  ...
+# Subtest: daily Chromium360/768/1280: durable reserve -> refreshed ownership -> confirmed purchase -> cross-customer supplier coupon -> advisor -> safe copying
+ok 148 - daily Chromium360/768/1280: durable reserve -> refreshed ownership -> confirmed purchase -> cross-customer supplier coupon -> advisor -> safe copying
+  ---
+  duration_ms: 42005.465868
+  type: 'test'
+  ...
+# Subtest: daily HTTP: scoped admin reads, CSRF/origin checks, exact batch atomicity, retry deduplication, no customer access to supplier/advisor data
+ok 149 - daily HTTP: scoped admin reads, CSRF/origin checks, exact batch atomicity, retry deduplication, no customer access to supplier/advisor data
+  ---
+  duration_ms: 3266.963732
+  type: 'test'
+  ...
+# Subtest: daily supplier batch: multi-owner exact coupon/shared allocation, product-only purchase requirement, no invoice rewrites, atomic rejection
+ok 150 - daily supplier batch: multi-owner exact coupon/shared allocation, product-only purchase requirement, no invoice rewrites, atomic rejection
+  ---
+  duration_ms: 13.063581
+  type: 'test'
+  ...
+# Subtest: advisor uses real cohorts, isolates currencies, exposes unknown cost and signed losses; pure read, no marketing/finance actions
+ok 151 - advisor uses real cohorts, isolates currencies, exposes unknown cost and signed losses; pure read, no marketing/finance actions
+  ---
+  duration_ms: 5.042356
+  type: 'test'
+  ...
+# Subtest: manual assistant progress/edit/remove persist in existing flow without declaring a supplier purchase
+ok 152 - manual assistant progress/edit/remove persist in existing flow without declaring a supplier purchase
+  ---
+  duration_ms: 1.946384
+  type: 'test'
+  ...
+# Subtest: A2 scenario is scoped and read-only with explicit unknown-cost fallback
+ok 153 - A2 scenario is scoped and read-only with explicit unknown-cost fallback
+  ---
+  duration_ms: 6.238452
+  type: 'test'
+  ...
+# Subtest: advisor legacy cohort counts confirmed original receipts without fabricating approval, fulfillment or profit; cancelled orders excluded
+ok 154 - advisor legacy cohort counts confirmed original receipts without fabricating approval, fulfillment or profit; cancelled orders excluded
+  ---
+  duration_ms: 1.515095
+  type: 'test'
+  ...
+# Subtest: A2 safe discount cannot round above break-even for small margins
+ok 155 - A2 safe discount cannot round above break-even for small margins
+  ---
+  duration_ms: 10.149795
+  type: 'test'
+  ...
+# Subtest: advisor and batch cannot treat stale original-table pricing as reconciled evidence
+ok 156 - advisor and batch cannot treat stale original-table pricing as reconciled evidence
+  ---
+  duration_ms: 2.316927
+  type: 'test'
+  ...
+# Subtest: extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+ok 157 - extended financial transactions: excess liability, scoped wallet, approved FX, supplier settlement and A3–A5 scheduling
+  ---
+  duration_ms: 3832.779728
+  type: 'test'
+  ...
+# Subtest: customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+ok 158 - customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration
+  ---
+  duration_ms: 4052.84731
+  type: 'test'
+  ...
+# Subtest: Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+ok 159 - Chrome MV3 popup permission gate and real imported-engine endpoint: exact retry is idempotent and changed payload/origin rejected (not installation)
+  ---
+  duration_ms: 42.723436
+  type: 'test'
+  ...
+# Subtest: portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+ok 160 - portable backup restores a new database with immutable IDs, byte-exact image and no sessions/grants; existing output is refused
+  ---
+  duration_ms: 6556.687713
+  type: 'test'
+  ...
+# Subtest: large per-product quantities convert progressively within original order bounds, preserving size/color metadata
+ok 161 - large per-product quantities convert progressively within original order bounds, preserving size/color metadata
+  ---
+  duration_ms: 86.859677
+  type: 'test'
+  ...
+# Subtest: tracking and fee fulfilment are explicit; shipping is not a purchased product or automatically recognized revenue
+ok 162 - tracking and fee fulfilment are explicit; shipping is not a purchased product or automatically recognized revenue
+  ---
+  duration_ms: 6.453367
+  type: 'test'
+  ...
+# Subtest: imported engines + durable transactional HTTP: invoice, transfer, purchase, delivery, return, permissions and pairing
+ok 163 - imported engines + durable transactional HTTP: invoice, transfer, purchase, delivery, return, permissions and pairing
+  ---
+  duration_ms: 3690.952669
+  type: 'test'
+  ...
+# Subtest: original admin Chromium360: all released interfaces are reachable without preview login
+ok 164 - original admin Chromium360: all released interfaces are reachable without preview login
+  ---
+  duration_ms: 12440.75465
+  type: 'test'
+  ...
+# Subtest: original admin Chromium1280: all released interfaces are reachable without preview login
+ok 165 - original admin Chromium1280: all released interfaces are reachable without preview login
+  ---
+  duration_ms: 14077.271279
+  type: 'test'
+  ...
+# Subtest: canonical reads preserve existing identities and archive; no preview seeds or invented approvals, stable line IDs
+ok 166 - canonical reads preserve existing identities and archive; no preview seeds or invented approvals, stable line IDs
+  ---
+  duration_ms: 3113.426026
+  type: 'test'
+  ...
+# Subtest: canonical write updates only the selected original row and persists metadata without a copied business dataset
+ok 167 - canonical write updates only the selected original row and persists metadata without a copied business dataset
+  ---
+  duration_ms: 1998.836309
+  type: 'test'
+  ...
+# Subtest: incompatible financial projection rolls back earlier row changes and metadata, rather than bypassing legacy checks
+ok 168 - incompatible financial projection rolls back earlier row changes and metadata, rather than bypassing legacy checks
+  ---
+  duration_ms: 2163.816322
+  type: 'test'
+  ...
+# Subtest: new original orders use the real identity sequence, not max+1, and survive fresh canonical hydration
+ok 169 - new original orders use the real identity sequence, not max+1, and survive fresh canonical hydration
+  ---
+  duration_ms: 2259.134399
+  type: 'test'
+  ...
+# Subtest: external original-table edits change revision and are flagged for review instead of overwritten
+ok 170 - external original-table edits change revision and are flagged for review instead of overwritten
+  ---
+  duration_ms: 1906.158625
+  type: 'test'
+  ...
+# Subtest: removing historical rows and changing historical payments is refused atomically; revoked profile cannot use stale rights
+ok 171 - removing historical rows and changing historical payments is refused atomically; revoked profile cannot use stale rights
+  ---
+  duration_ms: 1904.030046
+  type: 'test'
+  ...
+# Subtest: read-only hydration never treats a stored workspace dataset as authoritative
+ok 172 - read-only hydration never treats a stored workspace dataset as authoritative
+  ---
+  duration_ms: 1.124952
+  type: 'test'
+  ...
+# Subtest: additive private migration preserves every original row, rejects replacement and keeps browser roles out
+ok 173 - additive private migration preserves every original row, rejects replacement and keeps browser roles out
+  ---
+  duration_ms: 1923.203456
+  type: 'test'
+  ...
+# Subtest: unchanged original SQL schema rejects net discounts on gross per-item lines and zero totals; never disable those checks to activate engines
+ok 174 - unchanged original SQL schema rejects net discounts on gross per-item lines and zero totals; never disable those checks to activate engines
+  ---
+  duration_ms: 1861.328084
+  type: 'test'
+  ...
+# Subtest: approved net invoice preserves original gross checks, drives original load_app and caps original payments
+ok 175 - approved net invoice preserves original gross checks, drives original load_app and caps original payments
+  ---
+  duration_ms: 1904.946585
+  type: 'test'
+  ...
+# Subtest: zero approval keeps positive original gross and item-sum constraints; existing receipts block discount below paid
+ok 176 - zero approval keeps positive original gross and item-sum constraints; existing receipts block discount below paid
+  ---
+  duration_ms: 1895.367955
+  type: 'test'
+  ...
+# Subtest: Telegram confirms exact original bytes and separate derivative before adoption; durable retries do not resend
+ok 177 - Telegram confirms exact original bytes and separate derivative before adoption; durable retries do not resend
+  ---
+  duration_ms: 1950.363488
+  type: 'test'
+  ...
+# Subtest: per-item discount freezes net line allocations without rewriting gross unit prices; excess is a separate liability
+ok 178 - per-item discount freezes net line allocations without rewriting gross unit prices; excess is a separate liability
+  ---
+  duration_ms: 1982.551936
+  type: 'test'
+  ...
+# Subtest: original canonical pricing integrates product-then-invoice discounts, excludes shipping, and freezes all policies
+ok 179 - original canonical pricing integrates product-then-invoice discounts, excludes shipping, and freezes all policies
+  ---
+  duration_ms: 2126.738577
+  type: 'test'
+  ...
+# Subtest: public supplier image uses scoped intake, confirms original/display in existing Telegram before byte cleanup, never replaces a customer image
+ok 180 - public supplier image uses scoped intake, confirms original/display in existing Telegram before byte cleanup, never replaces a customer image
+  ---
+  duration_ms: 2007.126424
+  type: 'test'
+  ...
+# Subtest: production configuration accepts only original project and strict TLS-compatible URLs
+ok 181 - production configuration accepts only original project and strict TLS-compatible URLs
+  ---
+  duration_ms: 2.305696
+  type: 'test'
+  ...
+# Subtest: pooled adapter never runs DDL on construction and pins transaction-local settings, rollback and release
+ok 182 - pooled adapter never runs DDL on construction and pins transaction-local settings, rollback and release
+  ---
+  duration_ms: 2666.161524
+  type: 'test'
+  ...
+# Subtest: pool discards poisoned connection if rollback fails, preserving original error
+ok 183 - pool discards poisoned connection if rollback fails, preserving original error
+  ---
+  duration_ms: 1.970647
+  type: 'test'
+  ...
+# Subtest: auth primitive rejects local preview cookies without contacting Supabase
+ok 184 - auth primitive rejects local preview cookies without contacting Supabase
+  ---
+  duration_ms: 20.297449
+  type: 'test'
+  ...
+# Subtest: original 001-011 sources reconstruct the read-only public schema catalog fingerprint exactly
+ok 185 - original 001-011 sources reconstruct the read-only public schema catalog fingerprint exactly
+  ---
+  duration_ms: 2161.123814
+  type: 'test'
+  ...
+# Subtest: backup verifier rejects output outside new local recovery directory before reading private data
+ok 186 - backup verifier rejects output outside new local recovery directory before reading private data
+  ---
+  duration_ms: 1.841378
+  type: 'test'
+  ...
+# Subtest: existing Vercel Postgres integration is reused while sslmode never overrides verified TLS
+ok 187 - existing Vercel Postgres integration is reused while sslmode never overrides verified TLS
+  ---
+  duration_ms: 0.987973
+  type: 'test'
+  ...
+# Subtest: existing Supabase pooler tracking is discarded, TLS overrides remain forbidden and only validated original candidates are selected
+ok 188 - existing Supabase pooler tracking is discarded, TLS overrides remain forbidden and only validated original candidates are selected
+  ---
+  duration_ms: 0.545092
+  type: 'test'
+  ...
+# Subtest: official Supabase production trust anchors are valid self-signed CA certificates
+ok 189 - official Supabase production trust anchors are valid self-signed CA certificates
+  ---
+  duration_ms: 5.106708
+  type: 'test'
+  ...
+# Subtest: production companion uses a fresh original bearer per call and never preview cookies or upload replacement
+ok 190 - production companion uses a fresh original bearer per call and never preview cookies or upload replacement
+  ---
+  duration_ms: 30.713623
+  type: 'test'
+  ...
+# Subtest: production companion rejects no-session, unconfirmed, and failed responses without retries/fallback
+ok 191 - production companion rejects no-session, unconfirmed, and failed responses without retries/fallback
+  ---
+  duration_ms: 1.822546
+  type: 'test'
+  ...
+# Subtest: production routes never accept preview sessions or expose preview workspace, recovery, uploads and staff credentials
+ok 192 - production routes never accept preview sessions or expose preview workspace, recovery, uploads and staff credentials
+  ---
+  duration_ms: 76.789872
+  type: 'test'
+  ...
+# Subtest: real screenshot -> private intake -> reviewed product/invoice discounts -> partial collections -> exact purchase -> tracking/partial delivery/net return/advisor
+ok 193 - real screenshot -> private intake -> reviewed product/invoice discounts -> partial collections -> exact purchase -> tracking/partial delivery/net return/advisor
+  ---
+  duration_ms: 5304.926364
+  type: 'test'
+  ...
+# Subtest: operations 360px: original actions, order sections, customer directory and responsive navigation
+ok 194 - operations 360px: original actions, order sections, customer directory and responsive navigation
+  ---
+  duration_ms: 9245.80119
+  type: 'test'
+  ...
+# Subtest: operations 1280px: original actions, order sections, customer directory and responsive navigation
+ok 195 - operations 1280px: original actions, order sections, customer directory and responsive navigation
+  ---
+  duration_ms: 7661.336683
+  type: 'test'
+  ...
+# Subtest: operations: confirmed adapter actions, safe retry key, frozen fields after uncertain response and read-only advisor
+ok 196 - operations: confirmed adapter actions, safe retry key, frozen fields after uncertain response and read-only advisor
+  ---
+  duration_ms: 7508.116964
+  type: 'test'
+  ...
+# Subtest: operations: load errors, stale section responses and existing permission-gated entry points
+ok 197 - operations: load errors, stale section responses and existing permission-gated entry points
+  ---
+  duration_ms: 1805.412697
+  type: 'test'
+  ...
+# Subtest: item pricing uses integer cents, free-text optional specifications, and manual pricing omits unit prices
+ok 198 - item pricing uses integer cents, free-text optional specifications, and manual pricing omits unit prices
+  ---
+  duration_ms: 1.463478
+  type: 'test'
+  ...
+# Subtest: invoice text and CSV product descriptions retain all lines, quantities and chosen pricing mode
+ok 199 - invoice text and CSV product descriptions retain all lines, quantities and chosen pricing mode
+  ---
+  duration_ms: 14.730646
+  type: 'test'
+  ...
+# Subtest: item photos retain canonical paths, never signed URLs or draft blobs
+ok 200 - item photos retain canonical paths, never signed URLs or draft blobs
+  ---
+  duration_ms: 0.777689
+  type: 'test'
+  ...
+# Subtest: original orders Chromium360: search/date/reset/pagination work without backend calls
+ok 201 - original orders Chromium360: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3353.203436
+  type: 'test'
+  ...
+# Subtest: original orders Chromium1280: search/date/reset/pagination work without backend calls
+ok 202 - original orders Chromium1280: search/date/reset/pagination work without backend calls
+  ---
+  duration_ms: 3768.184574
+  type: 'test'
+  ...
+# Subtest: order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+ok 203 - order search normalizes Arabic/Persian digits, vowel marks and invoice prefix without rewriting input
+  ---
+  duration_ms: 1.290825
+  type: 'test'
+  ...
+# Subtest: invoice reference, Arabic names, telephone and product details are searchable together
+ok 204 - invoice reference, Arabic names, telephone and product details are searchable together
+  ---
+  duration_ms: 2.907968
+  type: 'test'
+  ...
+# Subtest: matching does not index supplier cost or staff metadata
+ok 205 - matching does not index supplier cost or staff metadata
+  ---
+  duration_ms: 0.757365
+  type: 'test'
+  ...
+# Subtest: Aden calendar day boundaries are inclusive regardless of UTC day
+ok 206 - Aden calendar day boundaries are inclusive regardless of UTC day
+  ---
+  duration_ms: 15.534535
+  type: 'test'
+  ...
+# Subtest: invalid or reversed dates report an actionable error instead of showing unfiltered records
+ok 207 - invalid or reversed dates report an actionable error instead of showing unfiltered records
+  ---
+  duration_ms: 0.595641
+  type: 'test'
+  ...
+# Subtest: department, status and partial-payment filters compose without changing financial values
+ok 208 - department, status and partial-payment filters compose without changing financial values
+  ---
+  duration_ms: 1.661605
+  type: 'test'
+  ...
+# Subtest: date and number sorting use copies, retain all currencies and never mutate inputs
+ok 209 - date and number sorting use copies, retain all currencies and never mutate inputs
+  ---
+  duration_ms: 1.083841
+  type: 'test'
+  ...
+# Subtest: missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+ok 210 - missing customers and invalid historical dates cannot crash search or reorder valid dates ahead incorrectly
+  ---
+  duration_ms: 0.593948
+  type: 'test'
+  ...
+# Subtest: Order selection, Arabic search, financial review and attachment isolation
+ok 211 - Order selection, Arabic search, financial review and attachment isolation
+  ---
+  duration_ms: 18602.758186
+  type: 'test'
+  ...
+# Subtest: purchase projection groups exact variants across customers without merging ownership or payments
+ok 212 - purchase projection groups exact variants across customers without merging ownership or payments
+  ---
+  duration_ms: 5.079259
+  type: 'test'
+  ...
+# Subtest: incomplete/ambiguous variant identity never auto-merges similar names or SKU from unknown suppliers
+ok 213 - incomplete/ambiguous variant identity never auto-merges similar names or SKU from unknown suppliers
+  ---
+  duration_ms: 0.423016
+  type: 'test'
+  ...
+# Subtest: recovery OTP normalizes Arabic/Persian digits without stripping leading zeroes
+ok 214 - recovery OTP normalizes Arabic/Persian digits without stripping leading zeroes
+  ---
+  duration_ms: 1.006547
+  type: 'test'
+  ...
+# Subtest: recovery requests use the system mail endpoint, normalize email and surface configuration/rate errors
+ok 215 - recovery requests use the system mail endpoint, normalize email and surface configuration/rate errors
+  ---
+  duration_ms: 23.047502
+  type: 'test'
+  ...
+# Subtest: only native recovery OTP with matching identity advances; expired or mismatched code does not
+ok 216 - only native recovery OTP with matching identity advances; expired or mismatched code does not
+  ---
+  duration_ms: 0.625386
+  type: 'test'
+  ...
+# Subtest: password failure is retryable; failed logout does not hide a successful password save
+ok 217 - password failure is retryable; failed logout does not hide a successful password save
+  ---
+  duration_ms: 0.463665
+  type: 'test'
+  ...
+# Subtest: OTP page never persists recovery secrets or generates its own code, and template includes provider token
+ok 218 - OTP page never persists recovery secrets or generates its own code, and template includes provider token
+  ---
+  duration_ms: 0.575151
+  type: 'test'
+  ...
+# Subtest: signed media links bind a path/user/expiry without exposing Telegram tokens
+ok 219 - signed media links bind a path/user/expiry without exposing Telegram tokens
+  ---
+  duration_ms: 3.194405
+  type: 'test'
+  ...
+# Subtest: new uploads never write to Supabase Storage and require a Telegram document reference
+ok 220 - new uploads never write to Supabase Storage and require a Telegram document reference
+  ---
+  duration_ms: 0.710001
+  type: 'test'
+  ...
+# Subtest: encrypted text-only snapshot restores into a different empty database atomically, retaining currencies, Telegram references and historical names
+ok 221 - encrypted text-only snapshot restores into a different empty database atomically, retaining currencies, Telegram references and historical names
+  ---
+  duration_ms: 5205.848952
+  type: 'test'
+  ...
+# Subtest: scheduled portable recovery only reports confirmed delivery and never leaks passwords
+ok 222 - scheduled portable recovery only reports confirmed delivery and never leaks passwords
+  ---
+  duration_ms: 22.67558
+  type: 'test'
+  ...
+# Subtest: recycle API fails closed on missing migration, validates kind/confirmation and enforces privileges before writes
+ok 223 - recycle API fails closed on missing migration, validates kind/confirmation and enforces privileges before writes
+  ---
+  duration_ms: 7398.229366
+  type: 'test'
+  ...
+# Subtest: 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+ok 224 - 50 short products yield five pages without changing totals, zero prices, pictures or manual pricing
+  ---
+  duration_ms: 13.845071
+  type: 'test'
+  ...
+# Subtest: customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+ok 225 - customer statements include all 50 orders once, sorted, with exact per-order payments and grand totals
+  ---
+  duration_ms: 3.217454
+  type: 'test'
+  ...
+# Subtest: statements separate currencies and customers and explicitly exclude cancelled orders
+ok 226 - statements separate currencies and customers and explicitly exclude cancelled orders
+  ---
+  duration_ms: 0.452766
+  type: 'test'
+  ...
+# Subtest: long free text becomes labelled continuation rows, preserving every character and charging each line once
+ok 227 - long free text becomes labelled continuation rows, preserving every character and charging each line once
+  ---
+  duration_ms: 4.128199
+  type: 'test'
+  ...
+# Subtest: optional order-level notes and the legacy image survive without assigning them to arbitrary products
+ok 228 - optional order-level notes and the legacy image survive without assigning them to arbitrary products
+  ---
+  duration_ms: 0.333322
+  type: 'test'
+  ...
+# Subtest: statement money is added in integer cents instead of accumulating fractional errors
+ok 229 - statement money is added in integer cents instead of accumulating fractional errors
+  ---
+  duration_ms: 0.343018
+  type: 'test'
+  ...
+# Subtest: continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+ok 230 - continuations preserve Arabic diacritics and whole emoji, and newline-heavy notes do not create giant rows
+  ---
+  duration_ms: 2.998815
+  type: 'test'
+  ...
+# Subtest: owner setup creates confirmed Auth and admin profile without saving a password to profile
+ok 231 - owner setup creates confirmed Auth and admin profile without saving a password to profile
+  ---
+  duration_ms: 2.406442
+  type: 'test'
+  ...
+# Subtest: existing owner or inaccessible schema never creates or changes a user
+ok 232 - existing owner or inaccessible schema never creates or changes a user
+  ---
+  duration_ms: 0.857195
+  type: 'test'
+  ...
+# Subtest: only a verified, confirmed existing Auth account can be completed; no password reset
+ok 233 - only a verified, confirmed existing Auth account can be completed; no password reset
+  ---
+  duration_ms: 0.692479
+  type: 'test'
+  ...
+# Subtest: profile insert failure and a newly detected owner fail closed without deleting Auth
+ok 234 - profile insert failure and a newly detected owner fail closed without deleting Auth
+  ---
+  duration_ms: 0.486572
+  type: 'test'
+  ...
+# Subtest: invalid inputs/configuration are rejected before any connection
+ok 235 - invalid inputs/configuration are rejected before any connection
+  ---
+  duration_ms: 0.837467
+  type: 'test'
+  ...
+# Subtest: CONNECT popup browser: local import, review, retry persistence, unsafe file rejection, delete, no supplier requests
+ok 236 - CONNECT popup browser: local import, review, retry persistence, unsafe file rejection, delete, no supplier requests
+  ---
+  duration_ms: 1814.383368
+  type: 'test'
+  ...
+# Subtest: CONNECT plan is admin-only, eligible only, canonical, stable, private and read-only
+ok 237 - CONNECT plan is admin-only, eligible only, canonical, stable, private and read-only
+  ---
+  duration_ms: 8.26505
+  type: 'test'
+  ...
+# Subtest: CONNECT import rejects unsafe payloads/links/duplicates, preserves retries without claiming external success
+ok 238 - CONNECT import rejects unsafe payloads/links/duplicates, preserves retries without claiming external success
+  ---
+  duration_ms: 1.550359
+  type: 'test'
+  ...
+# Subtest: extension grant and payload reject nonfinite time, nested secrets and malformed financial values
+ok 239 - extension grant and payload reject nonfinite time, nested secrets and malformed financial values
+  ---
+  duration_ms: 1.287105
+  type: 'test'
+  ...
+# Subtest: CONNECT real HTTP requires original active admin and returns no-store plan without mutation
+ok 240 - CONNECT real HTTP requires original active admin and returns no-store plan without mutation
+  ---
+  duration_ms: 3180.135153
+  type: 'test'
+  ...
+# Subtest: Chromium360/768/1280: save one-time policy -> automatic new-item suggestion -> explicit review -> searchable library -> persisted purchase journey -> opt-in notifications; no financial auto-approval
+ok 241 - Chromium360/768/1280: save one-time policy -> automatic new-item suggestion -> explicit review -> searchable library -> persisted purchase journey -> opt-in notifications; no financial auto-approval
+  ---
+  duration_ms: 10792.039654
+  type: 'test'
+  ...
+# Subtest: SHEIN public metadata: exact unambiguous observation, category and CDN reference; no ambiguous price or related-item guessing
+ok 242 - SHEIN public metadata: exact unambiguous observation, category and CDN reference; no ambiguous price or related-item guessing
+  ---
+  duration_ms: 5.277089
+  type: 'test'
+  ...
+# Subtest: public link/image SSRF, redirect, MIME and bounded body controls fail closed; blocked SHEIN remains honest
+ok 243 - public link/image SSRF, redirect, MIME and bounded body controls fail closed; blocked SHEIN remains honest
+  ---
+  duration_ms: 31.573454
+  type: 'test'
+  ...
+# Subtest: exact smart pricing: markup vs margin, exchange, upward increments, minimum profit, unknown rates and precision
+ok 244 - exact smart pricing: markup vs margin, exchange, upward increments, minimum profit, unknown rates and precision
+  ---
+  duration_ms: 1.362318
+  type: 'test'
+  ...
+# Subtest: library matches normalize product identity, preserve variants and require review even with exact hashes
+ok 245 - library matches normalize product identity, preserve variants and require review even with exact hashes
+  ---
+  duration_ms: 0.758746
+  type: 'test'
+  ...
+# Subtest: actual authenticated HTTP: prospective policy versions/overrides, intake suggestions, no invoice mutation, cursor persisted separately, customer-safe factual answers and durable notification outbox
+ok 246 - actual authenticated HTTP: prospective policy versions/overrides, intake suggestions, no invoice mutation, cursor persisted separately, customer-safe factual answers and durable notification outbox
+  ---
+  duration_ms: 3405.625921
+  type: 'test'
+  ...
+# Subtest: username authentication resolves current real email for admins and real-email staff
+ok 247 - username authentication resolves current real email for admins and real-email staff
+  ---
+  duration_ms: 1.776022
+  type: 'test'
+  ...
+# Subtest: legacy technical username accounts still use their actual Auth identity
+ok 248 - legacy technical username accounts still use their actual Auth identity
+  ---
+  duration_ms: 0.240132
+  type: 'test'
+  ...
+# Subtest: unknown, inactive, wrong password and mismatched identity never get a session
+ok 249 - unknown, inactive, wrong password and mismatched identity never get a session
+  ---
+  duration_ms: 0.643732
+  type: 'test'
+  ...
+# Subtest: missing or partial connection always blocks the workspace; no local fallback
+ok 250 - missing or partial connection always blocks the workspace; no local fallback
+  ---
+  duration_ms: 0.984069
+  type: 'test'
+  ...
+# Subtest: HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+ok 251 - HTTP project origins and publishable/legacy anon keys work with whitespace trimmed
+  ---
+  duration_ms: 0.999692
+  type: 'test'
+  ...
+# Subtest: PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+ok 252 - PostgreSQL and malformed URLs produce safe actionable errors, never a client construction crash
+  ---
+  duration_ms: 0.456841
+  type: 'test'
+  ...
+# Subtest: privileged keys and pasted connection strings cannot activate the browser workspace
+ok 253 - privileged keys and pasted connection strings cannot activate the browser workspace
+  ---
+  duration_ms: 0.382384
+  type: 'test'
+  ...
+# Subtest: system recovery emails contain native OTP not links; reject missing config and hide account existence
+ok 254 - system recovery emails contain native OTP not links; reject missing config and hide account existence
+  ---
+  duration_ms: 421.988048
+  type: 'test'
+  ...
+# Subtest: invoice greeting opens the customer number with personalized text without claiming delivery
+ok 255 - invoice greeting opens the customer number with personalized text without claiming delivery
+  ---
+  duration_ms: 0.524907
+  type: 'test'
+  ...
+# Subtest: saved Telegram credentials are authenticated encrypted with randomized ciphertext
+ok 256 - saved Telegram credentials are authenticated encrypted with randomized ciphertext
+  ---
+  duration_ms: 3.840625
+  type: 'test'
+  ...
+# Subtest: bot tokens and destination IDs are validated without leaking their values
+ok 257 - bot tokens and destination IDs are validated without leaking their values
+  ---
+  duration_ms: 0.357844
+  type: 'test'
+  ...
+# Subtest: testing a bot requires both bot authentication and confirmed test-message delivery
+ok 258 - testing a bot requires both bot authentication and confirmed test-message delivery
+  ---
+  duration_ms: 25.848823
+  type: 'test'
+  ...
+# Subtest: Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+ok 259 - Telegram rejects network/HTML/API failures with sanitized errors and never claims successful delivery
+  ---
+  duration_ms: 1.774173
+  type: 'test'
+  ...
+# Subtest: daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+ok 260 - daily backup can obtain the saved bot securely without duplicate Telegram repository secrets
+  ---
+  duration_ms: 2.786827
+  type: 'test'
+  ...
+# Subtest: UI patch: delayed proposals preserve price/currency edits, retry and persisted review; batches respect roles/preview
+ok 261 - UI patch: delayed proposals preserve price/currency edits, retry and persisted review; batches respect roles/preview
+  ---
+  duration_ms: 5587.785563
+  type: 'test'
+  ...
+# Subtest: A0 — metric dictionary and data quality
+    # Subtest: defines every metric with a source
+    ok 1 - defines every metric with a source
+      ---
+      duration_ms: 0.812485
+      type: 'test'
+      ...
+    # Subtest: rejects an unknown metric
+    ok 2 - rejects an unknown metric
+      ---
+      duration_ms: 0.497511
+      type: 'test'
+      ...
+    # Subtest: marks unknown cost and missing currency as gaps
+    ok 3 - marks unknown cost and missing currency as gaps
+      ---
+      duration_ms: 0.306467
+      type: 'test'
+      ...
+    # Subtest: flags untagged legacy rows
+    ok 4 - flags untagged legacy rows
+      ---
+      duration_ms: 0.150152
+      type: 'test'
+      ...
+    # Subtest: is acceptable when fully reconciled and tagged
+    ok 5 - is acceptable when fully reconciled and tagged
+      ---
+      duration_ms: 0.20849
+      type: 'test'
+      ...
+    # Subtest: refuses analysis when there are gaps
+    ok 6 - refuses analysis when there are gaps
+      ---
+      duration_ms: 0.150623
+      type: 'test'
+      ...
+    1..6
+ok 262 - A0 — metric dictionary and data quality
+  ---
+  duration_ms: 3.22818
+  type: 'suite'
+  ...
+# Subtest: A1 — descriptive analysis separates currencies
+    # Subtest: groups by currency without mixing
+    ok 1 - groups by currency without mixing
+      ---
+      duration_ms: 2.69997
+      type: 'test'
+      ...
+    # Subtest: ranks customers per currency
+    ok 2 - ranks customers per currency
+      ---
+      duration_ms: 0.46564
+      type: 'test'
+      ...
+    # Subtest: excludes rows outside the period
+    ok 3 - excludes rows outside the period
+      ---
+      duration_ms: 0.355773
+      type: 'test'
+      ...
+    # Subtest: validates periods
+    ok 4 - validates periods
+      ---
+      duration_ms: 0.323827
+      type: 'test'
+      ...
+    # Subtest: inPeriod is inclusive of the whole end day
+    ok 5 - inPeriod is inclusive of the whole end day
+      ---
+      duration_ms: 0.121781
+      type: 'test'
+      ...
+    # Subtest: RFM classification is rule-based
+    ok 6 - RFM classification is rule-based
+      ---
+      duration_ms: 0.282809
+      type: 'test'
+      ...
+    1..6
+ok 263 - A1 — descriptive analysis separates currencies
+  ---
+  duration_ms: 4.619158
+  type: 'suite'
+  ...
+# Subtest: A2 — margin with unknown cost is never faked
+    # Subtest: returns unknown-cost when cost is null
+    ok 1 - returns unknown-cost when cost is null
+      ---
+      duration_ms: 0.44747
+      type: 'test'
+      ...
+    # Subtest: computes margin and safe discount
+    ok 2 - computes margin and safe discount
+      ---
+      duration_ms: 0.181063
+      type: 'test'
+      ...
+    # Subtest: refuses to simulate with an unknown cost
+    ok 3 - refuses to simulate with an unknown cost
+      ---
+      duration_ms: 0.229095
+      type: 'test'
+      ...
+    # Subtest: simulates discount scenarios without applying them
+    ok 4 - simulates discount scenarios without applying them
+      ---
+      duration_ms: 0.170213
+      type: 'test'
+      ...
+    # Subtest: flags a scenario that loses money
+    ok 5 - flags a scenario that loses money
+      ---
+      duration_ms: 0.121794
+      type: 'test'
+      ...
+    1..5
+ok 264 - A2 — margin with unknown cost is never faked
+  ---
+  duration_ms: 1.320314
+  type: 'suite'
+  ...
+# Subtest: A3 — suggestions are explained, unique and never auto-applied
+    # Subtest: abstains when evidence is insufficient
+    ok 1 - abstains when evidence is insufficient
+      ---
+      duration_ms: 1.024486
+      type: 'test'
+      ...
+    # Subtest: builds a suggestion with evidence and version
+    ok 2 - builds a suggestion with evidence and version
+      ---
+      duration_ms: 0.52001
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid version
+    ok 3 - rejects an invalid version
+      ---
+      duration_ms: 0.847589
+      type: 'test'
+      ...
+    # Subtest: ledger deduplicates and requires a decision note
+    ok 4 - ledger deduplicates and requires a decision note
+      ---
+      duration_ms: 1.297183
+      type: 'test'
+      ...
+    # Subtest: detects an expired suggestion
+    ok 5 - detects an expired suggestion
+      ---
+      duration_ms: 0.245451
+      type: 'test'
+      ...
+    1..5
+ok 265 - A3 — suggestions are explained, unique and never auto-applied
+  ---
+  duration_ms: 6.596686
+  type: 'suite'
+  ...
+# Subtest: A4 — targets and variance
+    # Subtest: validates a target
+    ok 1 - validates a target
+      ---
+      duration_ms: 0.360954
+      type: 'test'
+      ...
+    # Subtest: computes achievement and variance
+    ok 2 - computes achievement and variance
+      ---
+      duration_ms: 0.386556
+      type: 'test'
+      ...
+    # Subtest: marks a met target on track
+    ok 3 - marks a met target on track
+      ---
+      duration_ms: 0.30873
+      type: 'test'
+      ...
+    # Subtest: rejects a zero target
+    ok 4 - rejects a zero target
+      ---
+      duration_ms: 0.31025
+      type: 'test'
+      ...
+    # Subtest: warns that low cash is not accounting loss
+    ok 5 - warns that low cash is not accounting loss
+      ---
+      duration_ms: 0.34556
+      type: 'test'
+      ...
+    # Subtest: warns when profit is negative despite cash
+    ok 6 - warns when profit is negative despite cash
+      ---
+      duration_ms: 0.124658
+      type: 'test'
+      ...
+    # Subtest: explains loss from supported drivers only
+    ok 7 - explains loss from supported drivers only
+      ---
+      duration_ms: 0.279329
+      type: 'test'
+      ...
+    # Subtest: refuses an unsupported driver
+    ok 8 - refuses an unsupported driver
+      ---
+      duration_ms: 0.165304
+      type: 'test'
+      ...
+    1..8
+ok 266 - A4 — targets and variance
+  ---
+  duration_ms: 2.736514
+  type: 'suite'
+  ...
+# Subtest: A5 — campaigns respect opt-out and never double-count
+    # Subtest: validates a ready campaign
+    ok 1 - validates a ready campaign
+      ---
+      duration_ms: 0.239494
+      type: 'test'
+      ...
+    # Subtest: refuses an unapproved campaign
+    ok 2 - refuses an unapproved campaign
+      ---
+      duration_ms: 0.125646
+      type: 'test'
+      ...
+    # Subtest: removes opted-out customers
+    ok 3 - removes opted-out customers
+      ---
+      duration_ms: 0.135312
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate audience members
+    ok 4 - rejects duplicate audience members
+      ---
+      duration_ms: 0.109538
+      type: 'test'
+      ...
+    # Subtest: attributes a conversion only once
+    ok 5 - attributes a conversion only once
+      ---
+      duration_ms: 0.186496
+      type: 'test'
+      ...
+    # Subtest: totals per campaign per currency
+    ok 6 - totals per campaign per currency
+      ---
+      duration_ms: 0.155199
+      type: 'test'
+      ...
+    # Subtest: classifies delivery only from provider receipts
+    ok 7 - classifies delivery only from provider receipts
+      ---
+      duration_ms: 0.145104
+      type: 'test'
+      ...
+    1..7
+ok 267 - A5 — campaigns respect opt-out and never double-count
+  ---
+  duration_ms: 1.321409
+  type: 'suite'
+  ...
+# Subtest: A6 — reports from facts with authorized destinations
+    # Subtest: accepts an authorized reporter
+    ok 1 - accepts an authorized reporter
+      ---
+      duration_ms: 0.163297
+      type: 'test'
+      ...
+    # Subtest: refuses an unauthorized destination
+    ok 2 - refuses an unauthorized destination
+      ---
+      duration_ms: 0.112715
+      type: 'test'
+      ...
+    # Subtest: validates a schedule
+    ok 3 - validates a schedule
+      ---
+      duration_ms: 0.256926
+      type: 'test'
+      ...
+    # Subtest: builds a report from sourced facts
+    ok 4 - builds a report from sourced facts
+      ---
+      duration_ms: 0.177194
+      type: 'test'
+      ...
+    # Subtest: refuses a fact without a source
+    ok 5 - refuses a fact without a source
+      ---
+      duration_ms: 0.171863
+      type: 'test'
+      ...
+    # Subtest: refuses a non-exact fact value
+    ok 6 - refuses a non-exact fact value
+      ---
+      duration_ms: 0.113524
+      type: 'test'
+      ...
+    # Subtest: surfaces failures visibly
+    ok 7 - surfaces failures visibly
+      ---
+      duration_ms: 0.17516
+      type: 'test'
+      ...
+    1..7
+ok 268 - A6 — reports from facts with authorized destinations
+  ---
+  duration_ms: 1.37111
+  type: 'suite'
+  ...
+# Subtest: B25 — backup integrity
+    # Subtest: creates a verifiable backup
+    ok 1 - creates a verifiable backup
+      ---
+      duration_ms: 2.619131
+      type: 'test'
+      ...
+    # Subtest: detects a tampered payload
+    ok 2 - detects a tampered payload
+      ---
+      duration_ms: 0.533079
+      type: 'test'
+      ...
+    # Subtest: flags a backup that did not preserve legacy data
+    ok 3 - flags a backup that did not preserve legacy data
+      ---
+      duration_ms: 0.410017
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate section names
+    ok 4 - rejects duplicate section names
+      ---
+      duration_ms: 0.643318
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid timestamp
+    ok 5 - rejects an invalid timestamp
+      ---
+      duration_ms: 0.21696
+      type: 'test'
+      ...
+    1..5
+ok 269 - B25 — backup integrity
+  ---
+  duration_ms: 5.758074
+  type: 'suite'
+  ...
+# Subtest: B25 — no silent revert to JSON after new V2 operations
+    # Subtest: blocks revert with new operations and no reconciliation
+    ok 1 - blocks revert with new operations and no reconciliation
+      ---
+      duration_ms: 0.535166
+      type: 'test'
+      ...
+    # Subtest: allows revert with a documented reconciliation
+    ok 2 - allows revert with a documented reconciliation
+      ---
+      duration_ms: 0.371615
+      type: 'test'
+      ...
+    # Subtest: allows revert when there are no new operations
+    ok 3 - allows revert when there are no new operations
+      ---
+      duration_ms: 1.578573
+      type: 'test'
+      ...
+    # Subtest: rejects a reconciliation note that is too short
+    ok 4 - rejects a reconciliation note that is too short
+      ---
+      duration_ms: 0.655065
+      type: 'test'
+      ...
+    1..4
+ok 270 - B25 — no silent revert to JSON after new V2 operations
+  ---
+  duration_ms: 3.783182
+  type: 'suite'
+  ...
+# Subtest: B25 — restore reconciliation
+    # Subtest: confirms a matching restore
+    ok 1 - confirms a matching restore
+      ---
+      duration_ms: 0.431918
+      type: 'test'
+      ...
+    # Subtest: detects an order-count mismatch
+    ok 2 - detects an order-count mismatch
+      ---
+      duration_ms: 0.184797
+      type: 'test'
+      ...
+    # Subtest: detects a payments-total mismatch
+    ok 3 - detects a payments-total mismatch
+      ---
+      duration_ms: 0.170788
+      type: 'test'
+      ...
+    1..3
+ok 271 - B25 — restore reconciliation
+  ---
+  duration_ms: 1.086626
+  type: 'suite'
+  ...
+# Subtest: B01 — source map traces every order
+    # Subtest: builds an index by order
+    ok 1 - builds an index by order
+      ---
+      duration_ms: 0.466249
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate order entries
+    ok 2 - rejects duplicate order entries
+      ---
+      duration_ms: 0.17144
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid source hash
+    ok 3 - rejects an invalid source hash
+      ---
+      duration_ms: 0.20942
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate line keys within an entry
+    ok 4 - rejects duplicate line keys within an entry
+      ---
+      duration_ms: 0.187374
+      type: 'test'
+      ...
+    1..4
+ok 272 - B01 — source map traces every order
+  ---
+  duration_ms: 1.22813
+  type: 'suite'
+  ...
+# Subtest: migration 016 applies cleanly
+    # Subtest: creates the five parcel tables
+    ok 1 - creates the five parcel tables
+      ---
+      duration_ms: 5.884164
+      type: 'test'
+      ...
+    1..1
+ok 273 - migration 016 applies cleanly
+  ---
+  duration_ms: 3172.824365
+  type: 'suite'
+  ...
+# Subtest: B18 — QR token single-use
+    # Subtest: blocks scanning the same token twice
+    ok 1 - blocks scanning the same token twice
+      ---
+      duration_ms: 6.344866
+      type: 'test'
+      ...
+    1..1
+ok 274 - B18 — QR token single-use
+  ---
+  duration_ms: 6.534824
+  type: 'suite'
+  ...
+# Subtest: B02 — strict forward-only stage transitions
+    # Subtest: allows the next stage
+    ok 1 - allows the next stage
+      ---
+      duration_ms: 3.514996
+      type: 'test'
+      ...
+    # Subtest: blocks skipping ahead
+    ok 2 - blocks skipping ahead
+      ---
+      duration_ms: 2.120453
+      type: 'test'
+      ...
+    # Subtest: blocks going backwards
+    ok 3 - blocks going backwards
+      ---
+      duration_ms: 2.126301
+      type: 'test'
+      ...
+    1..3
+ok 275 - B02 — strict forward-only stage transitions
+  ---
+  duration_ms: 8.097676
+  type: 'suite'
+  ...
+# Subtest: B18 — partial delivery accounting
+    # Subtest: accumulates a partial delivery
+    ok 1 - accumulates a partial delivery
+      ---
+      duration_ms: 4.129578
+      type: 'test'
+      ...
+    # Subtest: refuses a delivery that overflows the parcel
+    ok 2 - refuses a delivery that overflows the parcel
+      ---
+      duration_ms: 14.941281
+      type: 'test'
+      ...
+    # Subtest: counts damaged and missing toward the parcel cap
+    ok 3 - counts damaged and missing toward the parcel cap
+      ---
+      duration_ms: 2.518243
+      type: 'test'
+      ...
+    1..3
+ok 276 - B18 — partial delivery accounting
+  ---
+  duration_ms: 22.291896
+  type: 'suite'
+  ...
+# Subtest: B18 — corrections require a reason and never reopen
+    # Subtest: refuses a correction with a short reason
+    ok 1 - refuses a correction with a short reason
+      ---
+      duration_ms: 2.131335
+      type: 'test'
+      ...
+    # Subtest: refuses a correction above delivered quantity
+    ok 2 - refuses a correction above delivered quantity
+      ---
+      duration_ms: 9.669615
+      type: 'test'
+      ...
+    # Subtest: applies a valid correction downward
+    ok 3 - applies a valid correction downward
+      ---
+      duration_ms: 5.55237
+      type: 'test'
+      ...
+    1..3
+ok 277 - B18 — corrections require a reason and never reopen
+  ---
+  duration_ms: 17.597994
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to parcel tables
+    ok 1 - denies anon access to parcel tables
+      ---
+      duration_ms: 1.86837
+      type: 'test'
+      ...
+    1..1
+ok 278 - access control
+  ---
+  duration_ms: 2.012575
+  type: 'suite'
+  ...
+# Subtest: B02 — parcel quantities and stages
+    # Subtest: accepts parcels within the ordered quantity
+    ok 1 - accepts parcels within the ordered quantity
+      ---
+      duration_ms: 1.40468
+      type: 'test'
+      ...
+    # Subtest: rejects parcels exceeding the ordered quantity
+    ok 2 - rejects parcels exceeding the ordered quantity
+      ---
+      duration_ms: 0.755398
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate parcel ids
+    ok 3 - rejects duplicate parcel ids
+      ---
+      duration_ms: 0.308193
+      type: 'test'
+      ...
+    # Subtest: advances stages strictly in order
+    ok 4 - advances stages strictly in order
+      ---
+      duration_ms: 0.328077
+      type: 'test'
+      ...
+    1..4
+ok 279 - B02 — parcel quantities and stages
+  ---
+  duration_ms: 4.310324
+  type: 'suite'
+  ...
+# Subtest: B18 — QR scan rejects fake and double scans
+    # Subtest: accepts a valid token and records staff and time
+    ok 1 - accepts a valid token and records staff and time
+      ---
+      duration_ms: 1.215782
+      type: 'test'
+      ...
+    # Subtest: rejects a fake token
+    ok 2 - rejects a fake token
+      ---
+      duration_ms: 0.321963
+      type: 'test'
+      ...
+    # Subtest: rejects a double scan
+    ok 3 - rejects a double scan
+      ---
+      duration_ms: 0.398513
+      type: 'test'
+      ...
+    # Subtest: rejects a token scanned against a different parcel
+    ok 4 - rejects a token scanned against a different parcel
+      ---
+      duration_ms: 0.450682
+      type: 'test'
+      ...
+    # Subtest: requires a staff id
+    ok 5 - requires a staff id
+      ---
+      duration_ms: 0.501146
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate tokens in the ledger definition
+    ok 6 - rejects duplicate tokens in the ledger definition
+      ---
+      duration_ms: 0.445151
+      type: 'test'
+      ...
+    1..6
+ok 280 - B18 — QR scan rejects fake and double scans
+  ---
+  duration_ms: 4.033892
+  type: 'suite'
+  ...
+# Subtest: B18 — partial, damaged and missing deliveries
+    # Subtest: records a partial delivery
+    ok 1 - records a partial delivery
+      ---
+      duration_ms: 0.478365
+      type: 'test'
+      ...
+    # Subtest: records damaged and missing units
+    ok 2 - records damaged and missing units
+      ---
+      duration_ms: 0.198624
+      type: 'test'
+      ...
+    # Subtest: rejects delivery exceeding the parcel quantity
+    ok 3 - rejects delivery exceeding the parcel quantity
+      ---
+      duration_ms: 0.333667
+      type: 'test'
+      ...
+    # Subtest: rejects accounting for more than the parcel over several calls
+    ok 4 - rejects accounting for more than the parcel over several calls
+      ---
+      duration_ms: 0.21755
+      type: 'test'
+      ...
+    # Subtest: rejects a negative quantity
+    ok 5 - rejects a negative quantity
+      ---
+      duration_ms: 0.177846
+      type: 'test'
+      ...
+    1..5
+ok 281 - B18 — partial, damaged and missing deliveries
+  ---
+  duration_ms: 1.753287
+  type: 'suite'
+  ...
+# Subtest: FIN-RECOGNITION — only delivered quantity is recognized
+    # Subtest: recognizes only delivered units, not damaged or missing
+    ok 1 - recognizes only delivered units, not damaged or missing
+      ---
+      duration_ms: 0.447206
+      type: 'test'
+      ...
+    # Subtest: recognizes nothing for an undelivered parcel
+    ok 2 - recognizes nothing for an undelivered parcel
+      ---
+      duration_ms: 0.281774
+      type: 'test'
+      ...
+    1..2
+ok 282 - FIN-RECOGNITION — only delivered quantity is recognized
+  ---
+  duration_ms: 0.89432
+  type: 'suite'
+  ...
+# Subtest: B18 — cancellation is a documented correction, not a reopen
+    # Subtest: reverses delivered quantity with a reason
+    ok 1 - reverses delivered quantity with a reason
+      ---
+      duration_ms: 2.746555
+      type: 'test'
+      ...
+    # Subtest: rejects a reversal without a proper reason
+    ok 2 - rejects a reversal without a proper reason
+      ---
+      duration_ms: 0.237602
+      type: 'test'
+      ...
+    # Subtest: rejects reversing more than delivered
+    ok 3 - rejects reversing more than delivered
+      ---
+      duration_ms: 0.268912
+      type: 'test'
+      ...
+    1..3
+ok 283 - B18 — cancellation is a documented correction, not a reopen
+  ---
+  duration_ms: 3.48779
+  type: 'suite'
+  ...
+# Subtest: P13 — everything is off by default in production
+    # Subtest: blocks financial features with no gates
+    ok 1 - blocks financial features with no gates
+      ---
+      duration_ms: 1.281777
+      type: 'test'
+      ...
+    # Subtest: opens financial features with G-PROD
+    ok 2 - opens financial features with G-PROD
+      ---
+      duration_ms: 0.165776
+      type: 'test'
+      ...
+    # Subtest: requires G-LIVE for portal and messaging
+    ok 3 - requires G-LIVE for portal and messaging
+      ---
+      duration_ms: 0.131174
+      type: 'test'
+      ...
+    # Subtest: never opens supplier-live without G-SUPPLIER
+    ok 4 - never opens supplier-live without G-SUPPLIER
+      ---
+      duration_ms: 0.180392
+      type: 'test'
+      ...
+    # Subtest: keeps assistant internal-only (no gate) off in production
+    ok 5 - keeps assistant internal-only (no gate) off in production
+      ---
+      duration_ms: 0.183016
+      type: 'test'
+      ...
+    # Subtest: allows local features in development
+    ok 6 - allows local features in development
+      ---
+      duration_ms: 0.12932
+      type: 'test'
+      ...
+    # Subtest: still blocks supplier-live in development without its gate
+    ok 7 - still blocks supplier-live in development without its gate
+      ---
+      duration_ms: 0.111899
+      type: 'test'
+      ...
+    # Subtest: blocks portal/messaging in development without G-LIVE
+    ok 8 - blocks portal/messaging in development without G-LIVE
+      ---
+      duration_ms: 0.193009
+      type: 'test'
+      ...
+    1..8
+ok 284 - P13 — everything is off by default in production
+  ---
+  duration_ms: 4.028143
+  type: 'suite'
+  ...
+# Subtest: P13 — overrides cannot smuggle a live provider open
+    # Subtest: refuses a supplier-live override without G-SUPPLIER
+    ok 1 - refuses a supplier-live override without G-SUPPLIER
+      ---
+      duration_ms: 0.437054
+      type: 'test'
+      ...
+    # Subtest: honours an explicit override for a gated feature
+    ok 2 - honours an explicit override for a gated feature
+      ---
+      duration_ms: 0.928101
+      type: 'test'
+      ...
+    1..2
+ok 285 - P13 — overrides cannot smuggle a live provider open
+  ---
+  duration_ms: 1.682777
+  type: 'suite'
+  ...
+# Subtest: P13 — guards and documentation snapshot
+    # Subtest: assertFeatureAllowed throws a gated error
+    ok 1 - assertFeatureAllowed throws a gated error
+      ---
+      duration_ms: 1.22916
+      type: 'test'
+      ...
+    # Subtest: assertFeatureAllowed passes when enabled
+    ok 2 - assertFeatureAllowed passes when enabled
+      ---
+      duration_ms: 0.120563
+      type: 'test'
+      ...
+    # Subtest: snapshot lists every feature
+    ok 3 - snapshot lists every feature
+      ---
+      duration_ms: 0.170835
+      type: 'test'
+      ...
+    # Subtest: refuses out-of-scope features structurally
+    ok 4 - refuses out-of-scope features structurally
+      ---
+      duration_ms: 0.196674
+      type: 'test'
+      ...
+    1..4
+ok 286 - P13 — guards and documentation snapshot
+  ---
+  duration_ms: 1.902013
+  type: 'suite'
+  ...
+# Subtest: FIN-FX — manual approved, frozen rate only
+    # Subtest: converts with an approved frozen snapshot
+    ok 1 - converts with an approved frozen snapshot
+      ---
+      duration_ms: 1.716514
+      type: 'test'
+      ...
+    # Subtest: rejects an unapproved snapshot (no approver)
+    ok 2 - rejects an unapproved snapshot (no approver)
+      ---
+      duration_ms: 0.460324
+      type: 'test'
+      ...
+    # Subtest: rejects an automatic/live provider source
+    ok 3 - rejects an automatic/live provider source
+      ---
+      duration_ms: 0.291243
+      type: 'test'
+      ...
+    # Subtest: rejects conversion when value currency mismatches fx.from
+    ok 4 - rejects conversion when value currency mismatches fx.from
+      ---
+      duration_ms: 0.199841
+      type: 'test'
+      ...
+    # Subtest: rejects unsupported currency
+    ok 5 - rejects unsupported currency
+      ---
+      duration_ms: 0.973483
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid instant
+    ok 6 - rejects an invalid instant
+      ---
+      duration_ms: 0.189749
+      type: 'test'
+      ...
+    1..6
+ok 287 - FIN-FX — manual approved, frozen rate only
+  ---
+  duration_ms: 5.450672
+  type: 'suite'
+  ...
+# Subtest: FIN-ZERO-FEES / refunds — invoice currency by default
+    # Subtest: partial product refund is proportional to quantity
+    ok 1 - partial product refund is proportional to quantity
+      ---
+      duration_ms: 0.47412
+      type: 'test'
+      ...
+    # Subtest: full refund returns product net exactly
+    ok 2 - full refund returns product net exactly
+      ---
+      duration_ms: 1.71294
+      type: 'test'
+      ...
+    # Subtest: fee refund is separate and only when explicitly requested
+    ok 3 - fee refund is separate and only when explicitly requested
+      ---
+      duration_ms: 0.350515
+      type: 'test'
+      ...
+    # Subtest: HALF_UP proportional refund rounds deterministically
+    ok 4 - HALF_UP proportional refund rounds deterministically
+      ---
+      duration_ms: 0.352897
+      type: 'test'
+      ...
+    # Subtest: rejects refund quantity above total
+    ok 5 - rejects refund quantity above total
+      ---
+      duration_ms: 0.172142
+      type: 'test'
+      ...
+    # Subtest: rejects mixed currencies
+    ok 6 - rejects mixed currencies
+      ---
+      duration_ms: 0.155307
+      type: 'test'
+      ...
+    1..6
+ok 288 - FIN-ZERO-FEES / refunds — invoice currency by default
+  ---
+  duration_ms: 3.76407
+  type: 'suite'
+  ...
+# Subtest: FIN-FX — alternative refund currency requires documented approval
+    # Subtest: refuses alt currency without approval
+    ok 1 - refuses alt currency without approval
+      ---
+      duration_ms: 1.763673
+      type: 'test'
+      ...
+    # Subtest: refuses alt currency with wrong permission scope
+    ok 2 - refuses alt currency with wrong permission scope
+      ---
+      duration_ms: 0.263078
+      type: 'test'
+      ...
+    # Subtest: converts with approval and a frozen snapshot
+    ok 3 - converts with approval and a frozen snapshot
+      ---
+      duration_ms: 0.319132
+      type: 'test'
+      ...
+    1..3
+ok 289 - FIN-FX — alternative refund currency requires documented approval
+  ---
+  duration_ms: 2.496734
+  type: 'suite'
+  ...
+# Subtest: FIN-ZERO-FEES — zero value requires reason and permission
+    # Subtest: accepts a zero invoice with a documented reason
+    ok 1 - accepts a zero invoice with a documented reason
+      ---
+      duration_ms: 0.205947
+      type: 'test'
+      ...
+    # Subtest: rejects a zero invoice with no reason
+    ok 2 - rejects a zero invoice with no reason
+      ---
+      duration_ms: 0.109408
+      type: 'test'
+      ...
+    # Subtest: rejects a zero invoice without permission
+    ok 3 - rejects a zero invoice without permission
+      ---
+      duration_ms: 0.095438
+      type: 'test'
+      ...
+    1..3
+ok 290 - FIN-ZERO-FEES — zero value requires reason and permission
+  ---
+  duration_ms: 0.52168
+  type: 'suite'
+  ...
+# Subtest: migration 012 applies cleanly
+    # Subtest: creates the five V2 tables
+    ok 1 - creates the five V2 tables
+      ---
+      duration_ms: 7.451427
+      type: 'test'
+      ...
+    # Subtest: enables RLS on all V2 tables
+    ok 2 - enables RLS on all V2 tables
+      ---
+      duration_ms: 1.564272
+      type: 'test'
+      ...
+    1..2
+ok 291 - migration 012 applies cleanly
+  ---
+  duration_ms: 3071.463685
+  type: 'suite'
+  ...
+# Subtest: zero-value invoices require a documented reason
+    # Subtest: rejects a zero invoice without reason
+    ok 1 - rejects a zero invoice without reason
+      ---
+      duration_ms: 3.657972
+      type: 'test'
+      ...
+    # Subtest: accepts a zero invoice with reason and authorizer
+    ok 2 - accepts a zero invoice with reason and authorizer
+      ---
+      duration_ms: 1.762378
+      type: 'test'
+      ...
+    1..2
+ok 292 - zero-value invoices require a documented reason
+  ---
+  duration_ms: 5.805698
+  type: 'suite'
+  ...
+# Subtest: approved invoice is immutable
+    # Subtest: blocks changing an approved invoice total
+    ok 1 - blocks changing an approved invoice total
+      ---
+      duration_ms: 6.58026
+      type: 'test'
+      ...
+    # Subtest: allows the void transition
+    ok 2 - allows the void transition
+      ---
+      duration_ms: 3.341821
+      type: 'test'
+      ...
+    # Subtest: locks invoice lines once approved
+    ok 3 - locks invoice lines once approved
+      ---
+      duration_ms: 3.946487
+      type: 'test'
+      ...
+    1..3
+ok 293 - approved invoice is immutable
+  ---
+  duration_ms: 14.318038
+  type: 'suite'
+  ...
+# Subtest: transfer reference uniqueness per provider+account
+    # Subtest: blocks a duplicate reference in the same provider+account
+    ok 1 - blocks a duplicate reference in the same provider+account
+      ---
+      duration_ms: 3.784403
+      type: 'test'
+      ...
+    # Subtest: allows the same reference under a different account
+    ok 2 - allows the same reference under a different account
+      ---
+      duration_ms: 1.833896
+      type: 'test'
+      ...
+    1..2
+ok 294 - transfer reference uniqueness per provider+account
+  ---
+  duration_ms: 5.998458
+  type: 'suite'
+  ...
+# Subtest: atomic idempotent receipt approval
+    # Subtest: approves a transfer, creates a receipt and audits it
+    ok 1 - approves a transfer, creates a receipt and audits it
+      ---
+      duration_ms: 21.962632
+      type: 'test'
+      ...
+    # Subtest: records excess above invoice net as customer liability
+    ok 2 - records excess above invoice net as customer liability
+      ---
+      duration_ms: 6.132484
+      type: 'test'
+      ...
+    # Subtest: is idempotent: same key returns the same receipt without a second one
+    ok 3 - is idempotent: same key returns the same receipt without a second one
+      ---
+      duration_ms: 5.536061
+      type: 'test'
+      ...
+    # Subtest: one transfer cannot produce two receipts under different keys
+    ok 4 - one transfer cannot produce two receipts under different keys
+      ---
+      duration_ms: 5.739132
+      type: 'test'
+      ...
+    # Subtest: refuses to approve when currency differs from invoice
+    ok 5 - refuses to approve when currency differs from invoice
+      ---
+      duration_ms: 6.607608
+      type: 'test'
+      ...
+    1..5
+ok 295 - atomic idempotent receipt approval
+  ---
+  duration_ms: 46.484481
+  type: 'suite'
+  ...
+# Subtest: financial audit is append-only
+    # Subtest: blocks update and delete on the audit log
+    ok 1 - blocks update and delete on the audit log
+      ---
+      duration_ms: 3.088676
+      type: 'test'
+      ...
+    1..1
+ok 296 - financial audit is append-only
+  ---
+  duration_ms: 3.266542
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to V2 tables
+    ok 1 - denies anon access to V2 tables
+      ---
+      duration_ms: 8.312803
+      type: 'test'
+      ...
+    # Subtest: does not grant the approval function to authenticated
+    ok 2 - does not grant the approval function to authenticated
+      ---
+      duration_ms: 1.352875
+      type: 'test'
+      ...
+    # Subtest: grants the approval function to service_role only
+    ok 3 - grants the approval function to service_role only
+      ---
+      duration_ms: 0.647035
+      type: 'test'
+      ...
+    1..3
+ok 297 - access control
+  ---
+  duration_ms: 10.662682
+  type: 'suite'
+  ...
+# Subtest: FINANCIAL-POLICY-002 constants are owner-approved and frozen
+    # Subtest: exposes the approved policy id
+    ok 1 - exposes the approved policy id
+      ---
+      duration_ms: 0.930646
+      type: 'test'
+      ...
+    # Subtest: discounts products only, not shipping/service
+    ok 2 - discounts products only, not shipping/service
+      ---
+      duration_ms: 0.162764
+      type: 'test'
+      ...
+    # Subtest: uses explicit per-currency precision
+    ok 3 - uses explicit per-currency precision
+      ---
+      duration_ms: 0.593861
+      type: 'test'
+      ...
+    # Subtest: zero value allowed but fictitious payments forbidden
+    ok 4 - zero value allowed but fictitious payments forbidden
+      ---
+      duration_ms: 0.259663
+      type: 'test'
+      ...
+    # Subtest: unknown cost is NULL, never zero
+    ok 5 - unknown cost is NULL, never zero
+      ---
+      duration_ms: 0.299458
+      type: 'test'
+      ...
+    # Subtest: transfer proof is not payment; only approved counts as paid
+    ok 6 - transfer proof is not payment; only approved counts as paid
+      ---
+      duration_ms: 0.978559
+      type: 'test'
+      ...
+    # Subtest: excess receipt is a customer liability
+    ok 7 - excess receipt is a customer liability
+      ---
+      duration_ms: 0.18322
+      type: 'test'
+      ...
+    # Subtest: policy object is frozen
+    ok 8 - policy object is frozen
+      ---
+      duration_ms: 0.204987
+      type: 'test'
+      ...
+    1..8
+ok 298 - FINANCIAL-POLICY-002 constants are owner-approved and frozen
+  ---
+  duration_ms: 5.109919
+  type: 'suite'
+  ...
+# Subtest: percentOf uses HALF_UP at currency precision
+    # Subtest: computes 10% of 100.00 SAR = 10.00
+    ok 1 - computes 10% of 100.00 SAR = 10.00
+      ---
+      duration_ms: 1.760102
+      type: 'test'
+      ...
+    # Subtest: rounds half up on exact .5 minor
+    ok 2 - rounds half up on exact .5 minor
+      ---
+      duration_ms: 0.342383
+      type: 'test'
+      ...
+    # Subtest: YER has no minor units, so 10% of 1005 = 101 (100.5 -> 101)
+    ok 3 - YER has no minor units, so 10% of 1005 = 101 (100.5 -> 101)
+      ---
+      duration_ms: 0.153641
+      type: 'test'
+      ...
+    # Subtest: rejects invalid percent
+    ok 4 - rejects invalid percent
+      ---
+      duration_ms: 0.225285
+      type: 'test'
+      ...
+    1..4
+ok 299 - percentOf uses HALF_UP at currency precision
+  ---
+  duration_ms: 2.72604
+  type: 'suite'
+  ...
+# Subtest: line discount application
+    # Subtest: applies a fixed line amount
+    ok 1 - applies a fixed line amount
+      ---
+      duration_ms: 0.311545
+      type: 'test'
+      ...
+    # Subtest: rejects a line discount exceeding gross
+    ok 2 - rejects a line discount exceeding gross
+      ---
+      duration_ms: 0.132822
+      type: 'test'
+      ...
+    # Subtest: rejects mismatched currency on line discount
+    ok 3 - rejects mismatched currency on line discount
+      ---
+      duration_ms: 0.121368
+      type: 'test'
+      ...
+    1..3
+ok 300 - line discount application
+  ---
+  duration_ms: 0.67811
+  type: 'suite'
+  ...
+# Subtest: priceInvoice — product discount first, then invoice discount
+    # Subtest: excludes shipping and service from invoice discount
+    ok 1 - excludes shipping and service from invoice discount
+      ---
+      duration_ms: 0.964822
+      type: 'test'
+      ...
+    # Subtest: invoice discount base is net products AFTER line discounts
+    ok 2 - invoice discount base is net products AFTER line discounts
+      ---
+      duration_ms: 0.209919
+      type: 'test'
+      ...
+    # Subtest: allocates invoice rounding remainders deterministically by lineId
+    ok 3 - allocates invoice rounding remainders deterministically by lineId
+      ---
+      duration_ms: 0.276108
+      type: 'test'
+      ...
+    # Subtest: allocation is stable regardless of input order
+    ok 4 - allocation is stable regardless of input order
+      ---
+      duration_ms: 0.541599
+      type: 'test'
+      ...
+    # Subtest: enforces gross = discounts + net invariant
+    ok 5 - enforces gross = discounts + net invariant
+      ---
+      duration_ms: 0.332996
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate line ids
+    ok 6 - rejects duplicate line ids
+      ---
+      duration_ms: 0.18767
+      type: 'test'
+      ...
+    # Subtest: rejects mixed currency lines
+    ok 7 - rejects mixed currency lines
+      ---
+      duration_ms: 0.144542
+      type: 'test'
+      ...
+    # Subtest: rejects invoice discount exceeding eligible base
+    ok 8 - rejects invoice discount exceeding eligible base
+      ---
+      duration_ms: 0.154528
+      type: 'test'
+      ...
+    # Subtest: supports a zero-total invoice (zero pricing allowed under policy)
+    ok 9 - supports a zero-total invoice (zero pricing allowed under policy)
+      ---
+      duration_ms: 0.188869
+      type: 'test'
+      ...
+    1..9
+ok 301 - priceInvoice — product discount first, then invoice discount
+  ---
+  duration_ms: 3.270568
+  type: 'suite'
+  ...
+# Subtest: P01 pure preview preserves immutable source, exact Arabic whitespace, zero and unknown costs
+ok 302 - P01 pure preview preserves immutable source, exact Arabic whitespace, zero and unknown costs
+  ---
+  duration_ms: 4.052436
+  type: 'test'
+  ...
+# Subtest: P01 persisted-map retry creates no IDs and keeps the entire preview stable
+ok 303 - P01 persisted-map retry creates no IDs and keeps the entire preview stable
+  ---
+  duration_ms: 3.143285
+  type: 'test'
+  ...
+# Subtest: P01 intentional identical lines remain separate with different UUIDs
+ok 304 - P01 intentional identical lines remain separate with different UUIDs
+  ---
+  duration_ms: 0.619158
+  type: 'test'
+  ...
+# Subtest: P01 legacy reorder, quantity/price/image edits, additions/deletions and owner changes invalidate map
+ok 305 - P01 legacy reorder, quantity/price/image edits, additions/deletions and owner changes invalidate map
+  ---
+  duration_ms: 1.201473
+  type: 'test'
+  ...
+# Subtest: P01 JSON key order is not line identity; array order remains fingerprinted
+ok 306 - P01 JSON key order is not line identity; array order remains fingerprinted
+  ---
+  duration_ms: 0.473365
+  type: 'test'
+  ...
+# Subtest: P01 rejects missing/duplicate/corrupt saved line IDs rather than remapping
+ok 307 - P01 rejects missing/duplicate/corrupt saved line IDs rather than remapping
+  ---
+  duration_ms: 0.647289
+  type: 'test'
+  ...
+# Subtest: P01 rejects colliding generated UUIDs without merging intentional duplicates
+ok 308 - P01 rejects colliding generated UUIDs without merging intentional duplicates
+  ---
+  duration_ms: 0.478896
+  type: 'test'
+  ...
+# Subtest: P01 SKU and pictures are optional and general image is not copied onto each line
+ok 309 - P01 SKU and pictures are optional and general image is not copied onto each line
+  ---
+  duration_ms: 0.421133
+  type: 'test'
+  ...
+# Subtest: P01 absent items uses an order envelope without inventing prices or distributing totals
+ok 310 - P01 absent items uses an order envelope without inventing prices or distributing totals
+  ---
+  duration_ms: 0.730702
+  type: 'test'
+  ...
+# Subtest: P01 null items uses an order envelope without inventing prices or distributing totals
+ok 311 - P01 null items uses an order envelope without inventing prices or distributing totals
+  ---
+  duration_ms: 0.519385
+  type: 'test'
+  ...
+# Subtest: P01 empty items uses an order envelope without inventing prices or distributing totals
+ok 312 - P01 empty items uses an order envelope without inventing prices or distributing totals
+  ---
+  duration_ms: 0.279135
+  type: 'test'
+  ...
+# Subtest: P01 missing and null fields remain distinct, with warnings and no fabricated defaults
+ok 313 - P01 missing and null fields remain distinct, with warnings and no fabricated defaults
+  ---
+  duration_ms: 0.47373
+  type: 'test'
+  ...
+# Subtest: P01 handles long Arabic text and 100 new-contract lines while rejecting 101
+ok 314 - P01 handles long Arabic text and 100 new-contract lines while rejecting 101
+  ---
+  duration_ms: 9.357075
+  type: 'test'
+  ...
+# Subtest: P01 preserves declared currencies, prices, quantities and ownership without conversion
+ok 315 - P01 preserves declared currencies, prices, quantities and ownership without conversion
+  ---
+  duration_ms: 0.993888
+  type: 'test'
+  ...
+# Subtest: P01 manual total and order-wide cost stay in original snapshot, never allocated to items
+ok 316 - P01 manual total and order-wide cost stay in original snapshot, never allocated to items
+  ---
+  duration_ms: 0.33971
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidQuantity
+ok 317 - P01 invalid data retained for review: invalidQuantity
+  ---
+  duration_ms: 0.352219
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidPrice
+ok 318 - P01 invalid data retained for review: invalidPrice
+  ---
+  duration_ms: 0.250195
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidCost
+ok 319 - P01 invalid data retained for review: invalidCost
+  ---
+  duration_ms: 0.212184
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidName
+ok 320 - P01 invalid data retained for review: invalidName
+  ---
+  duration_ms: 0.241426
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidImage
+ok 321 - P01 invalid data retained for review: invalidImage
+  ---
+  duration_ms: 0.205476
+  type: 'test'
+  ...
+# Subtest: P01 invalid data retained for review: invalidFraction
+ok 322 - P01 invalid data retained for review: invalidFraction
+  ---
+  duration_ms: 0.309697
+  type: 'test'
+  ...
+# Subtest: P01 invalid order/ownership/items, non-JSON and oversize data fail closed
+ok 323 - P01 invalid order/ownership/items, non-JSON and oversize data fail closed
+  ---
+  duration_ms: 10.596512
+  type: 'test'
+  ...
+# Subtest: P01 CLI works with all network entrypoints denied and does not expose environment secrets
+ok 324 - P01 CLI works with all network entrypoints denied and does not expose environment secrets
+  ---
+  duration_ms: 266.298825
+  type: 'test'
+  ...
+# Subtest: P01 CLI saved mapping roundtrip and stale-map exit code
+ok 325 - P01 CLI saved mapping roundtrip and stale-map exit code
+  ---
+  duration_ms: 540.042056
+  type: 'test'
+  ...
+# Subtest: P01 CLI refuses implicit, outside-root, URL, env and unsupported arguments
+ok 326 - P01 CLI refuses implicit, outside-root, URL, env and unsupported arguments
+  ---
+  duration_ms: 1266.026842
+  type: 'test'
+  ...
+# Subtest: P01 CLI resolves symlinks before enforcing the fixture-only boundary
+ok 327 - P01 CLI resolves symlinks before enforcing the fixture-only boundary
+  ---
+  duration_ms: 180.762053
+  type: 'test'
+  ...
+# Subtest: P01 SQL proposal is not auto-discovered; only numbered production migrations are inputs
+ok 328 - P01 SQL proposal is not auto-discovered; only numbered production migrations are inputs
+  ---
+  duration_ms: 2.95941
+  type: 'test'
+  ...
+# Subtest: P01 pure mapper remains isolated outside the explicit opt-in operations adapter; CLI stays offline
+ok 329 - P01 pure mapper remains isolated outside the explicit opt-in operations adapter; CLI stays offline
+  ---
+  duration_ms: 6.112896
+  type: 'test'
+  ...
+# Subtest: P01 invalid order totals/costs and quantities require review without changing raw values
+ok 330 - P01 invalid order totals/costs and quantities require review without changing raw values
+  ---
+  duration_ms: 0.629335
+  type: 'test'
+  ...
+# Subtest: P01 header/line quantity discrepancy is explicit review, never silently repaired
+ok 331 - P01 header/line quantity discrepancy is explicit review, never silently repaired
+  ---
+  duration_ms: 0.375732
+  type: 'test'
+  ...
+# Subtest: B19 — outbox deduplicates events
+    # Subtest: adds an event once and rejects a duplicate dedupe key
+    ok 1 - adds an event once and rejects a duplicate dedupe key
+      ---
+      duration_ms: 1.002236
+      type: 'test'
+      ...
+    # Subtest: marks a successful attempt as sent
+    ok 2 - marks a successful attempt as sent
+      ---
+      duration_ms: 0.298195
+      type: 'test'
+      ...
+    # Subtest: retries on failure and surfaces the error
+    ok 3 - retries on failure and surfaces the error
+      ---
+      duration_ms: 0.164577
+      type: 'test'
+      ...
+    # Subtest: fails permanently after 5 attempts
+    ok 4 - fails permanently after 5 attempts
+      ---
+      duration_ms: 0.235412
+      type: 'test'
+      ...
+    # Subtest: does not re-send an already sent event
+    ok 5 - does not re-send an already sent event
+      ---
+      duration_ms: 0.151331
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid dedupe key
+    ok 6 - rejects an invalid dedupe key
+      ---
+      duration_ms: 0.933856
+      type: 'test'
+      ...
+    1..6
+ok 332 - B19 — outbox deduplicates events
+  ---
+  duration_ms: 3.971109
+  type: 'suite'
+  ...
+# Subtest: B19 — retries never re-apply money
+    # Subtest: allows a single money effect
+    ok 1 - allows a single money effect
+      ---
+      duration_ms: 0.352796
+      type: 'test'
+      ...
+    # Subtest: detects a duplicated money effect
+    ok 2 - detects a duplicated money effect
+      ---
+      duration_ms: 0.456839
+      type: 'test'
+      ...
+    1..2
+ok 333 - B19 — retries never re-apply money
+  ---
+  duration_ms: 1.155027
+  type: 'suite'
+  ...
+# Subtest: B19 — payment summary from facts
+    # Subtest: reports the paid vs net with excess
+    ok 1 - reports the paid vs net with excess
+      ---
+      duration_ms: 0.622545
+      type: 'test'
+      ...
+    # Subtest: reports zero excess when underpaid
+    ok 2 - reports zero excess when underpaid
+      ---
+      duration_ms: 0.34202
+      type: 'test'
+      ...
+    # Subtest: rejects non-numeric amounts
+    ok 3 - rejects non-numeric amounts
+      ---
+      duration_ms: 0.212245
+      type: 'test'
+      ...
+    1..3
+ok 334 - B19 — payment summary from facts
+  ---
+  duration_ms: 1.433634
+  type: 'suite'
+  ...
+# Subtest: B20 — WhatsApp share never claims delivery
+    # Subtest: builds a valid wa.me link without claiming delivery
+    ok 1 - builds a valid wa.me link without claiming delivery
+      ---
+      duration_ms: 0.377378
+      type: 'test'
+      ...
+    # Subtest: rejects an invalid phone
+    ok 2 - rejects an invalid phone
+      ---
+      duration_ms: 0.170582
+      type: 'test'
+      ...
+    # Subtest: rejects an empty message
+    ok 3 - rejects an empty message
+      ---
+      duration_ms: 0.116115
+      type: 'test'
+      ...
+    # Subtest: refuses a delivery claim
+    ok 4 - refuses a delivery claim
+      ---
+      duration_ms: 0.191892
+      type: 'test'
+      ...
+    # Subtest: policy forbids auto-send
+    ok 5 - policy forbids auto-send
+      ---
+      duration_ms: 0.089628
+      type: 'test'
+      ...
+    1..5
+ok 335 - B20 — WhatsApp share never claims delivery
+  ---
+  duration_ms: 1.207703
+  type: 'suite'
+  ...
+# Subtest: migration 018 applies cleanly
+    # Subtest: creates v2_outbox
+    ok 1 - creates v2_outbox
+      ---
+      duration_ms: 4.97454
+      type: 'test'
+      ...
+    # Subtest: deduplicates by dedupe_key
+    ok 2 - deduplicates by dedupe_key
+      ---
+      duration_ms: 4.152451
+      type: 'test'
+      ...
+    # Subtest: refuses resetting a sent event
+    ok 3 - refuses resetting a sent event
+      ---
+      duration_ms: 5.285116
+      type: 'test'
+      ...
+    # Subtest: allows pending -> failed
+    ok 4 - allows pending -> failed
+      ---
+      duration_ms: 2.028663
+      type: 'test'
+      ...
+    1..4
+ok 336 - migration 018 applies cleanly
+  ---
+  duration_ms: 3360.281666
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to the outbox
+    ok 1 - denies anon access to the outbox
+      ---
+      duration_ms: 2.10071
+      type: 'test'
+      ...
+    1..1
+ok 337 - access control
+  ---
+  duration_ms: 2.27001
+  type: 'suite'
+  ...
+# Subtest: migration 014 applies cleanly
+    # Subtest: creates the four assistant tables
+    ok 1 - creates the four assistant tables
+      ---
+      duration_ms: 5.950482
+      type: 'test'
+      ...
+    # Subtest: has no column capable of storing secrets or browser state
+    ok 2 - has no column capable of storing secrets or browser state
+      ---
+      duration_ms: 8.645415
+      type: 'test'
+      ...
+    # Subtest: enforces unique item keys per list
+    ok 3 - enforces unique item keys per list
+      ---
+      duration_ms: 5.651274
+      type: 'test'
+      ...
+    1..3
+ok 338 - migration 014 applies cleanly
+  ---
+  duration_ms: 2821.534203
+  type: 'suite'
+  ...
+# Subtest: B12 — supplier order cannot be recorded before confirmation
+    # Subtest: blocks a supplier order while progress is cart-populated
+    ok 1 - blocks a supplier order while progress is cart-populated
+      ---
+      duration_ms: 6.126195
+      type: 'test'
+      ...
+    # Subtest: blocks a supplier order with no progress row
+    ok 2 - blocks a supplier order with no progress row
+      ---
+      duration_ms: 1.783227
+      type: 'test'
+      ...
+    # Subtest: allows a supplier order once progress is order-confirmed
+    ok 3 - allows a supplier order once progress is order-confirmed
+      ---
+      duration_ms: 2.388495
+      type: 'test'
+      ...
+    1..3
+ok 339 - B12 — supplier order cannot be recorded before confirmation
+  ---
+  duration_ms: 10.691873
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to assistant tables
+    ok 1 - denies anon access to assistant tables
+      ---
+      duration_ms: 1.917787
+      type: 'test'
+      ...
+    1..1
+ok 340 - access control
+  ---
+  duration_ms: 2.261803
+  type: 'suite'
+  ...
+# Subtest: B13 — forbidden assistant actions are refused structurally
+    # Subtest: refuses every forbidden action
+    ok 1 - refuses every forbidden action
+      ---
+      duration_ms: 1.086495
+      type: 'test'
+      ...
+    # Subtest: allows the documented internal-list actions
+    ok 2 - allows the documented internal-list actions
+      ---
+      duration_ms: 0.177956
+      type: 'test'
+      ...
+    # Subtest: rejects unknown actions
+    ok 3 - rejects unknown actions
+      ---
+      duration_ms: 0.139498
+      type: 'test'
+      ...
+    1..3
+ok 341 - B13 — forbidden assistant actions are refused structurally
+  ---
+  duration_ms: 2.365108
+  type: 'suite'
+  ...
+# Subtest: B13 — internal list CRUD without touching any cart
+    # Subtest: adds an item and bumps revision
+    ok 1 - adds an item and bumps revision
+      ---
+      duration_ms: 0.426863
+      type: 'test'
+      ...
+    # Subtest: rejects a duplicate item id
+    ok 2 - rejects a duplicate item id
+      ---
+      duration_ms: 0.186416
+      type: 'test'
+      ...
+    # Subtest: rejects invalid quantity
+    ok 3 - rejects invalid quantity
+      ---
+      duration_ms: 0.193184
+      type: 'test'
+      ...
+    # Subtest: rejects a non-numeric price
+    ok 4 - rejects a non-numeric price
+      ---
+      duration_ms: 0.273724
+      type: 'test'
+      ...
+    # Subtest: edits with the current revision
+    ok 5 - edits with the current revision
+      ---
+      duration_ms: 0.355301
+      type: 'test'
+      ...
+    # Subtest: rejects a stale edit revision
+    ok 6 - rejects a stale edit revision
+      ---
+      duration_ms: 0.419831
+      type: 'test'
+      ...
+    # Subtest: removes an item and rejects removing a missing one
+    ok 7 - removes an item and rejects removing a missing one
+      ---
+      duration_ms: 1.39212
+      type: 'test'
+      ...
+    1..7
+ok 342 - B13 — internal list CRUD without touching any cart
+  ---
+  duration_ms: 3.810811
+  type: 'suite'
+  ...
+# Subtest: B12 — cart is not a purchase
+    # Subtest: cart-populated is not a confirmed purchase
+    ok 1 - cart-populated is not a confirmed purchase
+      ---
+      duration_ms: 0.181654
+      type: 'test'
+      ...
+    # Subtest: checkout-unknown is not a confirmed purchase
+    ok 2 - checkout-unknown is not a confirmed purchase
+      ---
+      duration_ms: 0.083191
+      type: 'test'
+      ...
+    # Subtest: only order-confirmed counts as a purchase
+    ok 3 - only order-confirmed counts as a purchase
+      ---
+      duration_ms: 0.107607
+      type: 'test'
+      ...
+    # Subtest: refuses to record a supplier order unless confirmed
+    ok 4 - refuses to record a supplier order unless confirmed
+      ---
+      duration_ms: 0.191494
+      type: 'test'
+      ...
+    # Subtest: records a supplier order once confirmed
+    ok 5 - records a supplier order once confirmed
+      ---
+      duration_ms: 0.220284
+      type: 'test'
+      ...
+    1..5
+ok 343 - B12 — cart is not a purchase
+  ---
+  duration_ms: 0.972285
+  type: 'suite'
+  ...
+# Subtest: B12 — progress survives browser close
+    # Subtest: saves and restores a progress snapshot
+    ok 1 - saves and restores a progress snapshot
+      ---
+      duration_ms: 0.188442
+      type: 'test'
+      ...
+    # Subtest: rejects an empty step
+    ok 2 - rejects an empty step
+      ---
+      duration_ms: 0.11381
+      type: 'test'
+      ...
+    1..2
+ok 344 - B12 — progress survives browser close
+  ---
+  duration_ms: 0.390768
+  type: 'suite'
+  ...
+# Subtest: B12 — checkout reconciliation never claims an unknown purchase
+    # Subtest: marks a matching state as reconciled
+    ok 1 - marks a matching state as reconciled
+      ---
+      duration_ms: 0.135911
+      type: 'test'
+      ...
+    # Subtest: downgrades a mismatch to unknown and requires review
+    ok 2 - downgrades a mismatch to unknown and requires review
+      ---
+      duration_ms: 0.082827
+      type: 'test'
+      ...
+    1..2
+ok 345 - B12 — checkout reconciliation never claims an unknown purchase
+  ---
+  duration_ms: 0.306607
+  type: 'suite'
+  ...
+# Subtest: P08 extension contract — pairing and payload limits
+    # Subtest: creates a short-lived single-scope grant
+    ok 1 - creates a short-lived single-scope grant
+      ---
+      duration_ms: 5.393102
+      type: 'test'
+      ...
+    # Subtest: rejects an expired grant
+    ok 2 - rejects an expired grant
+      ---
+      duration_ms: 0.576615
+      type: 'test'
+      ...
+    # Subtest: rejects a wrong scope
+    ok 3 - rejects a wrong scope
+      ---
+      duration_ms: 0.377794
+      type: 'test'
+      ...
+    # Subtest: accepts only whitelisted payload fields
+    ok 4 - accepts only whitelisted payload fields
+      ---
+      duration_ms: 0.529549
+      type: 'test'
+      ...
+    # Subtest: refuses cookie/token/card fields outright
+    ok 5 - refuses cookie/token/card fields outright
+      ---
+      duration_ms: 0.396763
+      type: 'test'
+      ...
+    # Subtest: refuses unexpected fields
+    ok 6 - refuses unexpected fields
+      ---
+      duration_ms: 0.433755
+      type: 'test'
+      ...
+    1..6
+ok 346 - P08 extension contract — pairing and payload limits
+  ---
+  duration_ms: 7.926829
+  type: 'suite'
+  ...
+# Subtest: migration 013 applies cleanly
+    # Subtest: creates the three procurement tables
+    ok 1 - creates the three procurement tables
+      ---
+      duration_ms: 5.862681
+      type: 'test'
+      ...
+    1..1
+ok 347 - migration 013 applies cleanly
+  ---
+  duration_ms: 2707.803728
+  type: 'suite'
+  ...
+# Subtest: B10 — DB refuses purchase before payment or exception
+    # Subtest: blocks an unpaid group
+    ok 1 - blocks an unpaid group
+      ---
+      duration_ms: 7.16231
+      type: 'test'
+      ...
+    # Subtest: blocks a partial-payment group
+    ok 2 - blocks a partial-payment group
+      ---
+      duration_ms: 1.985225
+      type: 'test'
+      ...
+    # Subtest: allows a paid group
+    ok 3 - allows a paid group
+      ---
+      duration_ms: 1.678861
+      type: 'test'
+      ...
+    # Subtest: allows an exception approved by the same actor
+    ok 4 - allows an exception approved by the same actor
+      ---
+      duration_ms: 2.775664
+      type: 'test'
+      ...
+    # Subtest: refuses an exception when a different actor purchases
+    ok 5 - refuses an exception when a different actor purchases
+      ---
+      duration_ms: 1.708081
+      type: 'test'
+      ...
+    # Subtest: rejects an exception without a documented reason
+    ok 6 - rejects an exception without a documented reason
+      ---
+      duration_ms: 1.450752
+      type: 'test'
+      ...
+    1..6
+ok 348 - B10 — DB refuses purchase before payment or exception
+  ---
+  duration_ms: 17.300447
+  type: 'suite'
+  ...
+# Subtest: B11 — ownership and quantity invariants
+    # Subtest: rejects a reservation whose customer differs from the group
+    ok 1 - rejects a reservation whose customer differs from the group
+      ---
+      duration_ms: 10.28049
+      type: 'test'
+      ...
+    # Subtest: accepts a matching-ownership reservation
+    ok 2 - accepts a matching-ownership reservation
+      ---
+      duration_ms: 2.336909
+      type: 'test'
+      ...
+    # Subtest: rejects reserved quantity above the cap
+    ok 3 - rejects reserved quantity above the cap
+      ---
+      duration_ms: 14.455482
+      type: 'test'
+      ...
+    1..3
+ok 349 - B11 — ownership and quantity invariants
+  ---
+  duration_ms: 27.458837
+  type: 'suite'
+  ...
+# Subtest: B11 — optimistic concurrency and no double purchase
+    # Subtest: rejects a stale-revision update
+    ok 1 - rejects a stale-revision update
+      ---
+      duration_ms: 4.448494
+      type: 'test'
+      ...
+    # Subtest: applies a valid revision update and bumps revision
+    ok 2 - applies a valid revision update and bumps revision
+      ---
+      duration_ms: 3.512897
+      type: 'test'
+      ...
+    # Subtest: purchases quantity once and closes the reservation
+    ok 3 - purchases quantity once and closes the reservation
+      ---
+      duration_ms: 2.883308
+      type: 'test'
+      ...
+    # Subtest: refuses a second purchase past the reserved quantity
+    ok 4 - refuses a second purchase past the reserved quantity
+      ---
+      duration_ms: 3.370452
+      type: 'test'
+      ...
+    # Subtest: refuses a purchase exceeding the reserved amount
+    ok 5 - refuses a purchase exceeding the reserved amount
+      ---
+      duration_ms: 6.607882
+      type: 'test'
+      ...
+    1..5
+ok 350 - B11 — optimistic concurrency and no double purchase
+  ---
+  duration_ms: 21.250451
+  type: 'suite'
+  ...
+# Subtest: B11 — allocation ledger guards
+    # Subtest: blocks allocation beyond the reserved quantity
+    ok 1 - blocks allocation beyond the reserved quantity
+      ---
+      duration_ms: 4.947266
+      type: 'test'
+      ...
+    # Subtest: blocks a duplicate allocation key per reservation
+    ok 2 - blocks a duplicate allocation key per reservation
+      ---
+      duration_ms: 3.60616
+      type: 'test'
+      ...
+    1..2
+ok 351 - B11 — allocation ledger guards
+  ---
+  duration_ms: 8.722355
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to procurement tables
+    ok 1 - denies anon access to procurement tables
+      ---
+      duration_ms: 1.552942
+      type: 'test'
+      ...
+    # Subtest: grants purchase guard to service_role only
+    ok 2 - grants purchase guard to service_role only
+      ---
+      duration_ms: 1.185856
+      type: 'test'
+      ...
+    1..2
+ok 352 - access control
+  ---
+  duration_ms: 2.874509
+  type: 'suite'
+  ...
+# Subtest: B10 — purchase only after complete payment or authorized exception
+    # Subtest: blocks purchase when unpaid
+    ok 1 - blocks purchase when unpaid
+      ---
+      duration_ms: 1.130026
+      type: 'test'
+      ...
+    # Subtest: blocks purchase on partial payment
+    ok 2 - blocks purchase on partial payment
+      ---
+      duration_ms: 0.209572
+      type: 'test'
+      ...
+    # Subtest: allows purchase when fully paid
+    ok 3 - allows purchase when fully paid
+      ---
+      duration_ms: 0.1466
+      type: 'test'
+      ...
+    # Subtest: allows an authorized exception with reason and approver
+    ok 4 - allows an authorized exception with reason and approver
+      ---
+      duration_ms: 0.246715
+      type: 'test'
+      ...
+    # Subtest: rejects an exception approved by someone else
+    ok 5 - rejects an exception approved by someone else
+      ---
+      duration_ms: 0.177432
+      type: 'test'
+      ...
+    # Subtest: rejects an exception without permission
+    ok 6 - rejects an exception without permission
+      ---
+      duration_ms: 0.183455
+      type: 'test'
+      ...
+    # Subtest: rejects an exception with a too-short reason
+    ok 7 - rejects an exception with a too-short reason
+      ---
+      duration_ms: 0.643502
+      type: 'test'
+      ...
+    # Subtest: rejects a forged paid+exception combination
+    ok 8 - rejects a forged paid+exception combination
+      ---
+      duration_ms: 0.28806
+      type: 'test'
+      ...
+    1..8
+ok 353 - B10 — purchase only after complete payment or authorized exception
+  ---
+  duration_ms: 4.121927
+  type: 'suite'
+  ...
+# Subtest: B11 — reservation ownership and quantity control
+    # Subtest: rejects mixed ownership between group and reservation
+    ok 1 - rejects mixed ownership between group and reservation
+      ---
+      duration_ms: 0.417899
+      type: 'test'
+      ...
+    # Subtest: creates a valid reservation
+    ok 2 - creates a valid reservation
+      ---
+      duration_ms: 0.355792
+      type: 'test'
+      ...
+    # Subtest: adjusts a reservation only with the current revision
+    ok 3 - adjusts a reservation only with the current revision
+      ---
+      duration_ms: 0.243258
+      type: 'test'
+      ...
+    # Subtest: purchases partial quantity and keeps state reserved
+    ok 4 - purchases partial quantity and keeps state reserved
+      ---
+      duration_ms: 0.160149
+      type: 'test'
+      ...
+    # Subtest: purchases full quantity and closes the reservation
+    ok 5 - purchases full quantity and closes the reservation
+      ---
+      duration_ms: 0.141174
+      type: 'test'
+      ...
+    # Subtest: prevents re-purchasing beyond the reservation
+    ok 6 - prevents re-purchasing beyond the reservation
+      ---
+      duration_ms: 0.188725
+      type: 'test'
+      ...
+    # Subtest: prevents purchasing a purchased reservation again
+    ok 7 - prevents purchasing a purchased reservation again
+      ---
+      duration_ms: 0.133939
+      type: 'test'
+      ...
+    # Subtest: refuses to release a purchased reservation
+    ok 8 - refuses to release a purchased reservation
+      ---
+      duration_ms: 0.160047
+      type: 'test'
+      ...
+    # Subtest: refuses to release a partially purchased reservation
+    ok 9 - refuses to release a partially purchased reservation
+      ---
+      duration_ms: 0.13633
+      type: 'test'
+      ...
+    1..9
+ok 354 - B11 — reservation ownership and quantity control
+  ---
+  duration_ms: 2.373733
+  type: 'suite'
+  ...
+# Subtest: B11 — allocation balance and no double allocation
+    # Subtest: accepts a balanced allocation
+    ok 1 - accepts a balanced allocation
+      ---
+      duration_ms: 0.356624
+      type: 'test'
+      ...
+    # Subtest: rejects allocation exceeding reserved
+    ok 2 - rejects allocation exceeding reserved
+      ---
+      duration_ms: 0.122151
+      type: 'test'
+      ...
+    # Subtest: rejects double allocation of the same reservation
+    ok 3 - rejects double allocation of the same reservation
+      ---
+      duration_ms: 0.169602
+      type: 'test'
+      ...
+    1..3
+ok 355 - B11 — allocation balance and no double allocation
+  ---
+  duration_ms: 0.849299
+  type: 'suite'
+  ...
+# Subtest: FIN-RECOGNITION — revenue only on actual delivery
+    # Subtest: recognizes nothing before delivery
+    ok 1 - recognizes nothing before delivery
+      ---
+      duration_ms: 1.341911
+      type: 'test'
+      ...
+    # Subtest: recognizes full revenue on full delivery
+    ok 2 - recognizes full revenue on full delivery
+      ---
+      duration_ms: 0.25993
+      type: 'test'
+      ...
+    # Subtest: recognizes proportionally on partial delivery
+    ok 3 - recognizes proportionally on partial delivery
+      ---
+      duration_ms: 0.278385
+      type: 'test'
+      ...
+    # Subtest: rejects delivery exceeding order
+    ok 4 - rejects delivery exceeding order
+      ---
+      duration_ms: 0.437575
+      type: 'test'
+      ...
+    # Subtest: rejects advance in a different currency
+    ok 5 - rejects advance in a different currency
+      ---
+      duration_ms: 0.241718
+      type: 'test'
+      ...
+    1..5
+ok 356 - FIN-RECOGNITION — revenue only on actual delivery
+  ---
+  duration_ms: 4.657815
+  type: 'suite'
+  ...
+# Subtest: FIN-RECOGNITION — unknown cost is NULL, never zero profit
+    # Subtest: returns unknown-cost status instead of a fake profit
+    ok 1 - returns unknown-cost status instead of a fake profit
+      ---
+      duration_ms: 2.081688
+      type: 'test'
+      ...
+    # Subtest: computes profit when cost is known
+    ok 2 - computes profit when cost is known
+      ---
+      duration_ms: 0.309958
+      type: 'test'
+      ...
+    # Subtest: advances are liabilities and never counted as revenue
+    ok 3 - advances are liabilities and never counted as revenue
+      ---
+      duration_ms: 0.479317
+      type: 'test'
+      ...
+    1..3
+ok 357 - FIN-RECOGNITION — unknown cost is NULL, never zero profit
+  ---
+  duration_ms: 3.163475
+  type: 'suite'
+  ...
+# Subtest: FIN-TRANSFER — proof is not payment
+    # Subtest: submitted proof is not counted as paid
+    ok 1 - submitted proof is not counted as paid
+      ---
+      duration_ms: 5.720659
+      type: 'test'
+      ...
+    # Subtest: approved transfer becomes a payment
+    ok 2 - approved transfer becomes a payment
+      ---
+      duration_ms: 0.557423
+      type: 'test'
+      ...
+    # Subtest: blocks duplicate reference within provider+account
+    ok 3 - blocks duplicate reference within provider+account
+      ---
+      duration_ms: 0.276518
+      type: 'test'
+      ...
+    # Subtest: allows same reference under a different account
+    ok 4 - allows same reference under a different account
+      ---
+      duration_ms: 0.250751
+      type: 'test'
+      ...
+    # Subtest: rejects approval by a user lacking the permission
+    ok 5 - rejects approval by a user lacking the permission
+      ---
+      duration_ms: 0.204277
+      type: 'test'
+      ...
+    # Subtest: records every financial action in the audit log
+    ok 6 - records every financial action in the audit log
+      ---
+      duration_ms: 0.910406
+      type: 'test'
+      ...
+    # Subtest: rejects non-positive transfer amounts
+    ok 7 - rejects non-positive transfer amounts
+      ---
+      duration_ms: 0.159325
+      type: 'test'
+      ...
+    1..7
+ok 358 - FIN-TRANSFER — proof is not payment
+  ---
+  duration_ms: 8.431883
+  type: 'suite'
+  ...
+# Subtest: FIN-TRANSFER — excess is a customer liability
+    # Subtest: computes excess when paid above invoice
+    ok 1 - computes excess when paid above invoice
+      ---
+      duration_ms: 0.200504
+      type: 'test'
+      ...
+    # Subtest: returns zero excess when underpaid
+    ok 2 - returns zero excess when underpaid
+      ---
+      duration_ms: 0.093127
+      type: 'test'
+      ...
+    # Subtest: forbids zero-value payments
+    ok 3 - forbids zero-value payments
+      ---
+      duration_ms: 0.138939
+      type: 'test'
+      ...
+    # Subtest: uniqueness key is scoped by provider+account+reference
+    ok 4 - uniqueness key is scoped by provider+account+reference
+      ---
+      duration_ms: 0.119969
+      type: 'test'
+      ...
+    1..4
+ok 359 - FIN-TRANSFER — excess is a customer liability
+  ---
+  duration_ms: 0.721166
+  type: 'suite'
+  ...
+# Subtest: P13 — scale: 50 to 100 customers, 500-1000 items
+    # Subtest: prices a 100-line invoice exactly with discounts
+    ok 1 - prices a 100-line invoice exactly with discounts
+      ---
+      duration_ms: 7.332806
+      type: 'test'
+      ...
+    # Subtest: allocates across 1000 weights with exact remainder
+    ok 2 - allocates across 1000 weights with exact remainder
+      ---
+      duration_ms: 4.144926
+      type: 'test'
+      ...
+    # Subtest: rejects more than 1000 allocation weights
+    ok 3 - rejects more than 1000 allocation weights
+      ---
+      duration_ms: 1.097142
+      type: 'test'
+      ...
+    # Subtest: keeps precision for values above Number.MAX_SAFE_INTEGER
+    ok 4 - keeps precision for values above Number.MAX_SAFE_INTEGER
+      ---
+      duration_ms: 0.420831
+      type: 'test'
+      ...
+    1..4
+ok 360 - P13 — scale: 50 to 100 customers, 500-1000 items
+  ---
+  duration_ms: 14.079476
+  type: 'suite'
+  ...
+# Subtest: P13 — determinism under reordering
+    # Subtest: produces identical allocations for shuffled input
+    ok 1 - produces identical allocations for shuffled input
+      ---
+      duration_ms: 4.219372
+      type: 'test'
+      ...
+    1..1
+ok 361 - P13 — determinism under reordering
+  ---
+  duration_ms: 4.37135
+  type: 'suite'
+  ...
+# Subtest: P13 — concurrency invariants expressed as pure checks
+    # Subtest: only one writer wins a revision bump
+    ok 1 - only one writer wins a revision bump
+      ---
+      duration_ms: 0.418972
+      type: 'test'
+      ...
+    # Subtest: preserves total money under many partial allocations
+    ok 2 - preserves total money under many partial allocations
+      ---
+      duration_ms: 0.454074
+      type: 'test'
+      ...
+    1..2
+ok 362 - P13 — concurrency invariants expressed as pure checks
+  ---
+  duration_ms: 1.984245
+  type: 'suite'
+  ...
+# Subtest: migration 015 applies cleanly
+    # Subtest: creates the settlement tables
+    ok 1 - creates the settlement tables
+      ---
+      duration_ms: 7.649562
+      type: 'test'
+      ...
+    1..1
+ok 363 - migration 015 applies cleanly
+  ---
+  duration_ms: 3102.420793
+  type: 'suite'
+  ...
+# Subtest: B16 — refund obligation uniqueness and immutability
+    # Subtest: blocks a duplicate side+key obligation
+    ok 1 - blocks a duplicate side+key obligation
+      ---
+      duration_ms: 6.072046
+      type: 'test'
+      ...
+    # Subtest: allows the same key on the supplier side
+    ok 2 - allows the same key on the supplier side
+      ---
+      duration_ms: 1.643451
+      type: 'test'
+      ...
+    # Subtest: refuses deleting an obligation
+    ok 3 - refuses deleting an obligation
+      ---
+      duration_ms: 8.614677
+      type: 'test'
+      ...
+    # Subtest: refuses changing the obligation amount
+    ok 4 - refuses changing the obligation amount
+      ---
+      duration_ms: 3.723087
+      type: 'test'
+      ...
+    1..4
+ok 364 - B16 — refund obligation uniqueness and immutability
+  ---
+  duration_ms: 20.685518
+  type: 'suite'
+  ...
+# Subtest: B17 — wallet ledger
+    # Subtest: derives the balance from movements
+    ok 1 - derives the balance from movements
+      ---
+      duration_ms: 6.259685
+      type: 'test'
+      ...
+    # Subtest: refuses a withdrawal without approval
+    ok 2 - refuses a withdrawal without approval
+      ---
+      duration_ms: 13.127913
+      type: 'test'
+      ...
+    # Subtest: refuses an overdraft
+    ok 3 - refuses an overdraft
+      ---
+      duration_ms: 3.295662
+      type: 'test'
+      ...
+    # Subtest: applies an approved withdrawal
+    ok 4 - applies an approved withdrawal
+      ---
+      duration_ms: 2.289001
+      type: 'test'
+      ...
+    # Subtest: keeps the ledger append-only
+    ok 5 - keeps the ledger append-only
+      ---
+      duration_ms: 11.415672
+      type: 'test'
+      ...
+    1..5
+ok 365 - B17 — wallet ledger
+  ---
+  duration_ms: 37.056387
+  type: 'suite'
+  ...
+# Subtest: B14 — shared cost allocation uniqueness
+    # Subtest: blocks a duplicate scope+allocation key
+    ok 1 - blocks a duplicate scope+allocation key
+      ---
+      duration_ms: 3.387436
+      type: 'test'
+      ...
+    1..1
+ok 366 - B14 — shared cost allocation uniqueness
+  ---
+  duration_ms: 3.546559
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to settlement tables
+    ok 1 - denies anon access to settlement tables
+      ---
+      duration_ms: 2.55416
+      type: 'test'
+      ...
+    1..1
+ok 367 - access control
+  ---
+  duration_ms: 2.7658
+  type: 'suite'
+  ...
+# Subtest: B14 — supplier invoice matching exposes differences
+    # Subtest: matches when lines equal the invoice total
+    ok 1 - matches when lines equal the invoice total
+      ---
+      duration_ms: 1.538047
+      type: 'test'
+      ...
+    # Subtest: reports a visible difference instead of hiding it
+    ok 2 - reports a visible difference instead of hiding it
+      ---
+      duration_ms: 0.362315
+      type: 'test'
+      ...
+    # Subtest: allocates a coupon across lines and keeps the total exact
+    ok 3 - allocates a coupon across lines and keeps the total exact
+      ---
+      duration_ms: 0.484801
+      type: 'test'
+      ...
+    # Subtest: rejects duplicate supplier line ids
+    ok 4 - rejects duplicate supplier line ids
+      ---
+      duration_ms: 0.534951
+      type: 'test'
+      ...
+    # Subtest: prevents double-allocating the same shared cost
+    ok 5 - prevents double-allocating the same shared cost
+      ---
+      duration_ms: 1.332287
+      type: 'test'
+      ...
+    # Subtest: allocates a shared cost across distinct keys
+    ok 6 - allocates a shared cost across distinct keys
+      ---
+      duration_ms: 0.224895
+      type: 'test'
+      ...
+    1..6
+ok 368 - B14 — supplier invoice matching exposes differences
+  ---
+  duration_ms: 5.701023
+  type: 'suite'
+  ...
+# Subtest: B15 — partial return at net customer price
+    # Subtest: returns 18 per unit for price 20 with 10% discount
+    ok 1 - returns 18 per unit for price 20 with 10% discount
+      ---
+      duration_ms: 0.454806
+      type: 'test'
+      ...
+    # Subtest: returns 18 per unit for 20 units returned
+    ok 2 - returns 18 per unit for 20 units returned
+      ---
+      duration_ms: 0.394321
+      type: 'test'
+      ...
+    # Subtest: supports partial quantities
+    ok 3 - supports partial quantities
+      ---
+      duration_ms: 0.308416
+      type: 'test'
+      ...
+    # Subtest: rejects returning more than sold
+    ok 4 - rejects returning more than sold
+      ---
+      duration_ms: 0.428193
+      type: 'test'
+      ...
+    1..4
+ok 369 - B15 — partial return at net customer price
+  ---
+  duration_ms: 1.907378
+  type: 'suite'
+  ...
+# Subtest: B16 — no duplicate refunds
+    # Subtest: registers an obligation once and returns it on retry
+    ok 1 - registers an obligation once and returns it on retry
+      ---
+      duration_ms: 0.338145
+      type: 'test'
+      ...
+    # Subtest: keeps customer and supplier obligations separate
+    ok 2 - keeps customer and supplier obligations separate
+      ---
+      duration_ms: 0.211988
+      type: 'test'
+      ...
+    # Subtest: settles once and refuses a second settlement
+    ok 3 - settles once and refuses a second settlement
+      ---
+      duration_ms: 0.257869
+      type: 'test'
+      ...
+    1..3
+ok 370 - B16 — no duplicate refunds
+  ---
+  duration_ms: 0.94863
+  type: 'suite'
+  ...
+# Subtest: B17 — wallet ledger stays balanced
+    # Subtest: deposits increase the balance and reconcile
+    ok 1 - deposits increase the balance and reconcile
+      ---
+      duration_ms: 0.333679
+      type: 'test'
+      ...
+    # Subtest: refuses withdrawal without approval
+    ok 2 - refuses withdrawal without approval
+      ---
+      duration_ms: 0.2746
+      type: 'test'
+      ...
+    # Subtest: applies an approved withdrawal
+    ok 3 - applies an approved withdrawal
+      ---
+      duration_ms: 0.194953
+      type: 'test'
+      ...
+    # Subtest: refuses an overdraft
+    ok 4 - refuses an overdraft
+      ---
+      duration_ms: 0.149242
+      type: 'test'
+      ...
+    # Subtest: has no direct balance setter; only movements change it
+    ok 5 - has no direct balance setter; only movements change it
+      ---
+      duration_ms: 0.167414
+      type: 'test'
+      ...
+    # Subtest: rejects mixed-currency movements
+    ok 6 - rejects mixed-currency movements
+      ---
+      duration_ms: 0.116822
+      type: 'test'
+      ...
+    1..6
+ok 371 - B17 — wallet ledger stays balanced
+  ---
+  duration_ms: 1.440689
+  type: 'suite'
+  ...
+# Subtest: migration 017 applies cleanly
+    # Subtest: creates the three P11 tables
+    ok 1 - creates the three P11 tables
+      ---
+      duration_ms: 7.366493
+      type: 'test'
+      ...
+    1..1
+ok 372 - migration 017 applies cleanly
+  ---
+  duration_ms: 2787.52638
+  type: 'suite'
+  ...
+# Subtest: B01 — source map per order
+    # Subtest: stores a source map entry
+    ok 1 - stores a source map entry
+      ---
+      duration_ms: 3.175432
+      type: 'test'
+      ...
+    # Subtest: rejects a malformed source hash
+    ok 2 - rejects a malformed source hash
+      ---
+      duration_ms: 4.83125
+      type: 'test'
+      ...
+    1..2
+ok 373 - B01 — source map per order
+  ---
+  duration_ms: 8.258859
+  type: 'suite'
+  ...
+# Subtest: B25 — revert to legacy JSON after new work needs reconciliation
+    # Subtest: blocks a revert with new operations and no reconciliation
+    ok 1 - blocks a revert with new operations and no reconciliation
+      ---
+      duration_ms: 1.622059
+      type: 'test'
+      ...
+    # Subtest: allows a revert with a documented reconciliation
+    ok 2 - allows a revert with a documented reconciliation
+      ---
+      duration_ms: 1.579036
+      type: 'test'
+      ...
+    # Subtest: allows a revert with zero new operations
+    ok 3 - allows a revert with zero new operations
+      ---
+      duration_ms: 1.387545
+      type: 'test'
+      ...
+    1..3
+ok 374 - B25 — revert to legacy JSON after new work needs reconciliation
+  ---
+  duration_ms: 5.069082
+  type: 'suite'
+  ...
+# Subtest: B25 — backup records are immutable
+    # Subtest: refuses update and delete on backup records
+    ok 1 - refuses update and delete on backup records
+      ---
+      duration_ms: 5.746001
+      type: 'test'
+      ...
+    1..1
+ok 375 - B25 — backup records are immutable
+  ---
+  duration_ms: 6.083246
+  type: 'suite'
+  ...
+# Subtest: access control
+    # Subtest: denies anon access to P11 tables
+    ok 1 - denies anon access to P11 tables
+      ---
+      duration_ms: 2.529104
+      type: 'test'
+      ...
+    1..1
+ok 376 - access control
+  ---
+  duration_ms: 2.86978
+  type: 'suite'
+  ...
+1..376
+# tests 614
+# suites 85
+# pass 614
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 363744.141861

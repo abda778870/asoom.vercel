@@ -84,8 +84,8 @@
     },
     {
       "path": "src/app/api/upload/route.ts",
-      "sha256": "535f378242c5961894474fe4c7b84b3be9144d2060a9e9c2afd2313436964343",
-      "reason": "Backend security: bound multipart bytes before parsing, enforce existing account-scoped rate-limit RPC, fully decode allowed single-frame raster images with pixel/time limits before Telegram, verify returned size. Preserve original archive bytes, accounts, original bot, API shape and metadata-only Supabase."
+      "sha256": "6f4c32afaa4eb012c5d31ef12ca3d4ce8e3743a600636dd72fb0baf0c37de1c1",
+      "reason": "Backend security: bound multipart bytes before parsing, enforce existing account-scoped rate-limit RPC, fully decode allowed single-frame raster images with pixel/time limits before Telegram, verify returned size. Preserve original archive bytes, accounts, original bot, API shape and metadata-only Supabase. Launch-critical archive safety: after preserving the original archive reference, require exact byte read-back before reporting a newly uploaded attachment as archived. On failure keep the reference and instruct the user to retain their image; no auth/schema/integration reset."
     },
     {
       "path": "src/lib/telegram-client.ts",
@@ -121,6 +121,11 @@
       "path": "src/components/ui.tsx",
       "reason": "Board-guided task-first redesign: visible enabled modal focus targets only; original business contracts, immutable150-file manifest and server permissions unchanged.",
       "sha256": "465f6ebb6b7822667b0bfd2c2ee791ce95d395039eb3a3d144a080e857b88903"
+    },
+    {
+      "path": "src/lib/archive.ts",
+      "reason": "Launch-critical archive safety: preserve the public archiveMedia/flushGarbage contracts; delegate to read-back-gated cleanup that verifies exact SHA256 before removing only a temporary Storage duplicate. Never remove archive metadata or Telegram files.",
+      "sha256": "7665831906e18f821c8ead18f5dd50171b46a4f38a7d2ba7a0927559a90e15bd"
     }
   ]
 }

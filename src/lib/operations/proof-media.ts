@@ -6,6 +6,7 @@ import { operationsDb, readState, type State } from "./store";
 import { operationsContext } from "./production-context";
 import { confirmedCustomerImage } from "./customer-image";
 import { telegramRequest, confirmedDocument } from "../telegram-client";
+import { verifyArchivedBytes } from "../telegram-file-verification";
 import type { OperationsQuery } from "./database";
 import type { TelegramConnection } from "../telegram-crypto";
 export const proofId = (id: string) => {
@@ -134,6 +135,12 @@ export async function saveCustomerProofImage(
           "image/" + (display ? "jpeg" : format),
         ),
       );
+  // Both references commit before read-back; retries reuse them even when Telegram is unavailable.
+  // Do not tell the customer to discard the selected image until original AND display bytes match.
+  if (connection) {
+    await verifyArchivedBytes(db, connection, originalPath, original);
+    await verifyArchivedBytes(db, connection, path, derivative);
+  }
   return db.transaction(async (tx) => {
     const state = (
       await tx.query<{ body: State }>(

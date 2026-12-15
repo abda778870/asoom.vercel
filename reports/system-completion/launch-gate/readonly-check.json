@@ -1,0 +1,50 @@
+{
+  "branch": "arena/df1be345-asoom-vercel",
+  "baseCommit": "d82ec06c5025b6f0a889b53257275a369efd04ab",
+  "mainObserved": "368f6bde361ec6a7f561fe514ecc3b963af76755",
+  "productionWritesPerformed": [],
+  "productionQueriesReadOnly": true,
+  "originalSupabaseProject": "iehqujvrtdrcyjkzvtmz",
+  "rowCounts": {
+    "public.customers": 6,
+    "public.orders": 5,
+    "public.payments": 4,
+    "public.profiles": 4,
+    "public.media_archive": 19,
+    "public.integration_settings": 1,
+    "auth.users": 4,
+    "auth.identities": 4
+  },
+  "historicalAuthUsersFingerprintMatches": false,
+  "fingerprintDriftCause": "Not established; no historical row snapshot available. No attempt was made to revert auth data.",
+  "backup": {
+    "runId": 49600382259,
+    "workflowConclusion": "success",
+    "actualBackupPerformed": false,
+    "dumpStep": "skipped",
+    "portableRecoveryStep": "skipped",
+    "missingRepositorySecretsReported": [
+      "SUPABASE_DB_URL",
+      "BACKUP_ENCRYPTION_PASSWORD",
+      "APP_URL",
+      "CRON_SECRET"
+    ],
+    "repositorySecretNamesRead": "403 Resource not accessible by integration",
+    "vercelSensitiveDbUrlRead": {
+      "valueReturned": false,
+      "decrypted": false
+    },
+    "productionRestorePerformed": false
+  },
+  "liveTelegramTestPerformed": false,
+  "granularRolesAndScopesComplete": false,
+  "deploymentSafety": {
+    "originalProjectCreateDeployments": "disabled",
+    "secondProjectCreateDeployments": "disabled",
+    "githubDeployWorkflow": "disabled_manually",
+    "deployHooks": []
+  },
+  "mergePerformed": false,
+  "deploymentPerformed": false,
+  "launchReady": false
+}

@@ -1,0 +1,70 @@
+
+> asoom-sales@1.0.0 prebuild
+> npm run prepare:ocr
+
+
+> asoom-sales@1.0.0 prepare:ocr
+> node scripts/prepare-ocr-assets.mjs
+
+Local OCR worker, WASM and Arabic/English models prepared. No external API.
+
+> asoom-sales@1.0.0 build
+> next build
+
+ ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of /home/user/asoom.vercel/package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles:
+   * /home/user/asoom.vercel/.cache/board-redesign/candidate/package-lock.json
+
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 64s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/12) ...
+   Generating static pages (3/12)
+   Generating static pages (6/12)
+   Generating static pages (9/12)
+ ✓ Generating static pages (12/12)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                    1.99 kB         273 kB
+├ ○ /_not-found                             1 kB         104 kB
+├ ƒ /api/account/email                     168 B         103 kB
+├ ƒ /api/auth/recovery                     168 B         103 kB
+├ ƒ /api/auth/staff                        168 B         103 kB
+├ ƒ /api/backup                            168 B         103 kB
+├ ƒ /api/backup/migrate-media              168 B         103 kB
+├ ƒ /api/cron/archive                      168 B         103 kB
+├ ƒ /api/cron/backup-config                168 B         103 kB
+├ ƒ /api/cron/recovery-backup              168 B         103 kB
+├ ƒ /api/data                              168 B         103 kB
+├ ƒ /api/integrations/email                168 B         103 kB
+├ ƒ /api/integrations/telegram             168 B         103 kB
+├ ƒ /api/media                             168 B         103 kB
+├ ƒ /api/operations/[...segments]          168 B         103 kB
+├ ƒ /api/operations/health                 168 B         103 kB
+├ ƒ /api/upload                            168 B         103 kB
+├ ƒ /development                         1.99 kB         273 kB
+├ ƒ /development/request                 7.13 kB         110 kB
+├ ƒ /development/submit                  13.3 kB         117 kB
+├ ○ /forgot-password                     3.91 kB         183 kB
+├ ƒ /operations                            186 B         271 kB
+├ ƒ /operations-status                     165 B         107 kB
+├ ƒ /portal                              8.99 kB         112 kB
+└ ○ /reset-password                       2.2 kB         181 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/0937d497-5cc38ae15d9ba0f7.js  54.2 kB
+  ├ chunks/89-1bf19ee7afe513ce.js        46.7 kB
+  └ other shared chunks (total)          2.23 kB
+
+
+ƒ Middleware                             34.3 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

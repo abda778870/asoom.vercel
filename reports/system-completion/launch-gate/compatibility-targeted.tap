@@ -1,0 +1,154 @@
+TAP version 13
+# Subtest: original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+ok 1 - original compatibility: only the explicit functional overlay differs from immutable150-file boundary
+  ---
+  duration_ms: 28.437354
+  type: 'test'
+  ...
+# Subtest: original compatibility: same-size brand mutation is flagged by hash
+ok 2 - original compatibility: same-size brand mutation is flagged by hash
+  ---
+  duration_ms: 1.842908
+  type: 'test'
+  ...
+# Subtest: original compatibility: missing assets and directory replacements cannot pass
+ok 3 - original compatibility: missing assets and directory replacements cannot pass
+  ---
+  duration_ms: 0.794252
+  type: 'test'
+  ...
+# Subtest: original compatibility: symlink parents cannot read outside the candidate root
+ok 4 - original compatibility: symlink parents cannot read outside the candidate root
+  ---
+  duration_ms: 0.792501
+  type: 'test'
+  ...
+# Subtest: original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+ok 5 - original compatibility: traversal, secrets paths and duplicate manifest entries rejected
+  ---
+  duration_ms: 0.874706
+  type: 'test'
+  ...
+# Subtest: original compatibility: additions remain unassessed; checker never seals them silently
+ok 6 - original compatibility: additions remain unassessed; checker never seals them silently
+  ---
+  duration_ms: 1.051994
+  type: 'test'
+  ...
+# Subtest: original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+ok 7 - original compatibility: CLI candidate cannot replace trusted baseline; drift returns2
+  ---
+  duration_ms: 61.5323
+  type: 'test'
+  ...
+# Subtest: original contract: legacy image, null cost, invoice reference and input bytes preserved
+ok 8 - original contract: legacy image, null cost, invoice reference and input bytes preserved
+  ---
+  duration_ms: 0.927706
+  type: 'test'
+  ...
+# Subtest: original contract: individual images and long descriptions survive pagination without double charging
+ok 9 - original contract: individual images and long descriptions survive pagination without double charging
+  ---
+  duration_ms: 25.210253
+  type: 'test'
+  ...
+# Subtest: original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+ok 10 - original contract: statements keep currency boundaries and cancelled/other-customer exclusion
+  ---
+  duration_ms: 1.670492
+  type: 'test'
+  ...
+# Subtest: original contract: public connection remains fail-closed and media deletion requires archive confirmation
+ok 11 - original contract: public connection remains fail-closed and media deletion requires archive confirmation
+  ---
+  duration_ms: 0.766014
+  type: 'test'
+  ...
+# Subtest: legacy archive commits reference then verifies exact read-back before purging only the Storage duplicate
+ok 12 - legacy archive commits reference then verifies exact read-back before purging only the Storage duplicate
+  ---
+  duration_ms: 35.752895
+  type: 'test'
+  ...
+# Subtest: legacy getFile-fails failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 13 - legacy getFile-fails failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 3.375375
+  type: 'test'
+  ...
+# Subtest: legacy unsafe failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 14 - legacy unsafe failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 5.751181
+  type: 'test'
+  ...
+# Subtest: legacy size failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 15 - legacy size failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 1.660696
+  type: 'test'
+  ...
+# Subtest: legacy mismatch failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 16 - legacy mismatch failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 1.947861
+  type: 'test'
+  ...
+# Subtest: legacy oversize failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 17 - legacy oversize failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.486929
+  type: 'test'
+  ...
+# Subtest: legacy short failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 18 - legacy short failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.011577
+  type: 'test'
+  ...
+# Subtest: legacy http failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 19 - legacy http failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 1.633807
+  type: 'test'
+  ...
+# Subtest: legacy throw failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+ok 20 - legacy throw failure retains bytes, metadata and GC queue; a retry reuses the saved reference
+  ---
+  duration_ms: 2.257039
+  type: 'test'
+  ...
+# Subtest: legacy GC needs archive, matching original bot, readable local bytes and no live OR trashed references
+ok 21 - legacy GC needs archive, matching original bot, readable local bytes and no live OR trashed references
+  ---
+  duration_ms: 2.073725
+  type: 'test'
+  ...
+# Subtest: legacy archive cannot purge when recording the confirmed reference or removing Storage fails
+ok 22 - legacy archive cannot purge when recording the confirmed reference or removing Storage fails
+  ---
+  duration_ms: 1.427964
+  type: 'test'
+  ...
+# Subtest: verification errors are bounded and never leak bot URLs or tokens
+ok 23 - verification errors are bounded and never leak bot URLs or tokens
+  ---
+  duration_ms: 0.981789
+  type: 'test'
+  ...
+# Subtest: proof read-back uses committed references with original-bot binding and exact byte comparison
+ok 24 - proof read-back uses committed references with original-bot binding and exact byte comparison
+  ---
+  duration_ms: 5.218307
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 624.650616
