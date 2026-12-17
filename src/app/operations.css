@@ -1183,3 +1183,91 @@ label.compact-task {
 .supplier-review bdi {
   overflow-wrap: anywhere;
 }
+
+.operations-desk .invite-panel:not([hidden]),
+.invite-result,
+.inbox-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.invite-panel label {
+  display: grid;
+  gap: 6px;
+}
+.invite-panel :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.invite-panel .btn[hidden] {
+  display: none;
+}
+.invite-panel details {
+  border-top: 1px solid var(--brand-line);
+  padding-top: 12px;
+  font-size: 14px;
+}
+.invite-result {
+  padding: 14px;
+  border: 1px solid #e4d5e8;
+  border-radius: 16px;
+  background: #faf6fb;
+  gap: 6px;
+}
+.invite-result strong,
+.intake-card strong {
+  color: #532356;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.invite-result p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 6px;
+}
+.invite-actions,
+.card-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: 8px;
+}
+.operations-desk :is(.invite-actions, .card-actions) .btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  margin: 0;
+  padding: 8px 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+  border-radius: 12px;
+}
+.operations-desk .btn.stop-link {
+  color: #963458;
+  background: #fff9fa;
+  border-color: #edd9e0;
+}
+.inbox-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  margin-block: 10px;
+}
+.inbox-grid .intake-card {
+  min-width: 0;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid #e6dce8;
+  background: white;
+  align-content: start;
+}
+.intake-card small {
+  font-weight: 600;
+  color: #765583;
+}
+.card-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.3rem), 1fr));
+}

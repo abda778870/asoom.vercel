@@ -35,7 +35,7 @@ export default function Workday({
           <span className="task-eyebrow">
             {admin ? "إدارة المتجر" : "مساحة الموظف"}
           </span>
-          <h2>مساحة العمل اليومية</h2>
+          <h2>عمل اليوم</h2>
         </div>
         <button className="text-btn" onClick={() => navigate("operations")}>
           فتح مركز العمليات <ArrowLeft size={16} />
@@ -78,7 +78,7 @@ export default function Workday({
           </span>
           <span>
             <strong>قيد التجهيز</strong>
-            <small>الطلبات المسجلة · كل الفترات</small>
+            <small>كل الفترات</small>
           </span>
           <b className="task-count">{counts.pending}</b>
         </button>

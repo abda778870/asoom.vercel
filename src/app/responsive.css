@@ -3538,3 +3538,79 @@ input.task-input {
     break-inside: avoid;
   }
 }
+
+.app-shell .mobile-brand .brand.small {
+  gap: 6px;
+  align-items: center;
+}
+.app-shell .mobile-brand .brand.small strong {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+  color: #532356;
+}
+.app-shell .mobile-brand .brand.small strong .brand-primary {
+  font-size: clamp(19px, 5.6vw, 24px);
+  letter-spacing: 1.8px;
+}
+.app-shell .mobile-brand .brand.small strong .brand-secondary {
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin: 0;
+}
+.app-shell .mobile-brand .brand.small .brand-icon {
+  width: clamp(34px, 10vw, 44px);
+  height: 44px;
+}
+.app-shell .mobile-brand .brand-icon img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.customer-portal #bill.boutique-invoice:not([hidden]) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  text-align: start;
+}
+.customer-portal #bill.boutique-invoice .boutique-header {
+  display: block;
+  text-align: center;
+  padding: 0 0 12px;
+}
+.customer-portal #bill .boutique-header img {
+  display: block;
+  margin-inline: auto;
+}
+.customer-portal #bill .boutique-wordmark {
+  color: #532356;
+  letter-spacing: 2px;
+  font-size: 21px;
+}
+.customer-portal #bill.boutique-invoice h2 {
+  text-align: center;
+  color: #532356;
+  font-size: 18px;
+}
+.customer-portal #bill.boutique-invoice article {
+  display: flow-root;
+  background: white;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #e8deeb;
+  padding-block: 14px;
+}
+.customer-portal #bill .bill-balance {
+  background: #f2edf5;
+  color: #532356;
+  font-weight: 700;
+  padding: 12px;
+  border-radius: 12px;
+}
+@media print {
+  .customer-portal #bill button {
+    display: none;
+  }
+}

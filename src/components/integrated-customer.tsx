@@ -1,6 +1,7 @@
 "use client";
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
+import { BoutiqueHeader } from "./invoice-sheet";
 import { Brand } from "./ui";
 import { statusLabel, type Status } from "@/lib/domain";
 interface RequestView {
@@ -232,11 +233,11 @@ export default function IntegratedCustomer() {
           )}
           <section
             hidden={section !== "bill"}
-            className="customer-request-summary"
+            className="customer-request-summary invoice-sheet boutique-invoice"
             id="bill"
             tabIndex={-1}
           >
-            <h2>فاتورتك وبنودك</h2>
+            <BoutiqueHeader title="فاتورتك وبنودك" />
             {data.lines.map((line, index) => (
               <article key={index}>
                 {line.imageUrl && (
@@ -259,21 +260,17 @@ export default function IntegratedCustomer() {
                     {line.color || "غير محدد"}
                   </p>
                 )}
-                {line.discount && (
-                  <p>الخصم المثبت لهذا البند: {line.discount}</p>
-                )}
+                {line.discount && <p>الخصم: {line.discount}</p>}
                 <p>
                   الكمية {line.quantity} · {line.total}
                 </p>
               </article>
             ))}
             <p>إجمالي الخصم: {data.discount || "لا خصم مثبت"}</p>
-            <p>
+            <p className="bill-balance">
               المدفوع: {data.paidAmount} · المتبقي: {data.remainingAmount}
             </p>
-            <button onClick={() => window.print()}>
-              طباعة ملخص طلبك أو حفظ PDF
-            </button>
+            <button onClick={() => window.print()}>طباعة أو حفظ PDF</button>
           </section>
           <section
             className="customer-request-summary"

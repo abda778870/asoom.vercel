@@ -105,6 +105,11 @@ for (const width of [360, 1280]) {
     }) => {
       const request = route.request(),
         u = new URL(request.url());
+      if (u.pathname === "/brand/monogram.svg")
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: readFileSync("public/brand/monogram.svg", "utf8"),
+        });
       if (u.pathname === "/")
         return route.fulfill({
           contentType: "text/html",
@@ -154,10 +159,35 @@ for (const width of [360, 1280]) {
         if (u.pathname === "/api/operations/purchase-overview")
           return route.fulfill({ json: purchaseOverview(state, profile) });
         if (u.pathname === "/api/operations/intake/admin/requests")
-          return route.fulfill({ json: { requests: [] } });
+          return route.fulfill({
+            json: {
+              requests: [0, 3].map((count) => ({
+                id: "item" + count,
+                customer_id: data.customers[0].id,
+                customerName: "عميلة " + count,
+                state: "draft",
+                count,
+              })),
+            },
+          });
+        if (u.pathname.endsWith("/admin/revoke"))
+          return route.fulfill({ json: { ok: true } });
+        if (u.pathname.endsWith("/admin/share"))
+          return route.fulfill({ json: { url: "about:blank#whatsapp" } });
+        if (u.pathname.includes("/intake/admin/request/"))
+          return route.fulfill({
+            json: {
+              requestId: "item3",
+              state: "draft",
+              customerName: "عميلة 3",
+              count: 0,
+              items: [],
+            },
+          });
         if (u.pathname === "/api/operations/intake/admin/invite")
           return route.fulfill({
             json: {
+              requestId: "item3",
               path: "/development/submit#token=" + "a".repeat(64),
               phone: "967777000111",
               customerName: "عميلة اختبار صناعية",
@@ -224,9 +254,7 @@ for (const width of [360, 1280]) {
     try {
       page.setDefaultTimeout(30000);
       await page.goto(origin + "/");
-      await page
-        .getByRole("heading", { name: "مساحة العمل اليومية" })
-        .waitFor();
+      await page.getByRole("heading", { name: "عمل اليوم" }).waitFor();
       await page
         .locator(".workday")
         .getByRole("button", { name: /في الشحن/ })
@@ -329,16 +357,72 @@ for (const width of [360, 1280]) {
             .click();
           await page
             .getByRole("button", {
-              name: "إنشاء رابط استقبال خاص",
+              name: "إنشاء الرابط",
               exact: true,
             })
             .click();
           await page
             .getByRole("button", {
-              name: "معاينة طلب العميلة دون استهلاك الرابط",
+              name: "معاينة",
               exact: true,
             })
             .waitFor();
+          const actions = page.locator(".invite-actions");
+          assert.deepEqual(await actions.locator("button").allTextContents(), [
+            "نسخ الرابط",
+            "معاينة",
+            "مشاركة واتساب",
+            "إيقاف الرابط",
+          ]);
+          for (const w of [320, 360, 390, 768, width]) {
+            await page.setViewportSize({ width: w, height: 900 });
+
+            assert(
+              await actions.evaluate(
+                (el) =>
+                  el.scrollWidth <= el.clientWidth + 1 &&
+                  [...el.querySelectorAll("button")].every(
+                    (b) =>
+                      b.offsetHeight >= 44 &&
+                      b.clientHeight < 78 &&
+                      b.scrollWidth <= b.clientWidth + 1,
+                  ),
+              ),
+              "button layout " + w,
+            );
+          }
+          await page.evaluate(
+            "Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{document.body.dataset.copied=value}}})",
+          );
+          await actions.getByText("نسخ الرابط").click();
+          await page.waitForFunction(() =>
+            document.body.dataset.copied?.includes("#token="),
+          );
+          await actions.getByText("معاينة").click();
+          await page.getByText("إغلاق المعاينة").click();
+          const popup = page.waitForEvent("popup");
+          await actions.getByText("مشاركة واتساب").click();
+          const target = await popup;
+          await target.waitForURL("about:blank#whatsapp");
+          await target.close();
+          page.once("dialog", (d) => void d.accept());
+          await actions.getByText("إيقاف الرابط").click();
+          await actions.waitFor({ state: "hidden" });
+          assert(calls.some((c) => c.path.endsWith("/admin/revoke")));
+          await page
+            .getByRole("button", { name: "الطلبات الواردة", exact: true })
+            .click();
+          await page.locator(".intake-card").first().waitFor();
+          assert.equal(await page.locator(".intake-card").count(), 1);
+          await page.getByText(/المسودات الفارغة/).click();
+          assert.equal(await page.locator(".intake-card").count(), 2);
+          await page.getByText(/إخفاء المسودات/).click();
+          await page.locator(".intake-card").getByText("عرض الطلب").click();
+          await page.getByText("رجوع إلى الوارد").click();
+          await page.getByText("رابط استكمال", { exact: true }).click();
+          await actions.waitFor();
+          await page.locator(".invite-result .back-link").click();
+          await page.locator(".intake-card").waitFor();
         }
         if (id === "wallets") {
           await page.getByText("المحفظة:", { exact: false }).waitFor();

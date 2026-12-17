@@ -29,6 +29,28 @@ function Sprig({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+export function BoutiqueHeader({ title }: { title?: string }) {
+  return (
+    <header className="boutique-header">
+      <Sprig className="sprig-right" />
+      <Sprig className="sprig-left" />
+      <img
+        className="boutique-mark"
+        src={BRAND_MARK}
+        alt=""
+        width={60}
+        height={60}
+      />
+      <p className="boutique-wordmark" dir="ltr">
+        {BRAND_NAME}
+      </p>
+      <div className="boutique-divider" aria-hidden="true">
+        <span>❧</span>
+      </div>
+      {title && <h2>{title}</h2>}
+    </header>
+  );
+}
 export default function InvoiceSheet({
   document: doc,
   rows,
@@ -65,24 +87,7 @@ export default function InvoiceSheet({
       dir="rtl"
       aria-label={`${doc.title} ${doc.reference}، صفحة ${page} من ${pageCount}`}
     >
-      <header className="boutique-header">
-        <Sprig className="sprig-right" />
-        <Sprig className="sprig-left" />
-        <img
-          className="boutique-mark"
-          src={BRAND_MARK}
-          alt=""
-          width={60}
-          height={60}
-        />
-        <p className="boutique-wordmark" dir="ltr">
-          {BRAND_NAME}
-        </p>
-        <div className="boutique-divider" aria-hidden="true">
-          <span>❧</span>
-        </div>
-        {statement && <h2>{doc.title}</h2>}
-      </header>
+      <BoutiqueHeader title={statement ? doc.title : undefined} />
       <div className="boutique-customer-row">
         <div className="boutique-customer">
           <p>

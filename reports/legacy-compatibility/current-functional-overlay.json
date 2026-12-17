@@ -104,7 +104,7 @@
     },
     {
       "path": "src/app/responsive.css",
-      "sha256": "cadf1ad934439eeba118cea61e536e8d08ca08bec4ba210e7ee535dfe3ebb160",
+      "sha256": "2af0b4fd66aeeebd8459d9d0fae86b150614d1dc12e1dbe0e0674fd97d62b22b",
       "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
@@ -161,6 +161,11 @@
       "path": "src/lib/sales-document.ts",
       "reason": "Exclude source URL fields and intake references from customer-facing sales documents.",
       "sha256": "7063c3c452e66af843c000207b4831ae3bc469848dd5c4208aa49e057cd6a836"
+    },
+    {
+      "path": "src/components/invoice-sheet.tsx",
+      "reason": "Reuse the original boutique letterhead in the private customer invoice without changing document rows, pricing or exports.",
+      "sha256": "b65cfc34394a7edb6a05b75bd6b312d367df92525af04a02e51077e8f9ba6d11"
     }
   ]
 }

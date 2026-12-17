@@ -25,7 +25,7 @@ export default function IntakeArchiveStatus({
           void load().catch((e) => setMessage(e.message));
       }}
     >
-      <summary>متابعة أرشفة الصور المؤقتة في Telegram</summary>
+      <summary>أرشفة الصور في Telegram</summary>
       {open && (
         <>
           <p>

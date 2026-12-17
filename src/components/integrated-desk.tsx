@@ -97,6 +97,26 @@ export default function IntegratedDesk({
     view === "advisor" ? "opportunity." : "wallet.",
   );
   const [links, setLinks] = useState(Boolean(customerId));
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [renewed, setRenewed] = useState(false);
+  const [manual, setManual] = useState(false);
+  const emptyDraft = (r: Inbox[number]) =>
+    r.state === "draft" && Number(r.count) === 0;
+  const emptyCount = inbox.filter(emptyDraft).length;
+  const rows = inbox.filter((r) => showEmpty || !emptyDraft(r));
+  function stopLink(id: string) {
+    if (!window.confirm("إيقاف جميع روابط هذا الطلب وجلساته؟")) return;
+    void task(async () => {
+      await api("intake/admin/revoke", "POST", { requestId: id });
+      if (invite?.requestId === id) {
+        setInvite(null);
+        setPreview(null);
+        setManual(false);
+      }
+      setMessage("توقفت روابط الطلب وجلساته.");
+      await refresh();
+    });
+  }
   const activeGroup = focus || selectedGroup;
   const [preview, setPreview] = useState<IntakePage | null>(null);
   const csrf = useRef(""),
@@ -191,46 +211,42 @@ export default function IntegratedDesk({
     ["fx.", "الصرف"],
     ["supplier.", "التسويات"],
     ["refund.", "رد بعملة بديلة"],
-    ["opportunity.", "A3 الفرص والقرارات"],
-    ["target.", "A4 الأهداف"],
+    ["opportunity.", "الفرص"],
+    ["target.", "الأهداف"],
     ["consent.", "الموافقة والانسحاب"],
-    ["campaign.", "A5 الحملات والقياس"],
+    ["campaign.", "الحملات"],
   ];
   return (
     <section
       className="operations-workspace operations-desk"
       aria-label="استكمال التشغيل"
     >
-      <section className="panel ops-intro">
-        <div>
-          <h2>
-            {view === "intake"
-              ? "روابط العميلات ومراجعة الوارد"
-              : view === "finance"
+      {view !== "intake" && (
+        <section className="panel ops-intro">
+          <div>
+            <h2>
+              {view === "finance"
                 ? "الأرصدة والتسويات"
                 : view === "advisor"
-                  ? "قرارات مبنية على البيانات"
+                  ? "المستشار"
                   : "استكمال التشغيل"}
-          </h2>
-          <p>
-            مساحة الإدارة فقط؛ العميلة تستخدم رابطها المنفصل ولا ترى لوحة العمل
-            أو تكاليف المورد. الحفظ والتدقيق على الخادم.
-          </p>
-        </div>
-        <button
-          className="btn secondary"
-          disabled={busy}
-          onClick={() =>
-            void task(async () => {
-              await refresh();
-              await reload();
-              await loadPanel();
-            })
-          }
-        >
-          تحديث البيانات
-        </button>
-      </section>
+            </h2>
+          </div>
+          <button
+            className="btn secondary"
+            disabled={busy}
+            onClick={() =>
+              void task(async () => {
+                await refresh();
+                await reload();
+                await loadPanel();
+              })
+            }
+          >
+            تحديث البيانات
+          </button>
+        </section>
+      )}
       {message && (
         <p role="status" className="ops-note">
           {message}
@@ -243,28 +259,46 @@ export default function IntegratedDesk({
               <button
                 aria-pressed={!links}
                 className={!links ? "active" : ""}
-                onClick={() => setLinks(false)}
+                onClick={() => {
+                  setLinks(false);
+                  setPreview(null);
+                  setRequest(null);
+                  setMessage("");
+                }}
               >
                 الطلبات الواردة
               </button>
               <button
                 aria-pressed={links}
                 className={links ? "active" : ""}
-                onClick={() => setLinks(true)}
+                onClick={() => {
+                  setLinks(true);
+                  setRequest(null);
+                  setMessage("");
+                }}
               >
                 إنشاء رابط للعميلة
               </button>
             </nav>
           )}
-          <section className="panel" hidden={view === "intake" && !links}>
-            <IntakeArchiveStatus production={production} />
-            <h3>رابط خاص باسم العميلة</h3>
+          <section
+            className="panel invite-panel"
+            hidden={!!preview || (view === "intake" && !links)}
+          >
             <label>
               العميلة
               <select
                 aria-label="العميلة"
                 value={customer}
-                onChange={(e) => setCustomer(e.target.value)}
+                disabled={busy}
+                onChange={(e) => {
+                  setRenewed(false);
+                  setCustomer(e.target.value);
+                  setInvite(null);
+                  setPreview(null);
+                  setManual(false);
+                  setMessage("");
+                }}
               >
                 {data.customers
                   .filter((c) => !customerId || c.id === customerId)
@@ -278,8 +312,10 @@ export default function IntegratedDesk({
             <button
               className="btn primary"
               disabled={busy || !customer}
+              hidden={!!invite}
               onClick={() =>
                 void task(async () => {
+                  setRenewed(false);
                   setInvite(
                     await api("intake/admin/invite", "POST", {
                       customerId: customer,
@@ -289,95 +325,111 @@ export default function IntegratedDesk({
                 })
               }
             >
-              إنشاء رابط استقبال خاص
+              إنشاء الرابط
             </button>
             {invite && (
-              <div className="ops-note">
-                <p>
-                  {invite.customerName} — صلاحية الفتح الأول سبعة أيام، والجلسة
-                  سبعة أيام. الرابط سري.
-                </p>
-                <button
-                  className="btn secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void task(async () =>
-                      setPreview(
-                        await api("intake/admin/request/" + invite.requestId),
-                      ),
-                    )
-                  }
-                >
-                  معاينة طلب العميلة دون استهلاك الرابط
-                </button>
-                <button
-                  className="btn secondary"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        new URL(invite.path, location.origin).href,
-                      );
-                      setMessage("نُسخ الرابط الخاص.");
-                    } catch {
-                      setMessage(
-                        "تعذر النسخ؛ يمكنك تحديد الرابط المعروض أدناه ونسخه يدويًا.",
-                      );
+              <div className="invite-result">
+                <strong>{invite.customerName}</strong>
+                <p>للفتح خلال ٧ أيام · الجلسة ٧ أيام</p>
+                <div className="invite-actions">
+                  <button
+                    className="btn secondary"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(
+                          new URL(invite.path, location.origin).href,
+                        );
+                        setManual(false);
+                        setMessage("تم نسخ الرابط.");
+                      } catch {
+                        setManual(true);
+                        setMessage("انسخي الرابط من الحقل أدناه.");
+                      }
+                    }}
+                  >
+                    نسخ الرابط
+                  </button>
+                  <button
+                    className="btn secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void task(async () =>
+                        setPreview(
+                          await api("intake/admin/request/" + invite.requestId),
+                        ),
+                      )
                     }
-                  }}
-                >
-                  نسخ الرابط الكامل للهاتف
-                </button>
-                <details>
-                  <summary>إظهار الرابط للنسخ اليدوي</summary>
+                  >
+                    معاينة
+                  </button>
+                  <button
+                    className="btn primary"
+                    onClick={async () => {
+                      const target = window.open("about:blank", "_blank");
+                      if (target) target.opener = null;
+                      try {
+                        const share = await api<{ url: string }>(
+                          "intake/admin/share",
+                          "POST",
+                          { path: invite.path },
+                        );
+                        if (target && !target.closed)
+                          target.location.href = share.url;
+                        else window.location.assign(share.url);
+                      } catch (e) {
+                        target?.close();
+                        setMessage((e as Error).message);
+                      }
+                    }}
+                  >
+                    مشاركة واتساب
+                  </button>
+                  <button
+                    disabled={busy}
+                    className="btn secondary stop-link"
+                    onClick={() => stopLink(invite.requestId)}
+                  >
+                    إيقاف الرابط
+                  </button>
+                </div>
+                {manual && (
                   <input
+                    dir="ltr"
                     aria-label="الرابط الخاص"
                     readOnly
-                    value={
-                      typeof location !== "undefined"
-                        ? new URL(invite.path, location.origin).href
-                        : invite.path
-                    }
-                    dir="ltr"
-                    style={{ width: "100%" }}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onClick={(e) => e.currentTarget.select()}
+                    value={new URL(invite.path, location.origin).href}
                   />
-                </details>
+                )}
                 <button
-                  className="btn primary"
-                  onClick={async () => {
-                    const target = window.open("about:blank", "_blank");
-                    if (target) target.opener = null;
-                    try {
-                      const share = await api<{ url: string }>(
-                        "intake/admin/share",
-                        "POST",
-                        { path: invite.path },
-                      );
-                      if (target) target.location.href = share.url;
-                      else
-                        setMessage(
-                          "منع المتصفح النافذة؛ اسمحي بالنوافذ لهذا الموقع ثم أعيدي المحاولة.",
-                        );
-                    } catch (e) {
-                      target?.close();
-                      setMessage((e as Error).message);
-                    }
+                  className="back-link"
+                  onClick={() => {
+                    if (renewed) setLinks(false);
+                    setInvite(null);
+                    setManual(false);
+                    setPreview(null);
+                    setMessage("");
                   }}
                 >
-                  فتح واتساب لمشاركة الرابط يدويًا
+                  رجوع
                 </button>
               </div>
             )}
+            <IntakeArchiveStatus production={production} />
           </section>
           {preview && (view === "all" || links) && (
             <section
               className="panel purchase-helper"
               aria-label="معاينة العميلة الآمنة"
             >
+              <button
+                className="btn secondary"
+                onClick={() => setPreview(null)}
+              >
+                إغلاق المعاينة
+              </button>
               <h3>معاينة {preview.customerName}</h3>
-              <p>
-                معاينة إدارية للبيانات التي أرسلتها العميلة؛ لم نفتح رمزها ولم
-                نستهلك الرابط. لا تظهر هنا تكاليف المورد أو التسعير الإداري.
-              </p>
               {preview.items.map((i) => (
                 <article className="intake-reference" key={i.id}>
                   {i.imageUrl && (
@@ -395,100 +447,140 @@ export default function IntegratedDesk({
                 </article>
               ))}
               {!preview.items.length && <p>لم تضف العميلة منتجات بعد.</p>}
-              <button
-                className="btn secondary"
-                onClick={() => setPreview(null)}
-              >
-                إغلاق المعاينة
-              </button>
             </section>
           )}
           <section className="panel" hidden={view === "intake" && links}>
-            <h3>الطلبات الواردة من بوابة العميلة</h3>
-            {!inbox.length && <p>لم تُنشأ طلبات استقبال بعد.</p>}
-            {inbox.map((r) => (
-              <article
-                key={r.id}
-                className="ops-order-row"
-                style={{ display: "block" }}
-              >
-                <strong>{r.customerName}</strong>
-                <p>
-                  {r.state === "submitted"
-                    ? "مستلم للمراجعة"
-                    : "مسودة تحفظها العميلة تدريجيًا"}{" "}
-                  · {r.count} منتجًا
-                </p>
-                <button
-                  className="btn secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void task(async () =>
-                      setRequest(await api("intake/admin/request/" + r.id)),
-                    )
-                  }
-                >
-                  عرض الطلب الوارد
-                </button>
-                {["draft", "submitted"].includes(r.state) && (
+            {!request && (
+              <>
+                <div className="ops-actions">
+                  <h3>الوارد</h3>
+                  {view === "intake" && (
+                    <button
+                      className="btn secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void task(async () => {
+                          await refresh();
+                          await reload();
+                        })
+                      }
+                    >
+                      تحديث
+                    </button>
+                  )}
+                </div>
+                {emptyCount > 0 && (
                   <button
-                    className="btn secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void task(async () => {
-                        setInvite(
-                          await api("intake/admin/invite", "POST", {
-                            customerId: r.customer_id,
-                            requestId: r.id,
-                          }),
-                        );
-                        setMessage("أُنشئ رابط استكمال لنفس الطلب دون تكراره.");
-                      })
-                    }
+                    className="back-link"
+                    aria-expanded={showEmpty}
+                    onClick={() => setShowEmpty(!showEmpty)}
                   >
-                    {r.state === "draft"
-                      ? "رابط استكمال لنفس الطلب"
-                      : "تجديد رابط متابعة الطلب والفواتير"}
+                    {showEmpty ? "إخفاء المسودات الفارغة" : "المسودات الفارغة"}{" "}
+                    ({emptyCount})
                   </button>
                 )}
-                <button
-                  className="btn secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void task(async () => {
-                      if (!window.confirm("إبطال كل روابط وجلسات هذا الطلب؟"))
-                        return;
-                      await api("intake/admin/revoke", "POST", {
-                        requestId: r.id,
-                      });
-                      setMessage("أُبطلت الروابط والجلسات.");
-                    })
-                  }
-                >
-                  إبطال الوصول
-                </button>
-              </article>
-            ))}
-            <div className="ops-actions">
-              <button
-                className="btn secondary"
-                disabled={busy || inboxCursor === 0}
-                onClick={() =>
-                  void task(() => refresh(Math.max(0, inboxCursor - 50)))
-                }
-              >
-                الوارد السابق
-              </button>
-              <button
-                className="btn secondary"
-                disabled={busy || inboxNext === null}
-                onClick={() => void task(() => refresh(inboxNext!))}
-              >
-                المزيد من طلبات الاستقبال
-              </button>
-            </div>
+                {!rows.length && <p>لا توجد طلبات في هذه الصفحة.</p>}
+                <div className="inbox-grid">
+                  {rows.map((r) => (
+                    <article key={r.id} className="ops-order-row intake-card">
+                      <strong>{r.customerName}</strong>
+                      <small>
+                        {r.state === "submitted"
+                          ? "للمراجعة"
+                          : r.state === "draft"
+                            ? "مسودة"
+                            : "وارد"}{" "}
+                        · المنتجات {r.count}
+                      </small>
+                      <div className="card-actions">
+                        <button
+                          className="btn secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void task(async () =>
+                              setRequest(
+                                await api("intake/admin/request/" + r.id),
+                              ),
+                            )
+                          }
+                        >
+                          عرض الطلب
+                        </button>
+                        {["draft", "submitted"].includes(r.state) && (
+                          <button
+                            className="btn secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void task(async () => {
+                                setInvite(
+                                  await api("intake/admin/invite", "POST", {
+                                    customerId: r.customer_id,
+                                    requestId: r.id,
+                                  }),
+                                );
+                                setRenewed(true);
+                                setCustomer(r.customer_id);
+                                setManual(false);
+                                setLinks(true);
+                                setPreview(null);
+                                setMessage("الرابط جاهز.");
+                                requestAnimationFrame(() =>
+                                  document
+                                    .querySelector<HTMLElement>(
+                                      ".invite-result",
+                                    )
+                                    ?.scrollIntoView({ block: "center" }),
+                                );
+                              })
+                            }
+                          >
+                            {r.state === "draft"
+                              ? "رابط استكمال"
+                              : "تجديد الرابط"}
+                          </button>
+                        )}
+                        <button
+                          className="btn secondary stop-link"
+                          disabled={busy}
+                          onClick={() => stopLink(r.id)}
+                        >
+                          إيقاف الرابط
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {(inboxCursor > 0 || inboxNext !== null) && (
+                  <div className="ops-actions">
+                    <button
+                      className="btn secondary"
+                      disabled={busy || inboxCursor === 0}
+                      onClick={() =>
+                        void task(() => refresh(Math.max(0, inboxCursor - 50)))
+                      }
+                    >
+                      السابق
+                    </button>
+                    <button
+                      className="btn secondary"
+                      disabled={busy || inboxNext === null}
+                      onClick={() => void task(() => refresh(inboxNext!))}
+                    >
+                      التالي
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
             {request && (
               <div>
+                <button
+                  className="back-link"
+                  disabled={busy}
+                  onClick={() => setRequest(null)}
+                >
+                  رجوع إلى الوارد
+                </button>
                 <h4>
                   طلب {request.customerName} — {request.count} منتجًا
                 </h4>
