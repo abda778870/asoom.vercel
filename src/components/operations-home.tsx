@@ -156,9 +156,11 @@ export default function OperationsHome({
           </button>
         ))}
       </nav>
-      {!sections.length && (
-        <div role="status">
-          لم نجد هذه المهمة.{" "}
+      {(query || group || !sections.length) && (
+        <div className="button-row">
+          <span role="status">
+            {!sections.length ? "لم نجد هذه المهمة." : "المهام المطابقة فقط"}
+          </span>
           <button
             className="btn secondary"
             onClick={() => {

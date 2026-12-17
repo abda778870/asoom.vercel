@@ -249,6 +249,16 @@ for (const width of [360, 1280]) {
       await page.locator("tbody").getByText("#AS-1048").first().waitFor();
       assert.equal(await page.locator("tbody tr").count(), 1);
       await page.goBack();
+      await findTask.waitFor();
+      assert.equal(await findTask.inputValue(), "المصاريف");
+      assert.equal(
+        await page.locator('[data-destination="batches"]').count(),
+        0,
+      );
+      await page
+        .getByRole("button", { name: "عرض كل المهام", exact: true })
+        .click();
+      assert.equal(await findTask.inputValue(), "");
       await page.locator('[data-destination="batches"]').click();
       await page.getByLabel("رقم الدفعة أو الطلب أو اسم العميلة").fill("١٠٤٨");
       const parcel = page.locator(".batch-review");
