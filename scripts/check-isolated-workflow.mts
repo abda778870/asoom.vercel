@@ -181,8 +181,26 @@ await ok(
 );
 await ok(
   "submit-private-intake",
-  call("intake/customer/submit", "POST", {}, customer),
+  call(
+    "intake/customer/submit",
+    "POST",
+    { contact: { name: "عميلة تجربة", phone: "٧٧٧٠٠٠٠٠١" } },
+    customer,
+  ),
 );
+const privateRequest = await ok(
+  "staff-receives-private-contact",
+  call("intake/admin/request/" + invite.requestId),
+);
+assert.deepEqual(privateRequest.contact, {
+  name: "عميلة تجربة",
+  phone: "777000001",
+});
+const publicRequest = await ok(
+  "customer-contact-is-not-echoed",
+  call("intake/customer/request", "GET", undefined, customer),
+);
+assert.equal("contact" in publicRequest, false);
 for (const [itemId, name, unitPrice] of [
   [firstItem, "منتج دورة اختبار معزولة", "100"],
   [secondItem, "حقيبة دورة اختبار معزولة", "50"],

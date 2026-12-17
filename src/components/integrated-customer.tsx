@@ -1,4 +1,5 @@
 "use client";
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Brand } from "./ui";
 import { statusLabel, type Status } from "@/lib/domain";
@@ -42,6 +43,14 @@ interface RequestView {
   returns: { quantity: number; state: string; amount: string }[];
 }
 export default function IntegratedCustomer() {
+  const [section, setSection] = useState("bill");
+  function show(id: string) {
+    flushSync(() => setSection(id));
+    document.getElementById(id)?.focus({ preventScroll: true });
+    document
+      .querySelector(".customer-jumps")
+      ?.scrollIntoView({ block: "start" });
+  }
   const [data, setData] = useState<RequestView | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -104,6 +113,34 @@ export default function IntegratedCustomer() {
       )
       .finally(() => setBusy(false));
   }, []);
+  const activeNumber = data?.number;
+  useEffect(() => {
+    if (!activeNumber || busy) return;
+    let active = true,
+      reading = false;
+    async function refresh() {
+      if (reading || document.hidden) return;
+      reading = true;
+      try {
+        const next = await api<RequestView>("request");
+        if (active && next.number === activeNumber) {
+          csrf.current = next.csrf;
+          setData(next);
+        }
+      } catch {
+        /* Never discard the current form on a failed refresh. */
+      } finally {
+        reading = false;
+      }
+    }
+    const timer = setInterval(refresh, 45000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [activeNumber, busy]);
   return (
     <main
       className="customer-portal"
@@ -111,13 +148,10 @@ export default function IntegratedCustomer() {
     >
       <header>
         <Brand />
-        <p>
-          مساحتك الخاصة لمتابعة الطلب والفاتورة والشحن. إثبات التحويل ينتظر
-          مراجعة الإدارة ولا يؤكد الدفع.
-        </p>
+        <p>تابعي طلبك ومدفوعاتك والشحن.</p>
       </header>
       {message && <p role="status">{message}</p>}
-      {busy && <p role="status">بانتظار تأكيد الخادم…</p>}
+      {busy && <p role="status">جارٍ التحديث…</p>}
       {data && (
         <>
           <aside>
@@ -141,7 +175,7 @@ export default function IntegratedCustomer() {
                 try {
                   await api("logout", "POST", {});
                   setData(null);
-                  setMessage("أغلقت جلسة طلبك على الخادم.");
+                  setMessage("أُغلقت جلسة الطلب.");
                 } catch {
                   setMessage("تعذر تأكيد إغلاق الجلسة.");
                 } finally {
@@ -157,7 +191,7 @@ export default function IntegratedCustomer() {
               <span>طلبك الخاص</span>
               <h1 dir="ltr">#AS-{data.number}</h1>
               <h2>{data.customerName}</h2>
-              <p>
+              <p aria-live="polite">
                 {statusLabel[data.status]} ·{" "}
                 {data.invoiceApproved ? "فاتورة معتمدة" : "قيد المراجعة"}
               </p>
@@ -165,11 +199,11 @@ export default function IntegratedCustomer() {
             <div className="customer-request-meta">
               <span>الإجمالي: {data.total}</span>
               <span>{data.quantity} قطعة</span>
+              {data.wallet && (
+                <span>رصيد محفظتك بعملة الطلب: {data.wallet}</span>
+              )}
             </div>
-            <p>
-              هذه بيانات هذا الطلب فقط. لا تشاركي الرابط، وأغلقي الجلسة على
-              الجهاز المشترك.
-            </p>
+            <p>لا تشاركي رابط طلبك.</p>
           </section>
           <nav className="customer-jumps" aria-label="أقسام طلبك">
             {[
@@ -183,17 +217,25 @@ export default function IntegratedCustomer() {
               <button
                 type="button"
                 key={id}
-                onClick={() => {
-                  const target = document.getElementById(id);
-                  target?.focus({ preventScroll: true });
-                  target?.scrollIntoView({ block: "start" });
-                }}
+                aria-pressed={section === id}
+                aria-controls={id}
+                onClick={() => show(id)}
               >
                 {title}
               </button>
             ))}
           </nav>
-          <section className="customer-request-summary" id="bill" tabIndex={-1}>
+          {section !== "bill" && (
+            <button className="back-link" onClick={() => show("bill")}>
+              رجوع إلى الفاتورة
+            </button>
+          )}
+          <section
+            hidden={section !== "bill"}
+            className="customer-request-summary"
+            id="bill"
+            tabIndex={-1}
+          >
             <h2>فاتورتك وبنودك</h2>
             {data.lines.map((line, index) => (
               <article key={index}>
@@ -236,15 +278,11 @@ export default function IntegratedCustomer() {
           <section
             className="customer-request-summary"
             tabIndex={-1}
+            hidden={section !== "balance"}
             id="balance"
           >
             <h2>التحصيل والمحفظة</h2>
-            {data.wallet && (
-              <p>
-                رصيد محفظتك بعملة هذا الطلب: {data.wallet} — مستقل عن إجمالي
-                التحصيل والمتبقي.
-              </p>
-            )}
+
             {data.payments.length ? (
               data.payments.map((p, index) => (
                 <p key={index}>
@@ -271,13 +309,11 @@ export default function IntegratedCustomer() {
           <section
             className="customer-request-summary"
             tabIndex={-1}
+            hidden={section !== "proof"}
             id="proof"
           >
             <h2>إرسال إثبات حوالة للمراجعة</h2>
-            <p>
-              هذا إثبات بيانات فقط وليس دفعة معتمدة، ولا يغيّر حالة التحصيل
-              تلقائيًا.
-            </p>
+            <p>نؤكد الدفع بعد مراجعة الحوالة.</p>
             <form
               className="ops-action-form"
               onSubmit={async (event) => {
@@ -321,6 +357,7 @@ export default function IntegratedCustomer() {
                   pending.current = null;
                   proofUpload.current = null;
                   form.reset();
+                  show("balance");
                   await load();
                 } catch (error) {
                   setMessage(
@@ -388,6 +425,7 @@ export default function IntegratedCustomer() {
           <section
             className="customer-request-summary"
             tabIndex={-1}
+            hidden={section !== "parcels"}
             id="parcels"
           >
             <h2>الشحن والتسليم</h2>
@@ -411,6 +449,7 @@ export default function IntegratedCustomer() {
           <section
             className="customer-request-summary"
             tabIndex={-1}
+            hidden={section !== "returns"}
             id="returns"
           >
             <h2>متابعة المرتجعات</h2>
@@ -430,6 +469,7 @@ export default function IntegratedCustomer() {
             )}
           </section>
           <section
+            hidden={section !== "help"}
             id="help"
             tabIndex={-1}
             className="customer-request-summary"

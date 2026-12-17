@@ -2,6 +2,7 @@
 import { AccessEditor } from "./task-desk";
 import RoleLibrary from "./role-library";
 import { supabase } from "@/lib/supabase";
+import { usePageFilter } from "./use-page-filter";
 import ProductPhoto from "./product-photo";
 import { TrashButton, canRecycle } from "./recycle-bin";
 import {
@@ -242,18 +243,24 @@ export function OrdersView(
   },
 ) {
   const { data } = props;
-  const [q, setQ] = useState(""),
-    [status, setStatus] = useState<string>(
+  const [q, setQ] = usePageFilter(props.profile?.id, "order-q", ""),
+    [status, setStatus] = usePageFilter<string>(
+      props.profile?.id,
+      "order-status",
       props.initialStatus === "pending" || props.initialStatus === "shipping"
         ? props.initialStatus
         : "all",
     ),
-    [dept, setDept] = useState("all"),
-    [page, setPage] = useState(1),
-    [onlyDue, setOnlyDue] = useState(false),
-    [from, setFrom] = useState(""),
-    [to, setTo] = useState(""),
-    [sort, setSort] = useState<OrderSort>("original");
+    [dept, setDept] = usePageFilter(props.profile?.id, "dept", "all"),
+    [page, setPage] = usePageFilter(props.profile?.id, "page", 1),
+    [onlyDue, setOnlyDue] = usePageFilter(props.profile?.id, "due", false),
+    [from, setFrom] = usePageFilter(props.profile?.id, "from", ""),
+    [to, setTo] = usePageFilter(props.profile?.id, "to", ""),
+    [sort, setSort] = usePageFilter<OrderSort>(
+      props.profile?.id,
+      "sort",
+      "original",
+    );
   const { orders: filtered, dateError } = queryOrders(
     data.orders,
     data.customers,
@@ -488,8 +495,8 @@ export function OrdersView(
 }
 export function CustomersView(props: ViewProps) {
   const { data, open } = props;
-  const [q, setQ] = useState(""),
-    [tag, setTag] = useState("all");
+  const [q, setQ] = usePageFilter(props.profile?.id, "clients-q", ""),
+    [tag, setTag] = usePageFilter(props.profile?.id, "tag", "all");
   const customers = data.customers.filter(
     (c) =>
       (tag === "all" || c.tag === tag) &&

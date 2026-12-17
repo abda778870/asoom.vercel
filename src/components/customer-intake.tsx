@@ -72,6 +72,8 @@ export default function CustomerIntake() {
     [progress, setProgress] = useState(""),
     [queued, setQueued] = useState(0),
     [busy, setBusy] = useState(false);
+  const [contactName, setContactName] = useState(""),
+    [phone, setPhone] = useState("");
   const [photos, setPhotos] = useState(0),
     [links, setLinks] = useState(""),
     [adding, setAdding] = useState(false),
@@ -335,6 +337,7 @@ export default function CustomerIntake() {
       csrf.current = session.csrf;
       requestId.current = session.requestId;
       const page = await load();
+      setContactName(page.customerName);
       queue.current = await queueStore(session.requestId, "get");
       refreshCards();
       setReady(true);
@@ -350,6 +353,39 @@ export default function CustomerIntake() {
       readerAbort.current?.abort();
     };
   }, []);
+  const watching =
+    data &&
+    data.state !== "draft" &&
+    !data.ordersNextCursor &&
+    (data.orders?.length ?? 0) < 25;
+  useEffect(() => {
+    if (!watching || busy) return;
+    const controller = new AbortController();
+    let loading = false;
+    const refresh = async () => {
+      if (document.hidden || loading) return;
+      loading = true;
+      try {
+        const result = await api<Page>("request");
+        if (
+          !controller.signal.aborted &&
+          result.requestId === requestId.current
+        )
+          setData(result);
+      } catch {
+        /* Manual refresh retains the last confirmed status. */
+      } finally {
+        loading = false;
+      }
+    };
+    const timer = setInterval(refresh, 45000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [watching, busy]);
   async function add(items: Queued[]) {
     let stored = 0;
     try {
@@ -395,7 +431,7 @@ export default function CustomerIntake() {
         <>
           <h2>{data.customerName}</h2>
           <p>
-            حفظ الخادم {data.count} منتجًا ·{" "}
+            {data.count} منتجًا محفوظًا ·{" "}
             {data.state === "draft"
               ? "مسودة قابلة للاستكمال"
               : "استلمت الإدارة الطلب"}
@@ -403,6 +439,15 @@ export default function CustomerIntake() {
           {data.state !== "draft" && (
             <section className="customer-request-summary">
               <h2>فواتيرك ومتابعة الشراء والشحن</h2>
+              <div aria-live="polite">
+                {data.orders
+                  ?.filter((o) => o.approved)
+                  .map((o) => (
+                    <p className="invoice-ready" key={o.id}>
+                      فاتورة الطلب AS-{o.number} جاهزة · {statusLabel[o.status]}
+                    </p>
+                  ))}
+              </div>
               <button className="btn secondary" onClick={() => void load()}>
                 تحديث حالة الطلب
               </button>
@@ -455,6 +500,32 @@ export default function CustomerIntake() {
           )}
           {data.state === "draft" && (
             <section className="customer-request-summary">
+              <details className="contact-fields">
+                <summary>
+                  بيانات التواصل · {contactName || "الاسم والهاتف"}
+                </summary>
+                <label>
+                  الاسم
+                  <input
+                    autoComplete="name"
+                    maxLength={100}
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  رقم الهاتف
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    autoComplete="tel"
+                    maxLength={25}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </label>
+                <small>اتركي الرقم فارغًا لاستخدام رقمك المسجّل.</small>
+              </details>
               <ol className="intake-steps">
                 {["إضافة المنتجات", "مراجعة وحفظ", "إرسال الطلب"].map(
                   (label, i) => (
@@ -691,7 +762,9 @@ export default function CustomerIntake() {
                     const r = await api<{ message: string }>(
                       "submit",
                       "POST",
-                      {},
+                      phone.trim()
+                        ? { contact: { name: contactName, phone } }
+                        : {},
                     );
                     setMessage(r.message);
                     await load();

@@ -28,6 +28,7 @@ export async function intakeSchema() {
   if (operationsContext()) return db;
   await db.exec(`
 create table if not exists intake_requests(id text primary key, customer_id text not null, state text not null default 'draft', created_at timestamptz default now(), submitted_at timestamptz);
+alter table intake_requests add column if not exists submitted_contact jsonb;
 create table if not exists intake_invites(token_hash text primary key, request_id text not null references intake_requests, used boolean not null default false, expires_at bigint not null);
 create table if not exists intake_sessions(token_hash text primary key, csrf text not null, request_id text not null references intake_requests, expires_at bigint not null);
 create table if not exists intake_items(seq bigserial unique, id text not null, request_id text not null references intake_requests, body jsonb not null, primary key(request_id,id));
@@ -483,7 +484,11 @@ async function intakePage(request: Request, id: string, admin = false) {
     id: string;
     customer_id: string;
     state: string;
-  }>("select id,customer_id,state from intake_requests where id=$1", [id]);
+    contact?: { name: string; phone: string };
+  }>(
+    "select id,customer_id,state,to_jsonb(r)->'submitted_contact' as contact from intake_requests r where id=$1",
+    [id],
+  );
   const r = result.rows[0];
   if (!r) throw Error("REQUEST_NOT_FOUND");
   const state = await readState(),
@@ -526,6 +531,7 @@ async function intakePage(request: Request, id: string, admin = false) {
   return reply({
     requestId: id,
     customerName: customer?.name || "العميلة",
+    ...(admin && r.contact ? { contact: r.contact } : {}),
     state: r.state,
     count: count.rows[0].count,
     ordersNextCursor: allocations.rows.length > 25 ? orderCursor + 25 : null,
@@ -1009,10 +1015,36 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         [id],
       );
       if (!count.rows[0].n) throw Error("EMPTY_REQUEST");
-      await tx.query(
-        "update intake_requests set state='submitted',submitted_at=now() where id=$1",
-        [id],
-      );
+      const contact = request.body ? (await body(request)).contact : null;
+      if (contact != null) {
+        if (typeof contact !== "object" || Array.isArray(contact))
+          return reply({ error: "راجعي بيانات التواصل." }, 400);
+        const c = contact as Record<string, unknown>;
+        const name = typeof c.name === "string" ? c.name.trim() : "",
+          phone =
+            typeof c.phone === "string"
+              ? c.phone
+                  .trim()
+                  .replace(/[٠-٩]/g, (x) => String(x.charCodeAt(0) - 1632))
+                  .replace(/[۰-۹]/g, (x) => String(x.charCodeAt(0) - 1776))
+                  .replace(/[ ()-]/g, "")
+              : "";
+        if (
+          !name ||
+          name.length > 100 ||
+          Array.from(name).some((x) => x.charCodeAt(0) < 32) ||
+          !/^\+?\d{7,15}$/.test(phone)
+        )
+          return reply({ error: "أدخلي الاسم ورقم هاتف صحيحًا." }, 400);
+        await tx.query(
+          "update intake_requests set state='submitted',submitted_at=now(),submitted_contact=$2::jsonb where id=$1",
+          [id, JSON.stringify({ name, phone })],
+        );
+      } else
+        await tx.query(
+          "update intake_requests set state='submitted',submitted_at=now() where id=$1",
+          [id],
+        );
       await tx.query(
         "insert into audit(actor,action,target) values($1,$2,$3)",
         ["intake-customer", "intake.submit", id],

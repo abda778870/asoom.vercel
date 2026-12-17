@@ -1,7 +1,7 @@
 "use client";
 import { visibleDestination } from "@/lib/workspace-navigation";
 import { type Profile } from "@/lib/domain";
-import { useState } from "react";
+import { usePageFilter } from "./use-page-filter";
 import { normalizeOrderSearch } from "@/lib/order-query";
 import {
   ArrowLeft,
@@ -106,8 +106,8 @@ export default function OperationsHome({
   navigate: (page: WorkspacePage) => void;
   profile?: Profile;
 }) {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("");
+  const [query, setQuery] = usePageFilter(profile?.id, "task-query", "");
+  const [group, setGroup] = usePageFilter(profile?.id, "task-group", "");
   const words = normalizeOrderSearch(query).split(" ");
   const sections = groups
     .map(([title, ids], index) => ({

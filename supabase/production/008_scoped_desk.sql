@@ -93,9 +93,15 @@ begin
          when h.step='closed' then 'closed'
          when o.status='completed' and (h.step is null or h.step not in ('settle','close')) then 'settle'
          when o.status='shipping' and (h.step is null or h.step not in ('shipping','sort','delivery','settle','close')) then 'shipping'
+         when inv.order_id is not null and o.status='pending' and coalesce(h.step,'intake') in ('intake','pricing','invoice','collect','group','transfer','purchase') then
+           case when totals.received<>totals.net then 'collect'
+                when h.step in ('transfer','purchase') then h.step else 'group' end
          else coalesce(h.step,'intake') end as stage,
-    coalesce((select sum(amount) from public.payments where order_id=o.id and deleted_at is null),0) as paid
+    totals.received as paid, totals.net as net_total
    from public.orders o join public.customers c on c.id=o.customer_id
+   left join asoom_operations.invoice_projection inv on inv.order_id=o.id
+   cross join lateral (select coalesce(inv.net_minor / case when o.currency='YER' then 1 else 100 end,o.total) net,
+      coalesce((select sum(p.amount) from public.payments p where p.order_id=o.id and p.deleted_at is null),0) received) totals
    left join public.desk_handoffs h on h.order_id=o.id
    where o.deleted_at is null and c.deleted_at is null and (dest is null or o.id=dest)
    and (a.global_scope or ((cardinality(a.orders)>0 or cardinality(a.customers)>0)
@@ -106,15 +112,15 @@ begin
    if op='list' then
      result:=result||jsonb_build_array(jsonb_build_object('id',task.id,'number',task.number,'label',task.product,'quantity',task.quantity,
        'customer',case when 'customer'=any(a.grants) then task.customer end,'currency',task.currency,
-       'amount',case when 'finance'=any(a.grants) then task.total end,'due',case when 'finance'=any(a.grants) then task.total-task.paid end,
-       'cost',case when 'cost'=any(a.grants) then task.cost end,'profit',case when 'profit'=any(a.grants) and 'cost'=any(a.grants) and 'finance'=any(a.grants) then task.total-task.cost end,
+       'amount',case when 'finance'=any(a.grants) then task.net_total end,'due',case when 'finance'=any(a.grants) then task.net_total-task.paid end,
+       'cost',case when 'cost'=any(a.grants) then task.cost end,'profit',case when 'profit'=any(a.grants) and 'cost'=any(a.grants) and 'finance'=any(a.grants) then task.net_total-task.cost end,
        'stage',task.stage,'version',task.revision,'since',task.since,'memo',task.memo));
    else
      if task.revision is distinct from (input->>'version')::integer or task.stage is distinct from input->>'stage' then raise exception 'STALE_TASK';end if;
      next_step:=task.stage;note:=task.memo;
      if op='advance' then
        if task.stage='closed' or (task.stage in ('purchase','invoice','settle','returns','close') and not 'approve'=any(a.grants)) then raise exception 'FORBIDDEN';end if;
-       if task.stage in ('collect','group','transfer','purchase','settle','close') and task.paid<>task.total then raise exception 'RECONCILE_FIRST';end if;
+       if task.stage in ('collect','group','transfer','purchase','settle','close') and task.paid<>task.net_total then raise exception 'RECONCILE_FIRST';end if;
        if task.stage in ('delivery','settle','close') and task.status<>'completed' then raise exception 'DELIVERY_REQUIRED';end if;
        next_step:=case when task.stage='returns' then 'settle' when task.stage='close' then 'closed' else stages[array_position(stages,task.stage)+1] end;
      elsif op='returns' then

@@ -3424,3 +3424,117 @@ input.task-input {
     margin-bottom: 8px;
   }
 }
+
+/* Shared account, staff and private order controls */
+.app-shell .back-link,
+.customer-portal .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  margin: 0 0 8px;
+  color: var(--purple-dark);
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  font-weight: 700;
+}
+:is(.auth-screen, .customer-portal, .app-shell, .invoice-sheet)
+  :is(input, select, button, textarea) {
+  font-family: inherit;
+}
+.customer-portal :is(button, summary),
+.auth-screen button {
+  min-height: 44px;
+  cursor: pointer;
+}
+.customer-portal button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+.customer-portal .customer-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  scroll-margin-top: 10px;
+}
+.customer-portal .customer-jumps button {
+  white-space: normal;
+  border-radius: 10px;
+  color: var(--purple-dark);
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-line);
+  padding: 8px;
+}
+.customer-portal .customer-jumps button[aria-pressed="true"],
+.customer-portal .ops-action-form button[type="submit"] {
+  background: var(--purple-dark);
+  color: white;
+}
+.customer-portal [hidden] {
+  display: none !important;
+}
+.customer-portal .customer-request-summary article {
+  overflow-wrap: anywhere;
+}
+.customer-portal #bill article {
+  display: flow-root;
+  border-block-end: 1px solid var(--brand-line);
+  padding: 12px 0;
+}
+.customer-portal #bill article img {
+  float: inline-start;
+  margin-inline-end: 14px;
+  border-radius: 12px;
+}
+.customer-portal .contact-fields {
+  padding: 10px;
+  background: #faf6fb;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.contact-fields label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.contact-fields input {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--brand-line);
+  padding: 8px;
+}
+.customer-portal .invoice-ready {
+  padding: 12px;
+  background: #ebf6ef;
+  color: #24563b;
+  border-radius: 12px;
+}
+@media (max-width: 560px) {
+  .customer-portal #bill article img {
+    width: 86px !important;
+    height: 104px !important;
+  }
+  .customer-portal .customer-jumps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .customer-portal .customer-jumps button {
+    font-size: 15px;
+  }
+  .customer-portal :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .app-shell .operation-breadcrumb:has(+ .task-switch) {
+    display: none;
+  }
+}
+@media print {
+  .customer-portal
+    :is(aside, button, .customer-jumps, .back-link, [role="status"]) {
+    display: none !important;
+  }
+  .customer-portal #bill article {
+    break-inside: avoid;
+  }
+}

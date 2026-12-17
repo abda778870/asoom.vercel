@@ -19,6 +19,7 @@ type Inbox = {
   count: number;
 }[];
 type IntakePage = {
+  contact?: { name: string; phone: string };
   requestId: string;
   state: string;
   customerName: string;
@@ -491,10 +492,12 @@ export default function IntegratedDesk({
                 <h4>
                   طلب {request.customerName} — {request.count} منتجًا
                 </h4>
-                <p>
-                  هذه رغبات غير مسعّرة وليست فواتير أو مبيعات. تُراجع قبل اعتماد
-                  أي تسعير.
-                </p>
+                {request.contact && (
+                  <p>
+                    بيانات التواصل المقدمة · {request.contact.name} ·{" "}
+                    <bdi>{request.contact.phone}</bdi>
+                  </p>
+                )}
                 {request.items.map((i) => (
                   <article key={i.id} className="customer-request-summary">
                     {i.imageUrl && (

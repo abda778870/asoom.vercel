@@ -1,4 +1,5 @@
 "use client";
+import { clearPageFilters } from "./use-page-filter";
 import { Desk } from "./task-desk";
 import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
@@ -14,6 +15,7 @@ import { authFeedback } from "@/lib/auth-feedback";
 import PasswordInput from "@/components/password-input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowRight,
   Bell,
   Search,
   Plus,
@@ -273,6 +275,7 @@ export default function SalesApp({
     document.addEventListener("visibilitychange", refresh);
     const { data: listener } = supabase!.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        clearPageFilters();
         setAuthed(false);
         setData(emptyData);
       }
@@ -349,7 +352,7 @@ export default function SalesApp({
     else url.searchParams.delete("task");
     setWorkflowTask(task || null);
     setPurchaseOrder(undefined);
-    history.pushState(null, "", url);
+    history.pushState({ asoomParent: true }, "", url);
     setPage(p);
     requestAnimationFrame(() => {
       document
@@ -362,11 +365,15 @@ export default function SalesApp({
     setMobileMenu(false);
     setNotifications(false);
   };
+  function goBack(fallback: WorkspacePage) {
+    if (history.state?.asoomParent) history.back();
+    else navigate(fallback);
+  }
   const props: ViewProps = {
     onOpenCustomer: (id) => {
       const url = new URL(location.href);
       url.searchParams.set("customer", id);
-      history.pushState(null, "", url);
+      history.pushState({ asoomParent: true }, "", url);
       setSelectedCustomer(id);
     },
     onReload: load,
@@ -419,6 +426,7 @@ export default function SalesApp({
         const { error } = await supabase!.auth.signOut({ scope: "local" });
         if (error) throw error;
       }
+      clearPageFilters();
       setAuthed(false);
       setData(emptyData);
       setPage("dashboard");
@@ -517,11 +525,9 @@ export default function SalesApp({
     return (
       <AuthShell variant="login" artwork>
         <div className="auth-intro">
-          <span className="auth-kicker">كل تفاصيل تجارتك، في مكان واحد</span>
           <h1>
             أهلاً بعودتكِ<span className="auth-title-dot">.</span>
           </h1>
-          <p>سجّلي الدخول، وابدئي يوماً مليئاً بالإنجاز.</p>
         </div>
         <form onSubmit={login} className="auth-form" aria-busy={busy}>
           <label>
@@ -833,6 +839,22 @@ export default function SalesApp({
               }
             </div>
           )}
+          {page !== "dashboard" && !selectedCustomer && (
+            <button
+              type="button"
+              className="back-link"
+              onClick={() =>
+                goBack(
+                  operationEntry(page) && page !== "operations"
+                    ? "operations"
+                    : "dashboard",
+                )
+              }
+            >
+              <ArrowRight size={18} />
+              رجوع
+            </button>
+          )}
           <div className="page-heading" data-section={page}>
             <div>
               <div className="greeting-kicker">
@@ -1032,7 +1054,7 @@ export default function SalesApp({
                 <CustomerWorkspace
                   {...props}
                   customerId={selectedCustomer}
-                  onBack={() => navigate("customers")}
+                  onBack={() => goBack("customers")}
                   operationsEnabled={Boolean(workspace || productionOperations)}
                   production={productionOperations}
                 />
@@ -1065,15 +1087,7 @@ export default function SalesApp({
             )}
           </div>
           <footer className="page-footer">
-            <span>
-              صُنع بحب، ليكبر شغفك <span>♡</span>
-            </span>
-            <span>
-              <bdi>{BRAND_NAME}</bdi> <i />{" "}
-              {workspace
-                ? "قاعدة PostgreSQL ومرفقات محلية معزولة — ليست الإنتاج"
-                : "السجلات في Supabase · المرفقات في تليجرام"}
-            </span>
+            <bdi>{BRAND_NAME}</bdi>
             <button onClick={() => setModal({ type: "help" })}>
               <CircleHelp size={14} />
               مركز المساعدة

@@ -43,7 +43,9 @@ export default function CustomerWorkspace({
   return (
     <section className="customer-workspace">
       <nav className="operation-breadcrumb" aria-label="مسار ملف العميلة">
-        <button onClick={onBack}>العميلات</button>
+        <button className="back-link" onClick={onBack}>
+          رجوع إلى العميلات
+        </button>
         <span>/</span>
         <strong>{customer.name}</strong>
       </nav>

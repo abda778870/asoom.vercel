@@ -29,7 +29,8 @@ try {
  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);`);
  for(const name of readdirSync("supabase/migrations").filter(n=>n.endsWith(".sql")).sort())
    await a.query(readFileSync("supabase/migrations/"+name,"utf8"));
- const migrations=["005_financial_requests","006_role_templates","007_retire_direct_commands","008_scoped_desk"].map(name=>readFileSync("supabase/production/"+name+".sql","utf8"));
+ for(const file of readdirSync("supabase/production").filter(n=>/^00[1-4]_/.test(n)).sort())await a.query(readFileSync("supabase/production/"+file,"utf8"));
+ const migrations=["005_financial_requests","006_role_templates","007_retire_direct_commands","008_scoped_desk","009_intake_contact"].map(name=>readFileSync("supabase/production/"+name+".sql","utf8"));
  // Verify transactional reversal of the exact DDL before testing a complete rollout.
  await a.query("begin");
  for(const sql of migrations)await a.query(sql.replace(/^begin;$/m,"").replace(/^commit;$/m,""));
@@ -38,7 +39,7 @@ try {
  assert.equal(before.rows[0].reverted,true);
  for(const sql of migrations)await a.query(sql);
  assert.equal((await a.query("select has_column_privilege('service_role','public.desk_access','actor','SELECT') as allowed")).rows[0].allowed,true);
- console.log("PASS: 005–008 transactional rollback and reapply");
+ console.log("PASS: 005–009 transactional rollback and reapply");
  await a.query(`insert into auth.users values('${actor}');
  insert into profiles(id,name,username,role) values('${actor}','test','tester','admin');
  insert into customers(id,name,phone) values('${customer}','test','123456789');
@@ -87,6 +88,17 @@ try {
  assert.equal(next.stage,"pricing");
  assert.equal(next.due,20);
  await assert.rejects(desk(b,"advance",next),/FORBIDDEN/);
+ await a.query("reset role");
+ await a.query("insert into asoom_operations.invoice_projection(order_id,currency,gross_minor,net_minor,discount_minor,approved_by,reason,snapshot) values ($1,'SAR',10000,9000,1000,$2,'test',$3)",[order,actor,JSON.stringify({approvedBy:actor,reason:"test",order:{id:order,currency:"SAR",total:90},price:{netTotal:{minor:"9000"}}})]);
+ await a.query("set role authenticated");
+ await desk(a,"configure",{...config,version:2,grants:["collect","group","finance","view"]});
+ const collection=(await desk(b,"list")).tasks[0];
+ assert.equal(collection.stage,"collect");
+ assert.equal(collection.due,10);
+ await pay(a,randomUUID(),10);
+ const grouped=(await desk(b,"list")).tasks[0];
+ assert.equal(grouped.stage,"group");assert.equal(grouped.due,0);
+ console.log("PASS: approved net invoice routes to collection, confirmed payment routes to purchasing");
  console.log("PASS: isolated staff scope, data masking, stale handoff and role changes");
 } finally {await Promise.all(clients.map(c=>c.end()))}
 JS
