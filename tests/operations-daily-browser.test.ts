@@ -215,11 +215,56 @@ test(
         await dialog.getByLabel("الكمية", { exact: true }).fill("1");
         await dialogSave(page);
         await page
-          .getByRole("button", { name: "المؤهل للشراء", exact: true })
+          .getByRole("button", { name: "المدفوعة", exact: true })
           .click();
         await page
           .getByText("محجوز ينتظر الشراء: 1", { exact: false })
           .waitFor();
+        const statuses = page.locator(".bag-mark select");
+        await statuses.first().waitFor();
+        if (process.env.ASOOM_BAG_SCREEN)
+          await page.screenshot({
+            path: "/tmp/bag-ui-" + width + ".png",
+            fullPage: true,
+          });
+        assert.equal(await statuses.count(), 2);
+        assert.equal(await page.locator(".bag-product").count(), 1);
+        assert.equal(
+          await page
+            .locator(".bag-board")
+            .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          true,
+        );
+        await statuses.first().selectOption("added");
+        await page.getByText("في السلة 1 من 2 قطعة").waitFor();
+        await statuses.last().selectOption("unavailable");
+        await page.getByText("تحديث القائمة").click();
+        await page.waitForFunction(
+          () =>
+            document.querySelector(
+              ".bag-mark select:last-child:not(:disabled)",
+            ) !== null,
+        );
+        await page.reload();
+        await page
+          .getByRole("button", { name: "المدفوعة", exact: true })
+          .click();
+        await page.getByText("في السلة 1 من 2 قطعة").waitFor();
+        assert.equal(await statuses.last().inputValue(), "unavailable");
+        await page
+          .getByLabel("عرض المنتجات", { exact: true })
+          .selectOption("added");
+        assert.equal(await statuses.count(), 1);
+        await statuses.first().selectOption("pending");
+        await page.getByText("في السلة 0 من 2 قطعة").waitFor();
+        await page
+          .getByLabel("عرض المنتجات", { exact: true })
+          .selectOption("eligible");
+        assert.equal(
+          (await readState()).flows[state.data.orders[0].id].reservations[0]
+            .purchasedQuantity,
+          0,
+        );
         await page
           .getByRole("button", { name: "نسخ رابط المنتج", exact: true })
           .first()
@@ -302,7 +347,7 @@ test(
           reference: "SYNTHETIC-SECOND-" + width,
         });
         await page
-          .getByRole("button", { name: "فاتورة المورد والتكلفة", exact: true })
+          .getByRole("button", { name: "فاتورة المورد", exact: true })
           .click();
         const batch = page.getByRole("region", {
           name: "فاتورة المورد المجمعة",

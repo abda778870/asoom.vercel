@@ -11,50 +11,39 @@ import CopyShare from "./copy-share";
 export function PurchaseHelp() {
   return (
     <section className="panel purchase-helper">
-      <h2>مساعد SHEIN الاختياري</h2>
+      <h2>الشراء من شي إن</h2>
       <p>
-        لا يوجد اتصال رسمي بسلة SHEIN ولا شراء آلي. افتحي روابط المنتجات، راجعي
-        منطقة الحساب والسعر والمقاس واللون، ثم سجلي الشراء المؤكد ورقم المورد من
-        تبويب الحجوزات.
+        على الهاتف: من المدفوعة افتحي المنتج، واختاري المقاس واللون والكمية في
+        شي إن. عودي لتحديد حالة السلة، ثم سجّلي رقم الطلب بعد الشراء.
       </p>
-      <ol>
-        <li>
-          على الهاتف: استخدمي رابط المنتج وتطبيق SHEIN ثم احفظي تقدمك في ASOOM.
-        </li>
-        <li>
-          على الكمبيوتر: نزلي المساعد وفكّي ZIP، ثم من chrome://extensions فعّلي
-          وضع المطور واختاري تحميل إضافة غير مضغوطة.
-        </li>
-        <li>
-          اختاري طلبًا، وأنشئي رمز إقران خمس دقائق، وانسخيه إلى المساعد مع عنوان
-          موقعك.
-        </li>
-        <li>
-          راجعي الحقول وأرسليها للقائمة الداخلية فقط. يبقى تأكيد الشراء والدفع
-          للإدارة.
-        </li>
-      </ol>
-      <div className="desktop-helper">
-        <a
-          className="btn secondary"
-          href="/downloads/asoom-purchase-extension.zip"
-          download
-        >
-          تنزيل إضافة Chrome
-        </a>
-      </div>
-      <CopyShare
-        text={
-          typeof location === "undefined"
-            ? "https://asoom-vercel.vercel.app"
-            : location.origin
-        }
-        label="نسخ عنوان نظام ASOOM للمساعد"
-      />
-      <p>
-        لا تطلب الإضافة كلمة مرور أو ملفات ارتباط أو صلاحيات صفحة المورد. رمز
-        الإقران حساس، مؤقت ومقيّد بطلب واحد؛ لا تشاركيه مع العميلة.
-      </p>
+      <details className="desktop-helper">
+        <summary>إعداد إضافة الكمبيوتر الاختيارية</summary>
+        <p>
+          فكّي ضغط الملف وحمّليه من صفحة إضافات Chrome في وضع المطوّر. اختاري الطلب
+          ثم استخدمي رمز الربط خلال خمس دقائق.
+        </p>
+        <div className="desktop-helper">
+          <a
+            className="btn secondary"
+            href="/downloads/asoom-purchase-extension.zip"
+            download
+          >
+            تنزيل إضافة Chrome
+          </a>
+        </div>
+        <CopyShare
+          text={
+            typeof location === "undefined"
+              ? "https://asoom-vercel.vercel.app"
+              : location.origin
+          }
+          label="نسخ عنوان نظام ASOOM للمساعد"
+        />
+        <p>
+          لا تطلب الإضافة كلمة مرور أو ملفات ارتباط أو صلاحيات صفحة المورد. رمز
+          الإقران حساس، مؤقت ومقيّد بطلب واحد؛ لا تشاركيه مع العميلة.
+        </p>
+      </details>
     </section>
   );
 }
@@ -70,51 +59,67 @@ export default function PurchaseWorkspace({
 }) {
   const [tab, setTab] = useState(initialOrderId ? "orders" : "list"),
     [selected, setSelected] = useState(initialOrderId);
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("eligible");
   const tabs = [
-    ["list", "المؤهل للشراء"],
-    ["journey", "الشراء خطوة بخطوة"],
-    ["orders", "الحجوزات وتقدم الشراء"],
-    ["cost", "فاتورة المورد والتكلفة"],
-    ["helper", "مساعد SHEIN وChrome"],
+    ["list", "المدفوعة"],
+    ["journey", "خطوة بخطوة"],
+    ["orders", "تسجيل الشراء"],
+    ["cost", "فاتورة المورد"],
   ];
   return (
     <section aria-label="مركز SHEIN والشراء">
-      <nav className="ops-section-tabs" aria-label="أقسام مركز SHEIN">
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            className={tab === id ? "active" : ""}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
+      <nav className="ops-section-tabs bag-tabs" aria-label="أقسام مركز SHEIN">
+        {tabs
+          .filter(([id]) => props.profile.role === "admin" || id !== "journey")
+          .map(([id, label]) => (
+            <button
+              key={id}
+              className={tab === id ? "active" : ""}
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
       </nav>
       {tab === "list" && (
         <PurchaseCenter
+          query={query}
+          setQuery={setQuery}
+          filter={filter}
+          setFilter={setFilter}
           production={production}
           data={props.data}
           onSelect={(id) => {
             setSelected(id);
             setTab("orders");
+            window.scrollTo(0, 0);
           }}
         />
       )}
       {tab === "journey" && (
         <PurchaseJourneyScreen
+          orders={props.data.orders}
           production={production}
           onSelect={(id) => {
             setSelected(id);
             setTab("orders");
+            window.scrollTo(0, 0);
           }}
         />
+      )}
+      {tab === "orders" && (
+        <button className="back-link" onClick={() => setTab("list")}>
+          رجوع إلى السلة
+        </button>
       )}
       {tab === "orders" && (
         <OperationsWorkspace
           key={selected || "all"}
           {...props}
           port={port}
+          onOpenBag={() => setTab("list")}
           initialSection="purchase"
           initialOrderId={selected}
         />
@@ -139,7 +144,12 @@ export default function PurchaseWorkspace({
           </details>
         </>
       )}
-      {tab === "helper" && <PurchaseHelp />}
+      {tab === "list" && (
+        <details className="panel optional-tools">
+          <summary>طريقة الشراء</summary>
+          <PurchaseHelp />
+        </details>
+      )}
     </section>
   );
 }

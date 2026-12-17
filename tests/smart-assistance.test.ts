@@ -413,6 +413,52 @@ test("actual authenticated HTTP: prospective policy versions/overrides, intake s
     });
     assert.equal(save.r.status, 200, JSON.stringify(save.b));
     assert.equal((await call("purchase-journey")).b.saved.currentId, row.id);
+    const listed = (await call("purchase-overview")).b;
+    const ticket = listed.groups[0].owners[0].ticket;
+    assert.match(ticket, /^[a-f0-9]{64}$/);
+    const mark = {
+      operationId: randomUUID(),
+      version: listed.cartVersion,
+      ticket,
+      status: "added",
+    };
+    const applied = await call("purchase-journey", mark);
+    assert.equal(applied.r.status, 200);
+    assert.equal(
+      (await call("purchase-journey", mark)).b.version,
+      applied.b.version,
+    );
+    assert.notEqual(
+      (
+        await call("purchase-journey", {
+          ...mark,
+          status: "pending",
+          operationId: randomUUID(),
+        })
+      ).r.status,
+      200,
+    );
+    for (const change of [{ ticket: "stale" }, { status: "paid" }])
+      assert.notEqual(
+        (
+          await call("purchase-journey", {
+            ...mark,
+            version: applied.b.version,
+            ...change,
+            operationId: randomUUID(),
+          })
+        ).r.status,
+        200,
+      );
+    assert.equal(
+      (await call("purchase-overview")).b.groups[0].owners[0].cartStatus,
+      "added",
+    );
+    assert.deepEqual((await readState()).data.payments, before.data.payments);
+    assert.deepEqual(
+      (await readState()).flows[orderId].reservations,
+      before.flows[orderId].reservations,
+    );
     assert.deepEqual((await readState()).data.orders, before.data.orders);
   }
   const answers = customerAnswers(after, orderId);

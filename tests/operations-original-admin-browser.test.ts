@@ -451,7 +451,7 @@ for (const width of [360, 1280]) {
         }
         if (id === "purchase")
           await page
-            .getByRole("button", { name: "الحجوزات وتقدم الشراء", exact: true })
+            .getByRole("button", { name: "تسجيل الشراء", exact: true })
             .click();
         if (id === "advisor" && width <= 800)
           await page.getByLabel("مهمة المستشار").selectOption("order");
@@ -556,7 +556,17 @@ for (const width of [360, 1280]) {
             "24367",
           );
         }
-        if (id === "extension") {
+        if (id === "extension" && width === 360) {
+          assert.equal(
+            await page
+              .getByText("ربط إضافة الكمبيوتر", { exact: true })
+              .isVisible(),
+            false,
+          );
+          await page.getByText("عرض السلة المجمّعة", { exact: true }).waitFor();
+        }
+        if (id === "extension" && width > 800) {
+          await page.getByText("ربط إضافة الكمبيوتر", { exact: true }).click();
           await page
             .getByRole("button", {
               name: "إقران إضافة Chrome (خمس دقائق)",
@@ -625,7 +635,7 @@ for (const width of [360, 1280]) {
       // Headless Chromium can otherwise wait on a stale scheduled navigation after reload.
       await page.bringToFront();
       await page
-        .getByRole("heading", { name: "إضافة Chrome", level: 1, exact: true })
+        .getByRole("heading", { name: "مساعد الشراء", level: 1, exact: true })
         .waitFor();
       if (width === 360)
         await page

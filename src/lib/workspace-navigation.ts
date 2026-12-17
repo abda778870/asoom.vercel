@@ -14,7 +14,7 @@ export const operationEntries = [
   ["pricing", "التسعير"],
   ["invoices", "الفواتير"],
   ["returns", "المرتجعات"],
-  ["extension", "إضافة Chrome"],
+  ["extension", "مساعد الشراء"],
 ] as const;
 export type OperationEntry = (typeof operationEntries)[number][0];
 export type WorkspacePage = Page | OperationEntry;

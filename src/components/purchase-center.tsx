@@ -2,45 +2,56 @@
 import { normalizeOrderSearch } from "@/lib/order-query";
 import { useCallback, useEffect, useState, useRef } from "react";
 import type { AppData } from "@/lib/domain";
+import { smartApi } from "@/lib/intake/admin-api";
+import ProductPhoto from "./product-photo";
 import CopyShare from "./copy-share";
-import type { PurchaseVariant } from "@/lib/operations/purchase-overview";
+import type {
+  PurchaseVariant,
+  PurchaseOwner,
+} from "@/lib/operations/purchase-overview";
 export default function PurchaseCenter({
   production,
   data,
   onSelect,
+  query,
+  setQuery,
+  filter,
+  setFilter,
 }: {
+  query: string;
+  setQuery: (value: string) => void;
+  filter: string;
+  setFilter: (value: string) => void;
   production: boolean;
   data: AppData;
   onSelect: (id: string) => void;
 }) {
-  const [groups, setGroups] = useState<PurchaseVariant[]>([]),
-    [message, setMessage] = useState("جارٍ قراءة قائمة الشراء…"),
-    [filter, setFilter] = useState("eligible"),
-    [query, setQuery] = useState("");
-  const sequence = useRef(0);
+  const [groups, setGroups] = useState<PurchaseVariant[]>([]);
+  const [message, setMessage] = useState(""),
+    [loading, setLoading] = useState(true),
+    [saving, setSaving] = useState(false);
+  const sequence = useRef(0),
+    version = useRef(0),
+    lock = useRef(false);
   const load = useCallback(async () => {
-    const request = ++sequence.current;
+    const id = ++sequence.current;
+    setLoading(true);
     try {
-      let auth: Record<string, string> = {};
-      if (production) {
-        const { supabase } = await import("@/lib/supabase");
-        const token = (await supabase?.auth.getSession())?.data.session
-          ?.access_token;
-        if (!token) throw Error("يرجى تسجيل الدخول");
-        auth = { Authorization: `Bearer ${token}` };
-      }
-      const r = await fetch("/api/operations/purchase-overview", {
-        headers: auth,
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      const result = await r.json();
-      if (!r.ok) throw Error(result.error || "تعذر تحميل الشراء");
-      if (request !== sequence.current) return;
-      setGroups(result.groups);
+      const list = await smartApi<{
+        groups: PurchaseVariant[];
+        cartVersion?: number;
+      }>(production, "purchase-overview");
+      if (id !== sequence.current) return;
+      version.current = list.cartVersion ?? 0;
+      setGroups(list.groups);
       setMessage("");
-    } catch (e) {
-      if (request === sequence.current) setMessage((e as Error).message);
+    } catch {
+      if (id === sequence.current) {
+        setGroups([]);
+        setMessage("تعذر عرض القائمة. حاولي التحديث.");
+      }
+    } finally {
+      if (id === sequence.current) setLoading(false);
     }
   }, [production]);
   useEffect(() => {
@@ -49,145 +60,246 @@ export default function PurchaseCenter({
       sequence.current++;
     };
   }, [data, load]);
+  async function mark(
+    o: PurchaseOwner,
+    status: NonNullable<PurchaseOwner["cartStatus"]>,
+  ) {
+    if (lock.current || loading || !o.ticket) return;
+    lock.current = true;
+    setSaving(true);
+    setMessage("");
+    try {
+      const result = await smartApi<{ confirmed: boolean; version: number }>(
+        production,
+        "purchase-journey",
+        "POST",
+        {
+          ticket: o.ticket,
+          status,
+          version: version.current,
+          operationId: crypto.randomUUID(),
+        },
+      );
+      if (!result.confirmed) throw Error();
+      await load();
+    } catch {
+      await load();
+      setMessage("تعذر تأكيد التغيير. راجعي حالة المنتج قبل المحاولة مجددًا.");
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+  const orders = new Map(data.orders.map((o) => [o.id, o]));
+  const ready = groups.flatMap((g) => g.owners.filter((o) => o.eligible));
+  const sum = (owners: PurchaseOwner[]) =>
+    owners.reduce((n, o) => n + o.quantity - o.purchased, 0);
+  const added = sum(ready.filter((o) => o.cartStatus === "added"));
+  const term = normalizeOrderSearch(query);
   const visible = groups
-    .filter((g) =>
-      normalizeOrderSearch(`${g.name} ${g.sku} ${g.size} ${g.color}`).includes(
-        normalizeOrderSearch(query),
-      ),
-    )
     .map((g) => ({
       ...g,
-      owners: g.owners.filter((o) => filter === "all" || o.eligible),
+      owners: g.owners.filter(
+        (o) =>
+          (filter === "all" ||
+            (o.eligible &&
+              (filter === "eligible" || o.cartStatus === filter))) &&
+          normalizeOrderSearch(
+            [
+              g.name,
+              g.sku,
+              g.size,
+              g.color,
+              o.customerName,
+              o.orderNumber,
+            ].join(" "),
+          ).includes(term),
+      ),
     }))
     .filter((g) => g.owners.length);
   return (
-    <section
-      className="panel purchase-helper"
-      aria-label="تجميع المنتجات للشراء"
-    >
-      <h2>ماذا نشتري الآن؟</h2>
-      <p>
-        نجمع العرض فقط عند تطابق كود المنتج والمقاس واللون والعملة. تبقى حصة كل
-        عميلة وحجوزاتها مستقلة. الروابط والأسعار المرجعية لا تعني سعر حسابك
-        الحالي في SHEIN.
-      </p>
-      <div className="ops-actions">
-        <label>
-          عرض{" "}
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="eligible">المؤهل للشراء</option>
-            <option value="all">الكل مع أسباب التعليق</option>
-          </select>
-        </label>
-        <label>
-          بحث{" "}
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="اسم أو مقاس أو كود"
-          />
-        </label>
-        <button className="btn secondary" onClick={() => void load()}>
-          تحديث قائمة الشراء
+    <section className="panel bag-board" aria-label="تجميع المنتجات للشراء">
+      <header>
+        <h2>سلة شي إن</h2>
+        <button
+          className="btn secondary"
+          disabled={saving || loading}
+          onClick={() => void load()}
+        >
+          تحديث القائمة
         </button>
-      </div>
-      {message && <p role="status">{message}</p>}
-      {groups.length > 0 && (
-        <p role="status">
-          {visible.length
-            ? `مجموعات المنتجات المعروضة ${visible.length}`
-            : "لا توجد نتائج. غيّري البحث أو اعرضي أسباب التعليق."}
-        </p>
-      )}
-      <div className="operations-destinations">
-        {visible.map((g) => (
-          <article className="intake-reference" key={g.key}>
-            <h3>{g.name}</h3>
-            <p>
-              {g.size && `المقاس: ${g.size}`} · {g.color && `اللون: ${g.color}`}{" "}
-              · {g.currency}
-            </p>
-            <p>
-              {g.exact
-                ? "تطابق بيانات صريح"
-                : "بند مستقل — بيانات المطابقة غير مكتملة"}
-            </p>
-            <p>
-              متاح للحجز:{" "}
-              {g.owners
-                .filter((o) => o.eligible)
-                .reduce((s, o) => s + o.available, 0)}{" "}
-              · محجوز ينتظر الشراء:{" "}
-              {g.owners.reduce((s, o) => s + o.pendingPurchase, 0)}
-            </p>
-            {g.url && (
-              <a
-                className="btn secondary"
-                href={g.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                فتح المنتج في SHEIN / المورد
-              </a>
-            )}
-            {g.url && <CopyShare text={g.url} label="نسخ رابط المنتج" share />}
-            {g.owners.map((o) => (
-              <div key={o.lineId + o.orderId}>
-                {data.orders.find((order) => order.id === o.orderId)?.items?.[
-                  o.itemIndex
-                ]?.imageUrl && (
-                  <img
-                    src={
-                      data.orders.find((order) => order.id === o.orderId)
-                        ?.items?.[o.itemIndex]?.imageUrl
-                    }
-                    alt={g.name}
-                    loading="lazy"
-                    style={{
-                      width: 120,
-                      maxWidth: "100%",
-                      height: 140,
-                      objectFit: "contain",
-                    }}
-                  />
-                )}
-                <p>
-                  {o.customerName} · #AS-{o.orderNumber} · {o.quantity} قطعة ·
-                  مشترى {o.purchased}
-                </p>
-                <p>
-                  صافي بيع حصة العميلة: {o.approvedSaleNet}
-                  {!o.eligible && " — راجعي سبب التعليق قبل الحجز"}
-                </p>
-                <p>
-                  سعر مرجعي غير مؤكد: {o.referencePrice}. ليس سعر شراء حسابك
-                  الحالي ولا تكلفة مثبتة.
-                </p>
-                {o.reference.length > 0 && (
-                  <p>مراجع المورد المسجلة يدويًا: {o.reference.join("، ")}</p>
-                )}
-                {o.blockedReason && <p>{o.blockedReason}</p>}
-                <button
-                  className="btn secondary"
-                  onClick={() => onSelect(o.orderId)}
-                >
-                  متابعة حصة العميلة
-                </button>
-              </div>
-            ))}
-          </article>
-        ))}
-      </div>
-      {!message && !visible.length && (
-        <p>
-          لا توجد بنود مطابقة لهذا العرض. اختاري «الكل» لمعرفة أسباب تعليق
-          الطلبات.
-        </p>
-      )}
+      </header>
       <p>
-        تُسجل الكمية ورقم طلب المورد من ملف الطلب أدناه بعد تأكيدك اليدوي. لا
-        إضافة تلقائية لسلة SHEIN ولا دفع آلي.
+        افتحي المنتجات بنفس حساب شي إن، ثم حدّدي ما أضفتِه. الحفظ هنا للمتابعة
+        فقط.
       </p>
+      {ready.some((o) => o.ticket) && (
+        <div className="bag-progress">
+          <strong>
+            في السلة {added} من {sum(ready)} قطعة
+          </strong>
+          <progress value={added} max={sum(ready) || 1} />
+          <small>حسب تأكيدك · محفوظ في حسابك</small>
+        </div>
+      )}
+      <div className="bag-controls">
+        <input
+          aria-label="بحث في الشراء"
+          placeholder="منتج، عميلة، مقاس أو رقم طلب"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          type="search"
+        />
+        <select
+          aria-label="عرض المنتجات"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="eligible">المدفوعة</option>
+          {(ready.some((o) => o.ticket) ||
+            !["eligible", "all"].includes(filter)) && (
+            <>
+              <option value="pending">بانتظار الإضافة</option>
+              <option value="added">في السلة</option>
+              <option value="unavailable">غير متوفر</option>
+            </>
+          )}
+          <option value="all">الكل مع المعلّق</option>
+        </select>
+      </div>
+      {(message || saving || loading) && (
+        <p role="status">
+          {message || (saving ? "جارٍ الحفظ…" : "جارٍ التحديث…")}
+        </p>
+      )}
+      {!message && !loading && !visible.length && (
+        <p>
+          {query || filter !== "eligible"
+            ? "لا توجد نتائج. غيّري البحث أو العرض."
+            : "ستظهر المنتجات هنا بعد اعتماد الفاتورة واكتمال الدفع."}
+        </p>
+      )}
+      <div className="bag-groups">
+        {visible.map((g) => {
+          const eligible = g.owners.filter((o) => o.eligible);
+          const left = sum(
+            eligible.filter((o) => !o.cartStatus || o.cartStatus === "pending"),
+          );
+          const photo = (o: PurchaseOwner) => {
+            const order = orders.get(o.orderId);
+            return (
+              order?.items?.[o.itemIndex]?.imageUrl ||
+              (!o.itemIndex ? order?.image : undefined)
+            );
+          };
+          const image = g.owners.map(photo).find(Boolean);
+          return (
+            <article className="bag-product" key={g.key}>
+              <div className="bag-description">
+                <ProductPhoto src={image} name={g.name} large />
+                <div>
+                  <h3>{g.name}</h3>
+                  <p>
+                    المقاس <bdi>{g.size || "غير محدد"}</bdi> · اللون{" "}
+                    <bdi>{g.color || "غير محدد"}</bdi>
+                  </p>
+                  {g.sku && (
+                    <small>
+                      الكود <bdi>{g.sku}</bdi>
+                    </small>
+                  )}
+                  <strong>
+                    {eligible.length > 0
+                      ? "المطلوب " + sum(eligible) + " · للإضافة " + left
+                      : "معلّق"}
+                  </strong>
+                </div>
+              </div>
+              {eligible.length > 0 && (
+                <div className="bag-links">
+                  {g.url ? (
+                    <>
+                      <a
+                        className="btn primary"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={g.url}
+                      >
+                        فتح المنتج
+                      </a>
+                      <CopyShare text={g.url} label="نسخ رابط المنتج" />
+                    </>
+                  ) : (
+                    <>
+                      <small>ابحثي في شي إن بالاسم أو الصورة</small>
+                      <CopyShare label="نسخ للبحث" text={g.sku || g.name} />
+                    </>
+                  )}
+                </div>
+              )}
+              {g.owners.map((o) => (
+                <section className="bag-share" key={o.orderId + ":" + o.lineId}>
+                  <div className="bag-owner">
+                    <strong>
+                      {o.customerName} · <bdi>#AS-{o.orderNumber}</bdi>
+                    </strong>
+                    <span>{o.quantity - o.purchased} قطعة</span>
+                  </div>
+                  {o.blockedReason && <p>{o.blockedReason}</p>}
+                  {o.pendingPurchase > 0 && (
+                    <p>محجوز ينتظر الشراء: {o.pendingPurchase}</p>
+                  )}
+                  {o.eligible && o.ticket && (
+                    <label className="bag-mark">
+                      حالة السلة
+                      <select
+                        aria-label={
+                          "حالة السلة " + o.customerName + " " + g.name
+                        }
+                        disabled={saving || loading}
+                        value={o.cartStatus}
+                        onChange={(e) =>
+                          void mark(
+                            o,
+                            e.target.value as NonNullable<
+                              PurchaseOwner["cartStatus"]
+                            >,
+                          )
+                        }
+                      >
+                        <option value="pending">بانتظار الإضافة</option>
+                        <option value="added">أضفتها للسلة</option>
+                        <option value="unavailable">غير متوفر</option>
+                      </select>
+                    </label>
+                  )}
+                  <details>
+                    <summary>تفاصيل الحصة</summary>
+                    {photo(o) && photo(o) !== image && (
+                      <ProductPhoto src={photo(o)} name={g.name} large />
+                    )}
+                    <p>
+                      المشترى {o.purchased} · المتاح للحجز {o.available}
+                    </p>
+                    <p>الصافي {o.approvedSaleNet}</p>
+                    <p>السعر المرجعي {o.referencePrice}</p>
+                    {o.reference.length > 0 && (
+                      <p>طلبات المورد {o.reference.join("، ")}</p>
+                    )}
+                  </details>
+                  <button
+                    className="back-link"
+                    disabled={saving}
+                    onClick={() => onSelect(o.orderId)}
+                  >
+                    متابعة حصة العميلة
+                  </button>
+                </section>
+              ))}
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }

@@ -45,7 +45,7 @@ const guidance: Record<
     steps: [
       "مراجعة البنود والعملة",
       "مراجعة الخصم وسعر الصرف",
-      "اعتماد النسخة على الخادم",
+      "اعتماد الفاتورة",
     ],
   },
   invoices: {
@@ -60,15 +60,11 @@ const guidance: Record<
   transfers: {
     title: "الحوالات والتحصيل",
     text: "تأكدي من وصول الحوالة قبل اعتمادها.",
-    steps: [
-      "مراجعة الإثبات",
-      "مطابقة المرجع والمبلغ والعملة",
-      "تأكيد التحصيل على الخادم",
-    ],
+    steps: ["مراجعة الإثبات", "مطابقة المرجع والمبلغ والعملة", "تأكيد التحصيل"],
   },
   purchase: {
     title: "طلبات الشراء",
-    text: "راجعي عناصر الطلب قبل تجميعها للشراء. لن تنفذ هذه الشاشة شراءً من المورد أو تستخدم حسابه أو تعيد احتساب التكلفة.",
+    text: "سجّلي الشراء بعد تأكيده في شي إن.",
     steps: [
       "تحديد البنود والكميات",
       "مراجعة المورد والتمويل",
@@ -107,6 +103,7 @@ const guidance: Record<
 export default function OperationsWorkspace(
   props: ViewProps & {
     port?: OperationsPort;
+    onOpenBag?: () => void;
     initialSection?: OperationSection;
     initialOrderId?: string;
   },
@@ -525,6 +522,18 @@ export default function OperationsWorkspace(
                     <>
                       <h3>{guidance[section].title}</h3>
                       <p className="ops-muted">{guidance[section].text}</p>
+                      {section === "purchase" && canManageWork(profile) && (
+                        <button
+                          className="btn primary"
+                          onClick={
+                            props.onOpenBag ??
+                            (() =>
+                              window.location.assign("/?workspace=purchase"))
+                          }
+                        >
+                          عرض السلة المجمّعة
+                        </button>
+                      )}
                       <details className="task-guide">
                         <summary>خطوات العمل</summary>
                         <ol className="ops-steps">
@@ -832,7 +841,7 @@ function EnginePanelContent({
           <RefreshCw size={15} />
         </button>
       </div>
-      <p>{panel.summary}</p>
+      {panel.summary && <p>{panel.summary}</p>}
 
       {message && (
         <div className="ops-note">
@@ -951,7 +960,21 @@ function EnginePanelContent({
       )}
       {/* The advisor is deliberately read-only, even if an adapter incorrectly offers actions. */}
       {section !== "advisor" && (
-        <div className="ops-actions">{general.map(renderAction)}</div>
+        <>
+          <div className="ops-actions engine-buttons">
+            {general
+              .filter((a) => !a.id.startsWith("extension."))
+              .map(renderAction)}
+          </div>
+          {general.some((a) => a.id.startsWith("extension.")) && (
+            <details className="desktop-helper optional-tools">
+              <summary>ربط إضافة الكمبيوتر</summary>
+              {general
+                .filter((a) => a.id.startsWith("extension."))
+                .map(renderAction)}
+            </details>
+          )}
+        </>
       )}
       {action && (
         <ActionDialog
@@ -1011,7 +1034,7 @@ function ActionDialog({
         values,
       });
       if (result.confirmed !== true) throw new Error("UNCONFIRMED");
-      done(result.message || "أكد الخادم حفظ العملية.");
+      done(result.message || "تم الحفظ.");
     } catch {
       uncertain.current = true;
       setError(
@@ -1031,7 +1054,7 @@ function ActionDialog({
           void attempt();
         }}
       >
-        <p>{action.explanation}</p>
+        {action.explanation && <p>{action.explanation}</p>}
         <fieldset disabled={busy || uncertain.current}>
           {action.fields.map((field) => (
             <label key={field.id}>
@@ -1086,9 +1109,7 @@ function ActionDialog({
           <span>{action.confirmation}</span>
         </label>
         {error && <p role="alert">{error}</p>}
-        <p className="ops-muted">
-          لن يتغير السجل في العرض إلا بعد تأكيد الخادم وإعادة تحميل بياناته.
-        </p>
+
         <div className="ops-actions">
           <button
             type="submit"
@@ -1096,7 +1117,7 @@ function ActionDialog({
             disabled={busy || !confirmed}
           >
             {busy
-              ? "بانتظار تأكيد الخادم…"
+              ? "جارٍ الحفظ…"
               : uncertain.current
                 ? "إعادة المحاولة بنفس المرجع"
                 : "تأكيد وإرسال"}

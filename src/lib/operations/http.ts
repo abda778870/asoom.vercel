@@ -507,7 +507,7 @@ export async function operationsHttp(
     }
     if (path === "purchase-overview" && request.method === "GET")
       return reply(
-        (await import("./purchase-overview")).purchaseOverview(
+        (await import("./purchase-journey")).shoppingList(
           await readState(),
           s.profile,
         ),

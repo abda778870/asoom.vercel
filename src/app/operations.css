@@ -1271,3 +1271,258 @@ label.compact-task {
 .card-actions {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.3rem), 1fr));
 }
+
+/* Shared controls and the paid purchase list */
+.operations-workspace .ops-action-form,
+.ops-engine-panel,
+.ops-section-body,
+.bag-board,
+.bag-board * {
+  min-width: 0;
+}
+.ops-action-form .ops-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 1.6;
+}
+.ops-action-form .ops-confirm input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+}
+.ops-action-form :is(input:not([type="checkbox"]), select, textarea),
+.bag-board :is(input, select) {
+  font-size: 16px;
+  max-width: 100%;
+  min-height: 46px;
+}
+.ops-action-form .ops-actions,
+.ops-engine-panel .engine-buttons,
+.bag-controls,
+.bag-links,
+.bag-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 10px;
+}
+.ops-engine-panel .engine-buttons {
+  margin-block: 12px;
+}
+:is(.engine-buttons, .ops-action-form, .bag-board) .btn {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.5;
+  padding: 9px 12px;
+}
+:is(.engine-buttons, .ops-action-form, .bag-links) .btn {
+  width: 100%;
+}
+.optional-tools summary,
+.bag-share summary {
+  color: #664675;
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 700;
+}
+.bag-board {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block: 12px;
+}
+.bag-board > header,
+.bag-owner,
+.bag-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bag-board :is(h2, h3, p) {
+  margin: 0;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.bag-board p,
+.bag-board small {
+  color: #695d70;
+}
+.bag-board h2 {
+  font-size: 21px;
+}
+.bag-progress {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  background: #f4edf7;
+  color: #583767;
+  border-radius: 16px;
+}
+.bag-progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #714380;
+}
+.bag-groups {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.bag-product {
+  background: #fff;
+  border: 1px solid #e6dce8;
+  border-radius: 18px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.bag-description {
+  display: grid;
+  grid-template-columns: min(32%, 105px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.bag-description .order-photo.large {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/5;
+  border-radius: 12px;
+}
+.bag-description img {
+  object-fit: contain;
+}
+.bag-description strong {
+  display: block;
+  color: #653f78;
+  margin-top: 4px;
+}
+.bag-links {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  align-items: start;
+}
+.bag-links .ops-actions {
+  margin: 0;
+  display: block;
+}
+.bag-share {
+  border-top: 1px solid #efe6f0;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.bag-owner span {
+  color: #603c72;
+  background: #f5eff7;
+  border-radius: 18px;
+  padding: 4px 10px;
+}
+.bag-mark {
+  margin-top: 10px;
+  font-weight: 700;
+}
+.bag-mark select {
+  width: auto;
+  flex: 1 1 9rem;
+  color: #573467;
+  background: #faf6fb;
+  border: 1px solid #e2d3e7;
+  border-radius: 12px;
+  padding: 6px;
+}
+.bag-board .back-link {
+  min-height: 44px;
+  width: 100%;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .operations-workspace .desktop-helper,
+  .purchase-helper .desktop-helper,
+  .ops-engine-panel .optional-tools {
+    display: none;
+  }
+  .workspace-view .ops-section-tabs.bag-tabs,
+  .ops-section-tabs.bag-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ops-section-tabs.bag-tabs button {
+    white-space: normal;
+    min-height: 44px;
+    overflow-wrap: normal;
+  }
+  .workspace-view .bag-board.panel {
+    padding: 12px;
+  }
+  .bag-board > header .btn {
+    font-size: 14px;
+  }
+}
+.bag-board.panel {
+  padding: clamp(12px, 2vw, 24px);
+}
+.bag-controls :is(input, select) {
+  width: 100%;
+  border: 1px solid #e0d2e4;
+  background: #fff;
+  border-radius: 12px;
+  font-family: inherit;
+  padding: 8px 10px;
+  color: #493450;
+}
+.bag-controls input::placeholder {
+  color: #716278;
+  font-size: 14px;
+}
+.bag-board .bag-description h3 {
+  font-size: 17px;
+  line-height: 1.45;
+  margin-bottom: 4px;
+}
+.bag-board .bag-description p {
+  font-size: 14px;
+}
+.bag-owner strong {
+  flex: 1;
+}
+.bag-owner span {
+  white-space: nowrap;
+}
+.bag-tabs.ops-section-tabs {
+  border: 0;
+  border-radius: 16px;
+  background: #f5eff7;
+  gap: 6px;
+  padding: 5px;
+}
+.bag-tabs.ops-section-tabs button {
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.bag-tabs.ops-section-tabs button.active {
+  color: #fff;
+  background: #694575;
+}
+@media (max-width: 480px) {
+  .bag-board .bag-links .btn {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+  .bag-controls {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .bag-controls select {
+    padding-inline: 4px;
+  }
+}

@@ -181,7 +181,7 @@ test("operations: confirmed adapter actions, safe retry key, frozen fields after
     await confirm.click();
     assert.equal(
       await dialog
-        .getByRole("button", { name: "بانتظار تأكيد الخادم…", exact: true })
+        .getByRole("button", { name: "جارٍ الحفظ…", exact: true })
         .isDisabled(),
       true,
     );

@@ -53,7 +53,7 @@ const destinations = [
   {
     id: "purchase",
     title: "مركز الشراء",
-    text: "الشراء المراجع وتكلفة المورد ومساعد Chrome الاختياري.",
+    text: "المنتجات المدفوعة وسلة شي إن وفواتير المورد.",
     icon: Package,
   },
   {

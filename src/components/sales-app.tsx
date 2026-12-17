@@ -130,7 +130,7 @@ const pageNames: Record<WorkspacePage, string> = {
   wallets: "المحافظ والتسويات",
   purchase: "الشراء",
   shipping: "الشحن والتسليم",
-  extension: "إضافة Chrome",
+  extension: "مساعد الشراء",
   catalog: "مكتبة المنتجات",
   pricing: "التسعير",
   invoices: "الفواتير",

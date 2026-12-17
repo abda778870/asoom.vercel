@@ -326,9 +326,8 @@ function action(
     label,
     fields,
     disabledReason,
-    explanation:
-      "تُراجع القيم والصلاحية والإصدار على الخادم، وتُحفظ العملية وسجلها معًا. لا يوجد اتصال حي بمورد أو إرسال أموال.",
-    confirmation: "راجعت القيم وأؤكد تسجيل هذه العملية في مساحة العمل الحالية.",
+    explanation: "الحفظ لا ينفّذ شراءً أو تحويلًا ماليًا.",
+    confirmation: "راجعت البيانات وأؤكد الحفظ.",
   };
 }
 function currentPricingPolicy(flow: Flow): NonNullable<Flow["pricingPolicy"]> {
@@ -400,9 +399,8 @@ export function panelFor(
     orderId,
     section,
     revision: String(state.revision),
-    title: "سجل الخادم",
-    summary:
-      "سجل الطلب من الخادم؛ تُراجع الصلاحيات والإصدار قبل الحفظ، ولا يُنفذ شراء أو تحويل مال خارجي تلقائيًا.",
+    title: "سجل الطلب",
+    summary: "",
     facts: [],
     records: [],
     actions: [],
@@ -574,7 +572,7 @@ export function panelFor(
           field("step", "آخر خطوة مؤكدة / ملاحظة الاستئناف"),
         ]),
         action("assistant.add", "إضافة عنصر لقائمة الشراء اليدوية", [
-          field("sku", "SKU"),
+          field("sku", "كود المنتج"),
           field("title", "اسم العنصر"),
           field("quantity", "الكمية"),
         ]),
@@ -586,7 +584,7 @@ export function panelFor(
             `تعديل عنصر القائمة — ${item.title}`,
             [
               field("title", "اسم العنصر"),
-              field("sku", "SKU"),
+              field("sku", "كود المنتج"),
               field("quantity", "الكمية"),
             ],
           ),

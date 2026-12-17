@@ -6,6 +6,8 @@ import type {
   PurchaseVariant,
   PurchaseOwner,
 } from "@/lib/operations/purchase-overview";
+import type { Order } from "@/lib/domain";
+import ProductPhoto from "./product-photo";
 import CopyShare from "./copy-share";
 type Queue = {
   rows: { id: string; group: PurchaseVariant; owner: PurchaseOwner }[];
@@ -13,8 +15,10 @@ type Queue = {
 };
 export default function PurchaseJourneyScreen({
   production,
+  orders = [],
   onSelect,
 }: {
+  orders?: Order[];
   production: boolean;
   onSelect: (orderId: string) => void;
 }) {
@@ -42,6 +46,7 @@ export default function PurchaseJourneyScreen({
         )
       : 0,
     current = data?.rows[index];
+  const order = orders.find((o) => o.id === current?.owner.orderId);
   async function move(next: number, review = false) {
     if (!data || !current || !data.rows[next]) return;
     setBusy(true);
@@ -58,9 +63,7 @@ export default function PurchaseJourneyScreen({
         },
       );
       setData({ ...data, saved: result.saved });
-      setMessage(
-        "حُفظ موضع المتابعة على الخادم. لا يعني إتمام الشراء أو الدفع.",
-      );
+      setMessage("تم حفظ موضع المتابعة.");
     } catch (e) {
       setMessage((e as Error).message + " — حدّثي القائمة قبل المتابعة.");
     } finally {
@@ -73,19 +76,16 @@ export default function PurchaseJourneyScreen({
       aria-label="مسار شراء SHEIN المتتابع"
     >
       <h2>منتج واحد في كل خطوة</h2>
-      <p>
-        القائمة تشمل حصص العميلات المؤهلة من الفواتير المعتمدة والمدفوعة. فتح
-        المورد والمراجعة لا يسجلان شراءً. يُحفظ الانتقال تلقائيًا بعد تأكيد الخادم.
-      </p>
+      <p>راجعي كل منتج في حساب شي إن. المراجعة لا تؤكد الشراء.</p>
       <button
         className="btn secondary"
         onClick={() => void load()}
         disabled={busy}
       >
-        تحديث المؤهل واستعادة موضع المتابعة
+        تحديث القائمة
       </button>
-      <details>
-        <summary>ASOOM SHEIN CONNECT — المساعد المحلي</summary>
+      <details className="desktop-helper">
+        <summary>أدوات الكمبيوتر الاختيارية</summary>
         <p>
           ترحيل السلة الآلي غير مفعّل أو مختبر. نزّلي قائمة من الخادم للطلبات
           المعتمدة والمدفوعة، ثم استورديها في الإضافة المحلية. لا تُنقل أسماء
@@ -135,6 +135,14 @@ export default function PurchaseJourneyScreen({
               ? "تمت مراجعته سابقًا — ليس شراءً"
               : "بانتظار المراجعة"}
           </p>
+          <ProductPhoto
+            large
+            name={current.group.name}
+            src={
+              order?.items?.[current.owner.itemIndex]?.imageUrl ||
+              (!current.owner.itemIndex ? order?.image : undefined)
+            }
+          />
           <h3>{current.group.name}</h3>
           <div className="ops-facts">
             <p>المقاس: {current.group.size || "ناقص — راجعيه أولًا"}</p>
