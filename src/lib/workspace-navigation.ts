@@ -1,3 +1,4 @@
+import { canManageWork, type Profile } from "./domain";
 import type { Page } from "./domain";
 import type { OperationSection } from "./operations-ui";
 
@@ -35,4 +36,18 @@ export function entrySection(entry: OperationEntry): OperationSection {
         ].includes(entry)
       ? (entry as OperationSection)
       : "overview";
+}
+
+export function visibleDestination(profile: Profile, page: WorkspacePage) {
+  if (canManageWork(profile)) return true;
+  if (page === "reports") return profile.permissions.profit;
+  return ![
+    "pricing",
+    "purchase",
+    "batches",
+    "advisor",
+    "intake",
+    "wallets",
+    "extension",
+  ].includes(page);
 }

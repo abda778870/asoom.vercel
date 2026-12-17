@@ -20,6 +20,7 @@ export type Permissions = {
   profit: boolean;
 };
 export interface Profile {
+  taskOnly?: boolean;
   id: string;
   name: string;
   username: string;
@@ -155,41 +156,73 @@ export const dateLabel = (date: string) =>
     month: "short",
     timeZone: "Asia/Aden",
   }).format(new Date(date));
-export const paidFor = (orderId: string, payments: Payment[]) =>
-  payments
-    .filter((p) => p.orderId === orderId)
-    .reduce((sum, p) => sum + p.amount, 0);
-export const remaining = (order: Order, payments: Payment[]) =>
-  Math.max(0, order.total - paidFor(order.id, payments));
-export function totals(data: AppData, currency: Currency, since?: number) {
-  const orders = data.orders.filter(
-    (o) =>
-      o.currency === currency &&
-      o.status !== "cancelled" &&
-      (!since || new Date(o.createdAt).getTime() >= since),
+export function validAmount(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    value > 0 &&
+    value < 100000000000 &&
+    Math.round(value * 100) / 100 === value
   );
-  const sales = orders.reduce((s, o) => s + o.total, 0);
-  const paid = orders.reduce((s, o) => s + paidFor(o.id, data.payments), 0);
-  const expenses = data.expenses
-    .filter(
-      (e) =>
-        e.currency === currency &&
-        (!since || new Date(e.createdAt).getTime() >= since),
+}
+const cents = (value: number) => Math.round(value * 100);
+export function paymentIndex(payments: readonly Payment[]) {
+  const index = new Map<string, number>();
+  for (const p of payments)
+    index.set(p.orderId, (index.get(p.orderId) ?? 0) + cents(p.amount));
+  return index;
+}
+export const paidFor = (orderId: string, payments: Payment[]) =>
+  payments.reduce(
+    (n, p) => (p.orderId === orderId ? n + cents(p.amount) : n),
+    0,
+  ) / 100;
+export const remaining = (order: Order, payments: Payment[]) =>
+  Math.max(0, cents(order.total) - cents(paidFor(order.id, payments))) / 100;
+export function totals(
+  data: AppData,
+  currency: Currency,
+  since?: number,
+  index = paymentIndex(data.payments),
+) {
+  let sales = 0,
+    paid = 0,
+    due = 0,
+    credit = 0,
+    margin = 0,
+    unknownCosts = 0,
+    count = 0,
+    expenses = 0;
+  const inPeriod = (date: string) =>
+    since === undefined || Date.parse(date) >= since;
+  for (const o of data.orders) {
+    if (
+      o.currency !== currency ||
+      o.status === "cancelled" ||
+      !inPeriod(o.createdAt)
     )
-    .reduce((s, e) => s + e.amount, 0);
-  const unknownCosts = orders.filter((o) => o.cost === null).length;
-  const profit =
-    orders
-      .filter((o) => o.cost !== null)
-      .reduce((s, o) => s + o.total - o.cost!, 0) - expenses;
+      continue;
+    const price = cents(o.total),
+      received = index.get(o.id) ?? 0;
+    sales += price;
+    paid += received;
+    count++;
+    due += Math.max(0, price - received);
+    credit += Math.max(0, received - price);
+    if (o.cost === null) unknownCosts++;
+    else margin += price - cents(o.cost);
+  }
+  for (const e of data.expenses)
+    if (e.currency === currency && inPeriod(e.createdAt))
+      expenses += cents(e.amount);
   return {
-    sales,
-    paid,
-    due: sales - paid,
-    profit,
-    expenses,
+    sales: sales / 100,
+    paid: paid / 100,
+    due: due / 100,
+    credit: credit / 100,
+    expenses: expenses / 100,
+    profit: (margin - expenses) / 100,
     unknownCosts,
-    count: orders.length,
+    count,
   };
 }
 export function validatePayment(
@@ -199,27 +232,38 @@ export function validatePayment(
 ) {
   if (order.status === "cancelled")
     throw new Error("لا يمكن تسجيل دفعة لطلب ملغي");
-  if (!Number.isFinite(amount) || amount <= 0)
-    throw new Error("أدخل مبلغاً صحيحاً أكبر من صفر");
-  if (amount > remaining(order, payments) + 0.001)
+  if (!validAmount(amount)) throw new Error("أدخل مبلغاً صحيحاً أكبر من صفر");
+  if (amount > remaining(order, payments))
     throw new Error("المبلغ أكبر من المتبقي على الطلب");
 }
-export function orderProductsText(order: Order) {
+export function customerDetails(details: string) {
+  return details
+    .split(" · ")
+    .filter(
+      (part) =>
+        !/^مرجع استقبال\s*:/u.test(part.trim()) &&
+        !/^https?:\/\//i.test(part.trim()),
+    )
+    .join(" · ");
+}
+export function orderProductsText(order: Order, customerCopy = false) {
+  const project = (details: string) =>
+    customerCopy ? customerDetails(details) : details;
   return order.items?.length
     ? order.items
         .map(
           (item, i) =>
-            `${i + 1}. ${item.name}${item.details ? ` · ${item.details}` : ""} · الكمية: ${item.quantity}${order.pricingMode === "per_item" && item.unitPrice !== null ? ` · سعر الوحدة: ${money(item.unitPrice)} ${currencyLabel[order.currency]} · المجموع: ${money((Math.round(item.unitPrice * 100) * item.quantity) / 100)} ${currencyLabel[order.currency]}` : ""}`,
+            `${i + 1}. ${item.name}${project(item.details) ? ` · ${project(item.details)}` : ""} · الكمية: ${item.quantity}${order.pricingMode === "per_item" && item.unitPrice !== null ? ` · سعر الوحدة: ${money(item.unitPrice)} ${currencyLabel[order.currency]} · المجموع: ${money((Math.round(item.unitPrice * 100) * item.quantity) / 100)} ${currencyLabel[order.currency]}` : ""}`,
         )
         .join("\n")
-    : `${order.product}\n${order.details}`;
+    : `${order.product}\n${project(order.details)}`;
 }
 export function invoiceText(
   order: Order,
   customer: Customer,
   payments: Payment[],
 ) {
-  const products = orderProductsText(order);
+  const products = orderProductsText(order, true);
   return `*${BRAND_NAME}* ✨\nفاتورة #AS-${order.number}\nمرحباً ${customer.name} 🌷\n\n${products}\nالكمية: ${order.quantity}\nالإجمالي: ${money(order.total)} ${currencyLabel[order.currency]}\nالمدفوع: ${money(paidFor(order.id, payments))} ${currencyLabel[order.currency]}\nالمتبقي: ${money(remaining(order, payments))} ${currencyLabel[order.currency]}\nحالة الطلب: ${statusLabel[order.status]}\n\nشكراً لثقتك بـ ${BRAND_NAME}، نسعد دائماً بخدمتك 💜`;
 }
 export function whatsappLink(phone: string, text: string) {

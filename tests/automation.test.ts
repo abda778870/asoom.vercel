@@ -117,7 +117,7 @@ test("invalid configured URLs or secrets fail instead of silently disabling a co
 
 test("backup is also skipped until all its secrets are configured, with no false backup success", () => {
   const missing = runCheck("backup", {});
-  assert.equal(missing.status, 0);
+  assert.equal(missing.status, 1);
   assert.match(missing.output, /ready=false/);
   for (const key of [
     "SUPABASE_DB_URL",
@@ -210,4 +210,55 @@ test("real network/delivery/response failures remain failed, not hidden by optio
   assert.notEqual(runRetry("<html>login page</html>").status, 0);
   assert.notEqual(runRetry('{"queued":2,"sent":3,"removed":0}').status, 0);
   assert.notEqual(runRetry('{"queued":1.5,"sent":1,"removed":0}').status, 0);
+});
+
+test("backup checks all schemas and plaintext before accepting provider receipts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "asoom-local-backup-"));
+  try {
+    const stub = (name: string, body: string) =>
+      writeFileSync(join(dir, name), "#!/bin/bash\nset -eu\n" + body, {
+        mode: 0o700,
+      });
+    stub(
+      "pg_dump",
+      `for schema in public auth storage asoom_operations asoom_recovery; do
+ [[ " $* " == *" --schema=$schema "* ]] || exit 1
+done
+for arg; do case "$arg" in --file=*) printf 'synthetic archive' > "${"$"}{arg#--file=}";; esac; done`,
+    );
+    stub(
+      "pg_restore",
+      '[[ "$1" == "--file=/dev/null" ]] && [[ "$MODE" != "corrupt" ]] || exit 1',
+    );
+    stub(
+      "curl",
+      `echo sent >> "$TRACE"
+ if [[ "$MODE" = "missing" ]]; then echo '{"ok":true}'; else echo '{"ok":true,"result":{"document":{"file_id":"dummy"}}}'; fi`,
+    );
+    for (const mode of ["corrupt", "missing", "ready"]) {
+      const trace = join(dir, mode);
+      writeFileSync(trace, "");
+      const run = spawnSync("bash", ["scripts/backup.sh"], {
+        encoding: "utf8",
+        env: {
+          ...backupEnv,
+          NODE_ENV: "test",
+          PATH: dir + ":/usr/bin:/bin",
+          MODE: mode,
+          TRACE: trace,
+        },
+      });
+      assert.equal(run.status, mode === "ready" ? 0 : 1, run.stderr);
+      assert.equal(
+        readFileSync(trace, "utf8"),
+        mode === "corrupt"
+          ? ""
+          : mode === "missing"
+            ? "sent\n"
+            : "sent\nsent\n",
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

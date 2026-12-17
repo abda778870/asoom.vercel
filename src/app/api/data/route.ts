@@ -13,13 +13,78 @@ import { realEmail } from "@/lib/auth-feedback";
 import { flushGarbage } from "@/lib/archive";
 import { readTelegramSettings } from "@/lib/telegram-settings";
 import { signMediaTicket } from "@/lib/media-tickets";
-import type { AppData } from "@/lib/domain";
+import { validAmount, type AppData } from "@/lib/domain";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
-    const { client, profile } = await authenticate(request);
+    const { client, profile } = await authenticate(request, true);
     const { action, payload = {} } = await readJson(request, 200000);
+    if (action === "desk") {
+      if (!profile.taskOnly && profile.role !== "admin")
+        throw new ApiError("لا توجد صلاحية للمهام", 403);
+      const op = payload?.op;
+      if (
+        typeof op !== "string" ||
+        ![
+          "configure",
+          "settings",
+          "list",
+          "advance",
+          "add",
+          "edit",
+          "delete",
+          "message",
+          "print",
+          "export",
+          "returns",
+        ].includes(op)
+      )
+        throw new ApiError("عملية غير صالحة");
+      if (profile.taskOnly && ["settings", "configure"].includes(op))
+        throw new ApiError("للإدارة فقط", 403);
+      const { data, error } = await client.rpc("desk_command", {
+        op,
+        input: payload,
+      });
+      if (error) {
+        const messages: Record<string, string> = {
+          FORBIDDEN: "لا تملكين صلاحية هذه المهمة",
+          STALE_TASK: "انتقلت المهمة. حدّثي القائمة",
+          STALE_ROLE: "تغيّرت الصلاحيات. حدّثي الصفحة",
+          RECONCILE_FIRST: "راجعي التحصيل والفروقات المالية قبل المتابعة",
+          DELIVERY_REQUIRED: "أكملي تسجيل التسليم أولًا",
+        };
+        if (messages[error.message])
+          throw new ApiError(
+            messages[error.message],
+            error.message === "FORBIDDEN" ? 403 : 409,
+          );
+        throw databaseError(error.code, error.message);
+      }
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    if (profile.taskOnly) {
+      if (action !== "load")
+        throw new ApiError("هذه العملية خارج مساحة المهام", 403);
+      return NextResponse.json(
+        {
+          profile,
+          data: {
+            orders: [],
+            payments: [],
+            customers: [],
+            departments: [],
+            profiles: [],
+            expenses: [],
+            activities: [],
+          },
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (action === "load") {
       const { data, error } = await client.rpc("load_app");
       if (error) throw databaseError(error.code, error.message);
@@ -71,6 +136,36 @@ export async function POST(request: Request) {
         { data: app, profile: data.profile },
         { headers: { "Cache-Control": "no-store" } },
       );
+    }
+    if (action === "roles") {
+      if (profile.role !== "admin")
+        throw new ApiError("إدارة القوالب للأدمن فقط", 403);
+      if (!["list", "save", "apply"].includes(payload?.operation))
+        throw new ApiError("عملية غير صالحة");
+      const { data, error } = await client.rpc("staff_roles", {
+        action: payload.operation,
+        payload,
+      });
+      if (error?.code === "23505")
+        throw new ApiError("اسم القالب مستخدم. اختاري اسمًا آخر", 409);
+      if (error) throw databaseError(error.code, error.message);
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    const financial = action === "payment" || action === "expense";
+    if (financial) {
+      if (action === "expense") requirePermission(profile, "workAdmin");
+      if (
+        typeof payload?.requestId !== "string" ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(
+          payload.requestId,
+        )
+      )
+        throw new ApiError("حدّثي الصفحة للحصول على معرف عملية صالح");
+      if (action === "payment") requirePermission(profile, "payment");
+      if (!validAmount(payload?.amount))
+        throw new ApiError("أدخلي مبلغاً موجباً بمنزلتين عشريتين كحد أقصى");
     }
     const allowed = [
       "order",
@@ -300,10 +395,13 @@ export async function POST(request: Request) {
     }
     if (action === "deleteImage" || action === "deleteOrder")
       requirePermission(profile, "delete");
-    const { data, error } = await client.rpc("app_command", {
-      action,
-      payload,
-    });
+    const { data, error } = await client.rpc(
+      financial ? "financial_command" : "business_command",
+      {
+        action,
+        payload,
+      },
+    );
     if (error) throw databaseError(error.code, error.message);
     if (action === "deleteImage" || action === "purge")
       await flushGarbage().catch(() => {

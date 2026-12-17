@@ -4,6 +4,7 @@ import {
   type Customer,
   type Order,
   type Payment,
+  customerDetails,
   paidFor,
   remaining,
   statusLabel,
@@ -61,7 +62,7 @@ export function orderDocument(
     key: `item-${index}`,
     index: index + 1,
     name: item.name,
-    details: item.details,
+    details: customerDetails(item.details),
     imageUrl: item.imageUrl,
     quantity: item.quantity,
     unitPrice: item.unitPrice,
@@ -70,12 +71,12 @@ export function orderDocument(
         ? (Math.round(item.unitPrice * 100) * item.quantity) / 100
         : undefined,
   }));
-  if (order.items?.length && order.details)
+  if (order.items?.length && customerDetails(order.details))
     rows.push({
       key: "order-notes",
       index: 0,
       name: "ملاحظات الطلب",
-      details: order.details,
+      details: customerDetails(order.details),
     });
   return {
     kind: "invoice",

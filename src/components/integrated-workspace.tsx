@@ -6,23 +6,11 @@ export default function IntegratedWorkspace() {
   const connection = useMemo(() => createIntegratedConnection(), []);
   return (
     <>
-      <div
-        role="note"
-        style={{
-          position: "relative",
-          zIndex: 40,
-          padding: "12px 20px",
-          background: "var(--brand-surface)",
-          borderBottom: "1px solid var(--border)",
-          textAlign: "center",
-          lineHeight: 1.8,
-        }}
-      >
-        معاينة تكامل معزولة — خادم وقاعدة تطوير محلية، دون إنتاج أو مورد حي. لا
-        تدخلي بيانات حقيقية. الدخول: <bdi>preview</bdi> /{" "}
-        <bdi>asoom-preview-2026</bdi> · قراءة فقط: <bdi>viewer</bdi> ·{" "}
-        <a href="/downloads/asoom-purchase-extension.zip">تنزيل إضافة Chrome</a>
-      </div>
+      <details className="preview-note">
+        <summary>معاينة معزولة · استخدمي بيانات تجريبية فقط</summary>
+        حساب الإدارة <bdi>preview</bdi> · حساب القراءة <bdi>viewer</bdi> · كلمة
+        مرور التجربة <bdi>asoom-preview-2026</bdi>
+      </details>
       <SalesApp workspace={connection} operationsPort={connection.port} />
     </>
   );

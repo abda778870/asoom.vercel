@@ -36,20 +36,23 @@ export default function Workday({
             {admin ? "إدارة المتجر" : "مساحة الموظف"}
           </span>
           <h2>مساحة العمل اليومية</h2>
-          <p>مهمة واحدة في كل خطوة. من أين نبدأ؟</p>
         </div>
         <button className="text-btn" onClick={() => navigate("operations")}>
           فتح مركز العمليات <ArrowLeft size={16} />
         </button>
       </header>
       {onNewOrder && (
-        <button className="daily-hero" onClick={onNewOrder}>
+        <button
+          className="daily-hero"
+          aria-label="بدء طلب جديد"
+          onClick={onNewOrder}
+        >
           <span className="daily-hero-icon">
             <ShoppingBag size={28} />
           </span>
           <span>
             <small>استقبال طلب</small>
-            <strong>طلب جديد</strong>
+            <strong>بدء طلب جديد</strong>
             <span>اختاري العميلة ثم أضيفي منتجاتها</span>
           </span>
           <Plus size={25} aria-hidden="true" />
@@ -95,13 +98,21 @@ export default function Workday({
           يمكنك متابعة الطلبات؛ إضافة طلب جديد تحتاج صلاحية الإضافة.
         </p>
       )}
-      {onNewOrder && (
-        <div className="daily-primary">
-          <button className="btn primary" onClick={onNewOrder}>
-            <Plus size={18} />
-            بدء طلب جديد
-          </button>
-        </div>
+      {admin && (
+        <nav className="daily-links" aria-label="اختصارات الإدارة">
+          {(
+            [
+              ["purchase", "مركز الشراء"],
+              ["shipping", "الشحن والتسليم"],
+              ["reports", "التقارير"],
+            ] as const
+          ).map(([id, title]) => (
+            <button key={id} onClick={() => navigate(id)}>
+              {title}
+              <ArrowLeft size={15} />
+            </button>
+          ))}
+        </nav>
       )}
     </section>
   );

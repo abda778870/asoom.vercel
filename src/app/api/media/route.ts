@@ -28,6 +28,12 @@ export async function GET(request: Request) {
       .eq("id", ticket.userId)
       .maybeSingle();
     if (profileError || !profile?.active) throw new ApiError("غير مصرح", 403);
+    const scope = await admin
+      .from("desk_access")
+      .select("actor")
+      .eq("actor", ticket.userId)
+      .maybeSingle();
+    if (scope.error || scope.data) throw new ApiError("المرفق غير متاح", 403);
     const available = await admin.rpc("media_record_available", {
       media_path: ticket.path,
       viewer: ticket.userId,

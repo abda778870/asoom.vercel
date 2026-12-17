@@ -120,6 +120,17 @@ test(
         const go = async (type: string) => {
           await page.goto("https://forms.invalid/?" + type);
         };
+        await go("staff");
+        await page
+          .getByRole("button", { name: "التحصيل", exact: true })
+          .click();
+        const preview = page.locator(".role-presets p");
+        assert.match(await preview.innerText(), /تسجيل دفعات/);
+        assert.doesNotMatch(
+          await preview.innerText(),
+          /إضافة وتعديل|الأرباح|الحذف/,
+        );
+        await snap("roles");
         await go("order");
         const customer = page.locator("select[name=customerId]");
         assert.equal(await customer.inputValue(), "");

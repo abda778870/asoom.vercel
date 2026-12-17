@@ -3053,3 +3053,374 @@ input.task-input {
   min-height: 44px;
   white-space: normal;
 }
+.role-presets {
+  min-inline-size: 0;
+  border: 1px solid #c9b8ec;
+  border-radius: 16px;
+  padding: 1rem;
+}
+.role-presets .button-row {
+  flex-wrap: wrap;
+}
+.role-presets button[aria-pressed="true"] {
+  background: #602ba6;
+  color: white;
+}
+.role-presets p {
+  line-height: 1.8;
+  margin-block: 0.75rem 0;
+}
+.role-presets :is(input, select, button) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.role-presets label {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+.role-presets small {
+  display: block;
+  margin-top: 10px;
+}
+.connect {
+  padding: clamp(14px, 3vw, 32px);
+  max-width: 900px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.connect header,
+.connect-count,
+.connect .button-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.connect article,
+.connect-list label,
+.connect details {
+  background: #faf6ff;
+  border: 1px solid #e7dcf4;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.connect progress {
+  accent-color: #722ac0;
+  width: 100%;
+  height: 10px;
+}
+.connect .btn,
+.connect summary {
+  margin-block: 6px;
+  white-space: normal;
+  cursor: pointer;
+  max-width: 100%;
+}
+.connect .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.connect-list {
+  max-height: 42vh;
+  overflow: auto;
+}
+.connect-list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.connect-list input {
+  width: 20px;
+  height: 20px;
+  accent-color: #6526a4;
+}
+.connect p,
+.connect small {
+  line-height: 1.85;
+}
+.connect-count {
+  font-size: 13px;
+  color: #643690;
+}
+.connect fieldset {
+  min-inline-size: 0;
+  border: none;
+  padding: 0;
+}
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  max-height: 35vh;
+  overflow: auto;
+}
+.access-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+}
+.connect input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #69298e;
+}
+.connect select,
+.connect input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #dccfe8;
+  border-radius: 12px;
+  background: white;
+  margin-block: 8px;
+}
+.task-desk {
+  margin: 18px auto;
+}
+.task-desk aside {
+  position: static;
+  background: #eee4fe;
+  padding: 6px 12px;
+  border-radius: 8px;
+  width: auto;
+}
+@media print {
+  body:has(.task-desk article) * {
+    visibility: hidden;
+  }
+  .task-desk article,
+  .task-desk article * {
+    visibility: visible !important;
+  }
+  .task-desk article {
+    position: absolute;
+    inset: 0;
+  }
+  .task-desk article :is(aside, button, details, small:last-child) {
+    display: none;
+  }
+}
+
+.task-desk article > small {
+  display: block;
+  margin-block: 10px;
+}
+
+.preview-note {
+  background: #f1ebf5;
+  color: #52365d;
+  font-size: 14px;
+  text-align: center;
+  padding: 6px 12px;
+  line-height: 1.6;
+}
+.preview-note summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (min-width: 1101px) {
+  .preview-note {
+    margin-inline-start: 280px;
+  }
+}
+.app-shell .page-heading .greeting-kicker,
+.app-shell .page-heading p {
+  display: none;
+}
+.app-shell .page-heading {
+  align-items: center;
+  margin-block: 8px 18px;
+  gap: 10px;
+}
+.app-shell .page-heading h1 {
+  font-size: clamp(21px, 2vw, 28px);
+  margin: 0;
+  line-height: 1.5;
+}
+.app-shell .daily-heading {
+  align-items: center;
+  margin-bottom: 14px;
+}
+.app-shell .daily-hero {
+  min-height: 116px;
+  padding: 20px 24px;
+}
+.daily-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.app-shell .daily-links button {
+  border: 1px solid var(--brand-line);
+  border-radius: 16px;
+  background: white;
+  color: var(--purple-dark);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  padding: 12px;
+  min-height: 50px;
+  gap: 6px;
+}
+.app-shell
+  :is(.daily-links button, .order-summary-card, .daily-tasks button):hover {
+  background: #f5eff8;
+  border-color: #bca7ca;
+}
+.app-shell :is(button, input, textarea, select, summary, a):focus-visible {
+  outline: 3px solid #854da3;
+  outline-offset: 3px;
+}
+.app-shell button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.app-shell .order-preview {
+  justify-content: start;
+  margin-top: 10px;
+}
+.order-preview p {
+  margin: 0;
+}
+.order-photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f6f0f8;
+  color: #735080;
+  width: 52px;
+  height: 58px;
+}
+.order-photo.large {
+  width: 76px;
+  height: 92px;
+}
+.order-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.app-shell .report-tools {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.app-shell .report-tools .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-shell .report-tools select {
+  flex: 1 1 130px;
+  min-width: 0;
+  min-height: 44px;
+}
+.app-shell .report-rows b,
+.order-desk-totals dd {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+@media (max-width: 900px) {
+  .app-shell .daily-hero {
+    padding: 18px;
+    min-height: 106px;
+  }
+  .app-shell .daily-start .daily-tasks > button {
+    min-height: 72px;
+    padding-block: 10px;
+  }
+  .app-shell .daily-heading {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .app-shell .daily-heading h2 {
+    font-size: 17px;
+    margin: 0;
+  }
+  .app-shell .daily-links button {
+    font-size: 14px;
+    justify-content: center;
+    padding: 9px 5px;
+  }
+  .app-shell .daily-links svg {
+    display: none;
+  }
+  .app-shell .page-heading {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .app-shell .heading-actions:has(> .btn:only-child) {
+    width: auto;
+    margin: 0;
+  }
+  .app-shell .heading-actions .btn:only-child {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .app-shell .report-tools .button-row {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .report-tools .button-row .btn {
+    grid-column: 1/-1;
+  }
+  .app-shell .report-tools select {
+    width: 100%;
+    font-size: 16px;
+  }
+  .app-shell .order-desk-list > .panel {
+    padding: 14px;
+  }
+  .app-shell .order-summary-card {
+    padding: 14px;
+  }
+  .app-shell .task-switch select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .app-shell .daily-heading .task-eyebrow {
+    display: none;
+  }
+  .app-shell .daily-heading .text-btn {
+    font-size: 12px;
+  }
+  .app-shell .page-heading h1 {
+    font-size: 20px;
+  }
+  .app-shell .daily-start > h3 {
+    margin: 18px 0 10px;
+  }
+  .app-shell .daily-hero strong {
+    font-size: 23px;
+  }
+  .app-shell .daily-links {
+    gap: 6px;
+  }
+  .app-shell .daily-links button {
+    font-size: 13px;
+  }
+  .app-shell .daily-heading {
+    margin-bottom: 8px;
+  }
+}

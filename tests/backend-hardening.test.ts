@@ -380,6 +380,7 @@ test("current backend branch explicitly disables automatic git deployments witho
   const config = JSON.parse(readFileSync("vercel.json", "utf8"));
   assert.deepEqual(config.git.deploymentEnabled, {
     "arena/df1be345-asoom-vercel": false,
+    "dev/asoom-ux": false,
   });
   assert.equal(config.framework, "nextjs");
   assert.equal(config.crons[0].schedule, "15 2 * * *");

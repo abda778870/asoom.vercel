@@ -1,5 +1,6 @@
 "use client";
-import { canManageWork, type Profile } from "@/lib/domain";
+import { visibleDestination } from "@/lib/workspace-navigation";
+import { type Profile } from "@/lib/domain";
 import { useState } from "react";
 import { normalizeOrderSearch } from "@/lib/order-query";
 import {
@@ -114,20 +115,7 @@ export default function OperationsHome({
       index,
       items: ids
         .map((id) => destinations.find((d) => d.id === id)!)
-        .filter(
-          (d) =>
-            !profile ||
-            canManageWork(profile) ||
-            ![
-              "pricing",
-              "purchase",
-              "batches",
-              "advisor",
-              "reports",
-              "intake",
-              "wallets",
-            ].includes(d.id),
-        )
+        .filter((d) => !profile || visibleDestination(profile, d.id))
         .filter((d) =>
           words.every((w) =>
             normalizeOrderSearch([title, d.title, d.text].join(" ")).includes(
@@ -150,7 +138,15 @@ export default function OperationsHome({
         />
       </header>
       <nav className="task-switch" aria-label="تصفية مهام المتجر">
-        {["", ...groups.map(([title]) => title)].map((title) => (
+        {[
+          "",
+          ...groups
+            .filter(
+              ([, ids]) =>
+                !profile || ids.some((id) => visibleDestination(profile, id)),
+            )
+            .map(([title]) => title),
+        ].map((title) => (
           <button
             key={title}
             aria-pressed={group === title}

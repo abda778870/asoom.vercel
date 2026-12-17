@@ -91,7 +91,7 @@ export function runPreflight(kind, env = process.env) {
   if (result.state === "unconfigured") {
     const names = result.missing.join(", ");
     console.log(
-      `::warning title=Optional automation skipped::${label} was NOT performed. Missing repository secrets: ${names}. See the workflow summary for setup instructions.`,
+      `::${kind === "backup" ? "error" : "warning"} title=Optional automation skipped::${label} was NOT performed. Missing repository secrets: ${names}. See the workflow summary for setup instructions.`,
     );
     summary = `## ⏸ ${label}: skipped — setup required\n\nلم تُنفّذ ${kind === "archive" ? "أرشفة الصور" : "النسخة الاحتياطية"} لأن الإعدادات لم تكتمل. هذه ليست عملية أرشفة أو نسخ ناجحة.\n\nأضيفي القيم التالية من **Settings → Secrets and variables → Actions → New repository secret**:\n\n${result.missing.map((name) => `- \`${name}\``).join("\n")}\n\n`;
     summary +=
@@ -111,7 +111,10 @@ export function runPreflight(kind, env = process.env) {
   }
   if (env.GITHUB_STEP_SUMMARY)
     appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
-  return result.state === "invalid" ? 1 : 0;
+  return result.state === "invalid" ||
+    (kind === "backup" && result.state !== "ready")
+    ? 1
+    : 0;
 }
 
 if (

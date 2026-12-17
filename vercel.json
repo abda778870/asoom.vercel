@@ -8,7 +8,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "arena/df1be345-asoom-vercel": false
+      "arena/df1be345-asoom-vercel": false,
+      "dev/asoom-ux": false
     }
   }
 }

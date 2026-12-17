@@ -46,6 +46,7 @@ import {
   tagLabel,
   uid,
 } from "@/lib/domain";
+import RoleLibrary, { grants } from "./role-library";
 import { supabase } from "@/lib/supabase";
 import { ModalState, ViewProps } from "./sales-app";
 import { Modal, Toggle } from "./ui";
@@ -149,6 +150,30 @@ function FormShell({
                   .orderStep || 0,
               );
               stage.go(index);
+              const message =
+                field.name === "customerId"
+                  ? "اختاري العميلة قبل إضافة المنتجات."
+                  : field.name === "departmentId"
+                    ? "اختاري القسم."
+                    : field.validity.valueMissing
+                      ? "أكملي هذا الحقل للمتابعة."
+                      : field.type === "number"
+                        ? "راجعي القيمة والحدود المسموحة لهذا الرقم."
+                        : "راجعي صيغة البيانات في هذا الحقل.";
+              if (field.validity.customError) {
+                field.reportValidity();
+                return;
+              }
+              field.setCustomValidity(message);
+              field.setAttribute("aria-invalid", "true");
+              const reset = () => {
+                field.setCustomValidity("");
+                field.removeAttribute("aria-invalid");
+                field.removeEventListener("input", reset);
+                field.removeEventListener("change", reset);
+              };
+              field.addEventListener("input", reset);
+              field.addEventListener("change", reset);
               requestAnimationFrame(() => field.reportValidity());
               return;
             }
@@ -999,6 +1024,11 @@ function PaymentForm({
 }: FormProps) {
   const [id, setId] = useState(modal.order?.id || ""),
     [image, setImage] = useState<string>();
+  const requestId = useRef(uid()).current;
+  const uploaded = useRef<{
+    image: string | undefined;
+    path: string | undefined;
+  } | null>(null);
   const [amountText, setAmountText] = useState("");
 
   const order = data.orders.find((o) => o.id === id);
@@ -1014,15 +1044,19 @@ function PaymentForm({
         if (!Number.isFinite(amount) || amount <= 0 || amount > due)
           throw new Error("أدخلي مبلغاً صحيحاً لا يتجاوز المتبقي");
         let archiveWarning = "";
-        const receipt = await upload(
-          image,
-          `سند | طلب AS-${order.number} | ${data.customers.find((c) => c.id === order.customerId)?.name} | ${amount} ${order.currency} | ${new Date().toISOString()}`,
-          (warning) => {
-            archiveWarning = warning;
-          },
-          uploadImage,
-        );
-        await mutate("payment", { orderId: id, amount, receipt });
+        const receipt =
+          uploaded.current && uploaded.current.image === image
+            ? uploaded.current.path
+            : await upload(
+                image,
+                `سند | طلب AS-${order.number} | ${data.customers.find((c) => c.id === order.customerId)?.name} | ${amount} ${order.currency} | ${new Date().toISOString()}`,
+                (warning) => {
+                  archiveWarning = warning;
+                },
+                uploadImage,
+              );
+        uploaded.current = { image, path: receipt };
+        await mutate("payment", { requestId, orderId: id, amount, receipt });
         notify(
           archiveWarning
             ? `تم تسجيل الدفعة. ${archiveWarning}`
@@ -1121,12 +1155,14 @@ function PaymentForm({
   );
 }
 function ExpenseForm({ mutate, notify, onClose, profile }: FormProps) {
+  const requestId = useRef(uid()).current;
   return canManageWork(profile) ? (
     <FormShell
       onClose={onClose}
       label="حفظ المصروف"
       submit={async (f) => {
         await mutate("expense", {
+          requestId,
           title: f.get("title"),
           amount: Number(f.get("amount")),
           currency: f.get("currency"),
@@ -1174,6 +1210,12 @@ function ExpenseForm({ mutate, notify, onClose, profile }: FormProps) {
     <p className="form-error">هذه الميزة تتطلب صلاحيات العمل الكاملة.</p>
   );
 }
+const presets = [
+  { name: "عرض فقط", add: false, payment: false },
+  { name: "استقبال الطلبات", add: true, payment: false },
+  { name: "التحصيل", add: false, payment: true },
+  { name: "المبيعات والتحصيل", add: true, payment: true },
+];
 function StaffForm({ mutate, notify, onClose }: FormProps) {
   const [permissions, setPermissions] = useState<Permissions>({
     add: true,
@@ -1234,6 +1276,37 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
         />
         <small>يضيف الموظف بريده ويؤكده بنفسه بعد تسجيل الدخول.</small>
       </label>
+      <fieldset className="role-presets">
+        <legend>ابدئي بقالب ثم خصّصي الصلاحيات</legend>
+        <div className="button-row">
+          {presets.map(({ name, add, payment }) => (
+            <button
+              key={name}
+              type="button"
+              className="btn"
+              aria-pressed={
+                !permissions.workAdmin &&
+                !permissions.delete &&
+                !permissions.profit &&
+                permissions.add === add &&
+                permissions.payment === payment
+              }
+              onClick={() =>
+                setPermissions({
+                  add,
+                  payment,
+                  profit: false,
+                  delete: false,
+                  workAdmin: false,
+                })
+              }
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite">معاينة الصلاحيات · {grants(permissions)}</p>
+      </fieldset>
       <div className="setting-row">
         <div>
           <h4>صلاحيات العمل الكاملة</h4>
@@ -1271,6 +1344,7 @@ function StaffForm({ mutate, notify, onClose }: FormProps) {
           </div>
         ))}
       </div>
+      {supabase && <RoleLibrary draft={permissions} choose={setPermissions} />}
     </FormShell>
   );
 }

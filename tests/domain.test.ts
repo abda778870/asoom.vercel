@@ -111,3 +111,41 @@ test("invoice preserves currency and whatsapp normalizes Yemen phone", () => {
     ),
   );
 });
+test("one credit cannot hide another order's debt; use cents and isolate cancelled records", () => {
+  const d = createSalesFixture();
+  d.orders = ["a", "b", "c"].map((id) => ({
+    ...d.orders[0],
+    id,
+    total: 0.3,
+    currency: "SAR",
+    status: id === "c" ? "cancelled" : "pending",
+  }));
+  d.payments = [0.1, 0.2, 0.1].map((amount, i) => ({
+    ...d.payments[0],
+    id: String(i),
+    orderId: "a",
+    amount,
+  }));
+  const result = totals(d, "SAR");
+  assert.equal(result.due, 0.3);
+  assert.equal(result.credit, 0.1);
+  assert.equal(result.paid, 0.4);
+  assert.equal(result.sales, 0.6);
+  assert.equal(remaining(d.orders[0], d.payments.slice(0, 2)), 0);
+  assert.throws(() => validatePayment(d.orders[1], [], 0.001));
+});
+
+test("customer copies omit intake references and separate source links without changing the order", async () => {
+  const { orderDocument } = await import("../src/lib/sales-document");
+  const d = createSalesFixture(),
+    details =
+      "المقاس: XL · اللون: أسود · https://ar.shein.com/Item-p-123456.html · مرجع استقبال: abc";
+  const order = { ...d.orders[0], items: undefined, details };
+  const doc = orderDocument(order, d.customers[0], d.payments);
+  assert.equal(doc.rows[0].details, "المقاس: XL · اللون: أسود");
+  assert.doesNotMatch(
+    invoiceText(order, d.customers[0], d.payments),
+    /abc|shein\.com/,
+  );
+  assert.equal(order.details, details);
+});

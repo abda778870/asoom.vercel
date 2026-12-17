@@ -34,8 +34,8 @@
     },
     {
       "path": "src/app/api/data/route.ts",
-      "sha256": "8d25d2ad856b8607202776c1172e60095bddd2e605134fc20e4f28c602d05f2b",
-      "reason": "Add signed original media URLs for frozen approved invoices; preserve original authentication and mutation RPCs."
+      "sha256": "606f7f6ac97c75781f2e94c7bd3ceb41f2eb0b34fd1511e167128464a57650c1",
+      "reason": "Add signed original media URLs for frozen approved invoices; preserve original authentication and mutation RPCs. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/app/page.tsx",
@@ -44,23 +44,23 @@
     },
     {
       "path": "src/components/forms.tsx",
-      "sha256": "0efcde3690b1fdee62c64f652b2eac734c6f0e8d059d063c07e9c271e9bc99dc",
-      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
+      "sha256": "37cc860f9b6a16f8a048544affacae4f5fa1bfc26c8edef6d0f7ea97f2a8437c",
+      "reason": "Optional authorized private-image uploader injection; default Supabase/Telegram upload behavior unchanged. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/components/sales-app.tsx",
-      "sha256": "e23501037da71eb511faa97af38febcb8db87e8814ed294160628a31e9560585",
-      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
+      "sha256": "43a148e5dcc4d43fdb4141f100a91e569a2efd309bd47bab7a5e6b5a98ade8a7",
+      "reason": "Expose existing engine screens through original-auth navigation/dashboard and persistent direct links; no preview identity or redesign. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. Daily UX continuation: focused purchase/advisor workspaces and scoped order deep links; original auth, identity, Telegram and data lifecycle remain unchanged. Smart assistance overlay: prospective suggestions, Telegram-confirmed temporary cleanup, progressive contextual interfaces; original data/auth/archive retained. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/components/views.tsx",
-      "sha256": "e05401e19e5d3902c70d23de1bedf82ea05e612f27a2959233494795399206f2",
-      "reason": "Combined UI over 77ca833. Outstanding balances, receipt filtering and currency-scoped report export. Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
+      "sha256": "08070574b52e5ee7cf629c042d77ff83cc7e29f5dbb6ed243623f2141800d4be",
+      "reason": "Combined UI over 77ca833. Outstanding balances, receipt filtering and currency-scoped report export. Previously approved original order-query UI changes. Reviewed UX completion overlay: self-hosted locked free OCR, independent workflow destinations, customer profiles or explicit new-order product reuse; no original data/auth/schema reset. User-supplied UI integration over backend 1cbcd31: grouped mobile workflows, contextual navigation/search and permission-aware review; original authentication, finance and data retained. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/lib/domain.ts",
-      "sha256": "b5f3e842e5951d941fc32d00ec5a2108a4d72b530031a0da4552c856be309469",
-      "reason": "Optional typed frozen-invoice transport field through the operations adapter, without executing pricing/mapping in original domain."
+      "sha256": "19afeb8c4f3841bffbf1fc8ea914061c1909cf4862d8599dd98670c97c397db2",
+      "reason": "Optional typed frozen-invoice transport field through the operations adapter, without executing pricing/mapping in original domain. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": ".gitignore",
@@ -74,13 +74,13 @@
     },
     {
       "path": "vercel.json",
-      "sha256": "0ad957918fa18556e19707939a27b822b7e03633870cd6a4a6ab5056a9596d15",
-      "reason": "Backend parallel-work safety: disable automatic Git deployments for the active backend branch only; framework, production branch policy and existing daily cron unchanged. No deployment requested."
+      "sha256": "4f6e140e20e83c498da9c6ce3d2e994103589369260d36c3e90e073d8505838c",
+      "reason": "Backend parallel-work safety: disable automatic Git deployments for the active backend branch only; framework, production branch policy and existing daily cron unchanged. No deployment requested. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/lib/server.ts",
-      "sha256": "b8f02643a468360b3d9c6f268d4a23a07257759b502664df51b077c554c33b95",
-      "reason": "Backend security: byte-bounded, deadline-limited JSON ingress before parsing; original auth, permissions, data routes and error envelope retained."
+      "sha256": "5cf5aeffcbc7342a52918f6d7f352f2420edbc2794357c16318f941a4ab9bbce",
+      "reason": "Backend security: byte-bounded, deadline-limited JSON ingress before parsing; original auth, permissions, data routes and error envelope retained. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/app/api/upload/route.ts",
@@ -104,8 +104,8 @@
     },
     {
       "path": "src/app/responsive.css",
-      "sha256": "5b29fb6134e89229ec4641feb1560cb819847e6415c2f6e7dece9dff048b39eb",
-      "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes."
+      "sha256": "3a2df53559c2f89b5a4cb5da46ea26a98d3d36f4db900dc9f5b1892703978a79",
+      "reason": "Combined UI over 77ca833. Responsive task filters, collection cards and record layout. User-supplied phase-three patch over 8e20f7c: explicit customer selection, reviewed order/payment summaries, attachment isolation and responsive presentation; no backend, financial contract or data changes. Board-guided task-first redesign: guided original order form, focused home and filtered list-detail presentation. No schema/API/engine/auth/archive changes. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
     },
     {
       "path": "src/components/image-picker.tsx",
@@ -126,6 +126,41 @@
       "path": "src/lib/archive.ts",
       "reason": "Launch-critical archive safety: preserve the public archiveMedia/flushGarbage contracts; delegate to read-back-gated cleanup that verifies exact SHA256 before removing only a temporary Storage duplicate. Never remove archive metadata or Telegram files.",
       "sha256": "7665831906e18f821c8ead18f5dd50171b46a4f38a7d2ba7a0927559a90e15bd"
+    },
+    {
+      "path": "scripts/backup.sh",
+      "sha256": "b3eaa0259e2325d23280cc67ec746433cb33a8a91652647bff8525e33b33da5b",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "scripts/check-automation.mjs",
+      "sha256": "20bc6c6431f501d621149ee3dda97f791e78d055165ba0a39705330524857e05",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "src/app/api/media/route.ts",
+      "sha256": "06e964ed3e0923a67959c1b11bbc64e8da13e597ae2523cc98ff9d5f37f09ab1",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "tests/automation.test.ts",
+      "sha256": "d287e1e09ea26472638f638ee5bd584078d48393747e5c40aac1ea51506ccb2e",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "tests/domain.test.ts",
+      "sha256": "7f28e2fa0e06d0c9c0bf43e383519cfb09b9ca2f96f7a825fa2289917ffc3a02",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation. ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "tests/helpers/recycle-api.ts",
+      "sha256": "59a553a19b22cf1c36d0143701835f14289261787f0c9aaee4be56db91a96f9b",
+      "reason": "ASOOM review: scoped staff access, financial retry guards, backup verification and responsive task navigation."
+    },
+    {
+      "path": "src/lib/sales-document.ts",
+      "reason": "Exclude source URL fields and intake references from customer-facing sales documents.",
+      "sha256": "7063c3c452e66af843c000207b4831ae3bc469848dd5c4208aa49e057cd6a836"
     }
   ]
 }

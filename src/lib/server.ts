@@ -25,7 +25,7 @@ export function adminClient() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
-export async function authenticate(request: Request) {
+export async function authenticate(request: Request, allowDesk = false) {
   const token = request.headers
     .get("Authorization")
     ?.match(/^Bearer (.+)$/)?.[1];
@@ -44,6 +44,18 @@ export async function authenticate(request: Request) {
   if (error || !data.user)
     throw new ApiError("انتهت الجلسة، سجّلي الدخول مجدداً", 401);
   const { data: profile, error: profileError } = await client.rpc("my_profile");
+  if (profileError?.code === "P0080") {
+    if (!allowDesk) throw new ApiError("هذه العملية خارج مساحة المهام", 403);
+    const desk = await client.rpc("desk_session");
+    if (
+      desk.error ||
+      !desk.data?.taskOnly ||
+      desk.data.id !== data.user.id ||
+      !desk.data.active
+    )
+      throw new ApiError("الحساب غير متاح", 403);
+    return { client, user: data.user, profile: desk.data as Profile };
+  }
   if (profileError)
     throw databaseError(profileError.code, profileError.message);
   if (!profile?.active)

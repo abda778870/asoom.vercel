@@ -1,4 +1,5 @@
 "use client";
+import { Desk } from "./task-desk";
 import { frozenInvoiceDocument } from "@/lib/operations/frozen-invoice-document";
 import { createProductionOperationsPort } from "@/lib/operations/production-client";
 import PricingPolicyEditor from "./pricing-policy";
@@ -29,7 +30,7 @@ import {
   Menu,
   X,
   CircleHelp,
-  Download,
+  ChartColumn,
   History,
   Trash2,
   Hand,
@@ -71,6 +72,7 @@ import IntegratedDesk from "./integrated-desk";
 import type { OperationsPort } from "@/lib/operations-ui";
 import type { WorkspaceConnection } from "@/lib/operations/client";
 import {
+  visibleDestination,
   operationEntries,
   operationEntry,
   entrySection,
@@ -176,7 +178,7 @@ export default function SalesApp({
     [purchaseOrder, setPurchaseOrder] = useState<string | undefined>(undefined),
     [workflowTask, setWorkflowTask] = useState<string | null>(null),
     [selectedCustomer, setSelectedCustomer] = useState<string | null>(null),
-    [page, setPage] = useState<WorkspacePage>(initialPage),
+    [requestedPage, setPage] = useState<WorkspacePage>(initialPage),
     [currency, setCurrency] = useState<Currency>("SAR"),
     [modal, setModal] = useState<ModalState>(null),
     [ready, setReady] = useState(false),
@@ -190,6 +192,9 @@ export default function SalesApp({
     [install, setInstall] = useState<InstallPrompt | null>(null),
     [authError, setAuthError] = useState(""),
     [busy, setBusy] = useState(false);
+  const page = visibleDestination(profile, requestedPage)
+    ? requestedPage
+    : "dashboard";
   const closeModal = useCallback(() => setModal(null), []);
   const notify = useCallback((text: string) => setToast(text), []);
   useEffect(() => {
@@ -574,6 +579,7 @@ export default function SalesApp({
         )}
       </AuthShell>
     );
+  if (profile.taskOnly) return <Desk key={profile.id} logout={logout} />;
   return (
     <div className="app-shell" data-app-release={release}>
       {mobileMenu && (
@@ -643,6 +649,15 @@ export default function SalesApp({
         <div className="sidebar-divider" />
         <span className="nav-caption">إدارة المساحة</span>
         <nav>
+          {visibleDestination(profile, "reports") && (
+            <button
+              className={page === "reports" ? "active" : ""}
+              onClick={() => navigate("reports")}
+            >
+              <ChartColumn size={20} />
+              <span>التقارير</span>
+            </button>
+          )}
           {canRecycle(profile) && (
             <button
               className={page === "trash" ? "active" : ""}
@@ -818,7 +833,7 @@ export default function SalesApp({
               }
             </div>
           )}
-          <div className="page-heading">
+          <div className="page-heading" data-section={page}>
             <div>
               <div className="greeting-kicker">
                 <span />
@@ -846,17 +861,8 @@ export default function SalesApp({
                 </p>
               )}
             </div>
-            {!operationEntry(page) && page !== "dashboard" && (
+            {["orders", "customers"].includes(page) && (
               <div className="heading-actions">
-                {(canManageWork(profile) || profile.permissions.profit) && (
-                  <button
-                    className="btn secondary report-button"
-                    onClick={() => navigate("reports")}
-                  >
-                    <Download size={16} />
-                    تصدير تقرير
-                  </button>
-                )}
                 {(canManageWork(profile) || profile.permissions.add) && (
                   <button
                     className="btn primary"
@@ -885,6 +891,7 @@ export default function SalesApp({
                       : undefined
                   }
                 />
+                {!workspace && profile.role === "admin" && <Desk admin />}
                 {canManageWork(profile) && (
                   <details className="daily-indicators">
                     <summary>مؤشرات المتجر والتقارير</summary>
@@ -921,7 +928,9 @@ export default function SalesApp({
                     >
                       {operationEntries
                         .filter(
-                          ([id]) => id !== "extension" || page === "extension",
+                          ([id]) =>
+                            visibleDestination(profile, id) &&
+                            (id !== "extension" || page === "extension"),
                         )
                         .map(([id, label]) => (
                           <option value={id} key={id}>
@@ -1104,7 +1113,7 @@ export default function SalesApp({
       )}
       {toast && (
         <div role="status" className="toast">
-          <span>✓</span>
+          <Bell size={18} aria-hidden="true" />
           {toast}
           <button onClick={() => setToast("")} aria-label="إغلاق التنبيه">
             <X size={15} />

@@ -1,10 +1,12 @@
 "use client";
+import ProductPhoto from "./product-photo";
 import { useRef, useState } from "react";
-import { ArrowRight, FileText, Package, Pencil, Wallet } from "lucide-react";
+import { ArrowRight, FileText, Pencil, Wallet } from "lucide-react";
 import type { ViewProps } from "./sales-app";
 import { OrdersView } from "./views";
 import { Badge, Empty } from "./ui";
 import {
+  customerDetails,
   canManageWork,
   currencyLabel,
   money,
@@ -95,12 +97,18 @@ export default function OrderDesk(
                   ]
               ).map((item, i) => (
                 <article key={i}>
-                  <span className="task-icon">
-                    <Package size={21} />
-                  </span>
+                  <ProductPhoto src={item.imageUrl} name={item.name} large />
                   <div>
                     <strong>{item.name}</strong>
-                    <p>{item.details || "دون تفاصيل إضافية"}</p>
+                    <p>
+                      {customerDetails(item.details) || "دون تفاصيل إضافية"}
+                    </p>
+                    {customerDetails(item.details) !== item.details && (
+                      <details>
+                        <summary>تفاصيل المصدر</summary>
+                        <p>{item.details}</p>
+                      </details>
+                    )}
                     <small>الكمية: {item.quantity}</small>
                   </div>
                 </article>

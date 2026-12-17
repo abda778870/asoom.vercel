@@ -1,4 +1,8 @@
 "use client";
+import { AccessEditor } from "./task-desk";
+import RoleLibrary from "./role-library";
+import { supabase } from "@/lib/supabase";
+import ProductPhoto from "./product-photo";
 import { TrashButton, canRecycle } from "./recycle-bin";
 import {
   normalizeOrderSearch,
@@ -424,7 +428,16 @@ export function OrdersView(
                     {data.customers.find((c) => c.id === order.customerId)
                       ?.name || "عميلة غير متاحة"}
                   </h3>
-                  <p>{order.product}</p>
+                  <div className="order-preview">
+                    <ProductPhoto
+                      src={
+                        order.image ||
+                        order.items?.find((item) => item.imageUrl)?.imageUrl
+                      }
+                      name={order.product}
+                    />
+                    <p>{order.product}</p>
+                  </div>
                   <footer>
                     <span>
                       {money(order.total)} {currencyLabel[order.currency]}
@@ -1120,7 +1133,14 @@ export function ReportsView(props: ViewProps) {
   const { data, profile, notify } = props;
   const [period, setPeriod] = useState("all");
   const [scope, setScope] = useState("all");
-  const included = data.orders.filter(
+  const [status, setStatus] = useState("all");
+  const [author, setAuthor] = useState("all");
+  const filtered = data.orders.filter(
+    (o) =>
+      (status === "all" || o.status === status) &&
+      (author === "all" || o.createdBy === author),
+  );
+  const included = filtered.filter(
     (o) => scope === "all" || o.currency === scope,
   );
   const since =
@@ -1136,6 +1156,7 @@ export function ReportsView(props: ViewProps) {
         "الإجمالي",
         "المدفوع",
         "المتبقي",
+        "فائض الطلب",
         ...(canProfit ? ["التكلفة"] : []),
         "الحالة",
         "التاريخ",
@@ -1150,6 +1171,10 @@ export function ReportsView(props: ViewProps) {
           o.total,
           paidFor(o.id, data.payments),
           remaining(o, data.payments),
+          Math.max(
+            0,
+            Number((paidFor(o.id, data.payments) - o.total).toFixed(2)),
+          ),
           ...(canProfit ? [o.cost ?? "غير محدد"] : []),
           statusLabel[o.status],
           o.createdAt.slice(0, 10),
@@ -1157,7 +1182,7 @@ export function ReportsView(props: ViewProps) {
     ];
     const safe = (x: unknown) => {
       let s = String(x ?? "");
-      if (/^[=+@\-\t\r]/.test(s)) s = `'${s}`;
+      if (/^\s*[=+@\-\t\r]/.test(s)) s = `'${s}`;
       return `"${s.replaceAll('"', '""')}"`;
     };
     downloadFile(
@@ -1169,7 +1194,7 @@ export function ReportsView(props: ViewProps) {
   };
   return (
     <>
-      <div className="view-toolbar">
+      <div className="view-toolbar report-tools">
         <div className="info-inline">
           <ShieldCheck size={19} />
           كل عملة مستقلة · عدد طلبات الفترة{" "}
@@ -1180,6 +1205,34 @@ export function ReportsView(props: ViewProps) {
           }
         </div>
         <div className="button-row">
+          <select
+            aria-label="حالة الطلب في التقرير"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="all">كل الحالات</option>
+            {Object.entries(statusLabel).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {canManageWork(profile) && (
+            <select
+              aria-label="منشئ الطلب"
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+            >
+              <option value="all">كل الموظفين</option>
+              {data.profiles
+                .filter((p) => data.orders.some((o) => o.createdBy === p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          )}
           <select
             aria-label="عملة التقرير"
             value={scope}
@@ -1207,11 +1260,26 @@ export function ReportsView(props: ViewProps) {
           </button>
         </div>
       </div>
+      {(status !== "all" || author !== "all") && (
+        <p role="status" className="form-note">
+          يعرض التقرير الطلبات المطابقة فقط. أخفينا المصاريف وصافي الربح لأن
+          مصاريف المتجر غير موزعة على هذه الطلبات.{" "}
+          <button
+            className="text-btn"
+            onClick={() => {
+              setStatus("all");
+              setAuthor("all");
+            }}
+          >
+            مسح فلاتر الطلبات
+          </button>
+        </p>
+      )}
       <div className="report-grid">
         {(["SAR", "YER", "USD"] as Currency[])
           .filter((c) => scope === "all" || c === scope)
           .map((cur) => {
-            const s = totals(data, cur, since);
+            const s = totals({ ...data, orders: filtered }, cur, since);
             return (
               <section className="panel report-card" key={cur}>
                 <div className="report-currency">
@@ -1247,14 +1315,18 @@ export function ReportsView(props: ViewProps) {
                     <b className="orange-text">{money(s.due)}</b>
                   </div>
                   <div>
-                    {canProfit && (
+                    <span>فائض الطلبات</span>
+                    <b>{money(s.credit)}</b>
+                  </div>
+                  <div>
+                    {canProfit && status === "all" && author === "all" && (
                       <>
                         <span>المصاريف الجانبية</span>
                         <b>{money(s.expenses)}</b>
                       </>
                     )}
                   </div>
-                  {canProfit && (
+                  {canProfit && status === "all" && author === "all" && (
                     <div className="profit-row">
                       <span>صافي الربح التعاقدي</span>
                       <b>
@@ -1519,6 +1591,12 @@ export function SettingsView(props: ViewProps & { onInstall: () => void }) {
                 </button>
               }
             />
+            {supabase && profile.role === "admin" && (
+              <>
+                <AccessEditor data={data} />
+                <RoleLibrary profiles={data.profiles} reload={props.onReload} />
+              </>
+            )}
             {data.profiles.map((p, i) => (
               <div className="staff-card" key={p.id}>
                 <div className="staff-top">
