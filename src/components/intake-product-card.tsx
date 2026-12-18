@@ -13,6 +13,7 @@ export type IntakeCard = Partial<ProductAttributes> & {
   status?: string;
 };
 export default function IntakeProductCard({
+  csrf,
   item,
   index,
   disabled,
@@ -23,6 +24,7 @@ export default function IntakeProductCard({
   saved,
   onRemoveLabel = "حذف من المسودة",
 }: {
+  csrf?: string;
   item: IntakeCard;
   index: number;
   disabled?: boolean;
@@ -128,9 +130,11 @@ export default function IntakeProductCard({
         </label>
         {identity?.supplier === "SHEIN" && (
           <small>
-            رابط SHEIN {identity.productId && `· كود ${identity.productId}`} —
-            تراجع الإدارة بيانات الرابط بعد إرسال الطلب. قد يختلف السعر حسب
-            البلد والحساب.
+            {!item.file && !item.imageUrl
+              ? "تعذر جلب الصورة. يمكنك إرسال الرابط للمراجعة."
+              : !item.referencePrice
+                ? "السعر غير متاح من الرابط. أدخليه إن توفر."
+                : "راجعي بيانات شي إن قبل الحفظ."}
           </small>
         )}
         <label>
@@ -162,6 +166,18 @@ export default function IntakeProductCard({
             "يمكنك إدخال السعر من التفاصيل إن تعذرت قراءته"
           )}
         </div>
+        {csrf && item.referencePrice && item.referenceCurrency && (
+          <Estimate
+            csrf={csrf}
+            key={JSON.stringify([
+              item.referencePrice,
+              item.referenceCurrency,
+              item.url,
+              item.sku,
+            ])}
+            item={item}
+          />
+        )}
         {item.extraction && (
           <p role="status">
             قُرئت الصورة · الثقة {Math.round(item.extraction.confidence)}% ·{" "}
@@ -297,5 +313,44 @@ export default function IntakeProductCard({
         )}
       </div>
     </article>
+  );
+}
+
+function Estimate({ csrf, item }: { csrf: string; item: IntakeCard }) {
+  const [label, setLabel] = useState("جارٍ حساب السعر…");
+  const { referencePrice, referenceCurrency, sku, url } = item;
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/operations/intake/customer/quote", {
+          method: "POST",
+          headers: { "X-ASOOM-CSRF": csrf, "Content-Type": "application/json" },
+          body: JSON.stringify({ referencePrice, referenceCurrency, sku, url }),
+          signal: controller.signal,
+        });
+        const { quote } = await response.json();
+        if (!controller.signal.aborted)
+          setLabel(
+            quote
+              ? "سعر البيع التقديري للقطعة " +
+                  quote.unitPrice +
+                  " " +
+                  quote.currency
+              : "سعر البيع بعد المراجعة",
+          );
+      } catch {
+        if (!controller.signal.aborted) setLabel("سعر البيع بعد المراجعة");
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [csrf, referencePrice, referenceCurrency, sku, url]);
+  return (
+    <strong role="status" className="intake-estimate">
+      {label}
+    </strong>
   );
 }

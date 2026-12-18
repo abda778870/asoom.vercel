@@ -53,6 +53,11 @@ export default function PricingPolicyEditor({
         تُحفظ مرة واحدة للمنتجات الجديدة. لا تُغيّر الطلبات السابقة أو الفواتير
         المعتمدة. الاقتراح ينتظر مراجعتك واعتمادك.
       </p>
+      {settings && !settings.policies.global && scope === "global" && (
+        <p role="status">
+          القيم المعروضة مثال. راجعيها واحفظيها لتفعيل التسعير التلقائي.
+        </p>
+      )}
       <form
         className="smart-policy-form"
         onSubmit={async (e) => {

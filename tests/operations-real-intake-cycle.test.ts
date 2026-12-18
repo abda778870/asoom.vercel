@@ -110,6 +110,33 @@ test(
       cookie: exchange.cookie!.split(";")[0],
       csrf: exchange.body.csrf,
     };
+    const amount = { referencePrice: "100", referenceCurrency: "SAR" };
+    assert.deepEqual(
+      ok(await call("intake/customer/quote", "POST", amount, cc)).body,
+      { quote: null },
+    );
+    const { starterPolicy } = await import("../src/lib/intake/smart-pricing");
+    ok(
+      await call("intelligence/settings", "POST", {
+        scope: "customer:" + customerId,
+        policy: starterPolicy,
+        version: 0,
+        operationId: randomUUID(),
+      }),
+    );
+    assert.deepEqual(
+      ok(await call("intake/customer/quote", "POST", amount, cc)).body,
+      { quote: { unitPrice: "120.00", currency: "SAR" } },
+    );
+    assert.notEqual(
+      (
+        await call("intake/customer/quote", "POST", amount, {
+          ...cc,
+          csrf: "bad",
+        })
+      ).status,
+      200,
+    );
     execFileSync(process.execPath, ["scripts/prepare-ocr-assets.mjs"]);
     const worker = await createWorker(["eng", "ara"], 1, {
       langPath: resolve("public/ocr-assets"),

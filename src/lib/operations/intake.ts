@@ -1,3 +1,7 @@
+import { supplierCard, customerQuote } from "./customer-product";
+import { supplierAnalysisBudget } from "../server/work-budget";
+import { canonicalProduct } from "./product-intelligence";
+import type { PricingPolicy } from "../intake/smart-pricing";
 import {
   safeProductAttributes,
   productDescription,
@@ -669,6 +673,44 @@ export async function intakeCustomer(request: Request, segments: string[]) {
     });
   if (path === "request" && request.method === "GET")
     return intakePage(request, id);
+  if (request.method === "POST" && (path === "lookup" || path === "quote")) {
+    const p = await body(request),
+      url = productLink(p.url);
+    const row = (
+      await db.query<{ customer_id: string }>(
+        "select customer_id from intake_requests where id=$1 and state='draft'",
+        [id],
+      )
+    ).rows[0];
+    if (!row) throw Error("REQUEST_NOT_EDITABLE");
+    if (operationsContext()) {
+      const { rateLimit } = await import("../server");
+      await rateLimit(
+        request,
+        path === "lookup" ? "supplier-analysis" : "intake-quote",
+        path === "lookup" ? 12 : 100,
+        60,
+        id,
+      );
+    }
+    if (path === "lookup")
+      return supplierAnalysisBudget.run(id, async () =>
+        reply(await supplierCard(url, id)),
+      );
+    const product = safeProductAttributes(p);
+    const key = canonicalProduct(url) || product.sku || "";
+    const { rows } = await db.query<{ policy: PricingPolicy | null }>(
+      `select coalesce(p->($1::text),p->($2::text),p->'global') as policy from (select body->'intelligence'->'policies' as p from workspace where id=1) settings`,
+      ["product:" + key, "customer:" + row.customer_id],
+    );
+    return reply({
+      quote: customerQuote(
+        rows[0]?.policy,
+        product.referencePrice,
+        product.referenceCurrency,
+      ),
+    });
+  }
   if (segments[0] === "media" && segments[1] && request.method === "GET")
     return imageResponse(id, identifier(segments[1]));
   if (path === "upload/archive" && request.method === "POST") {

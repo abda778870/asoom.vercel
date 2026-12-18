@@ -587,6 +587,46 @@ export default function CustomerIntake() {
                   setAdding(true);
                   setProgress("");
                   try {
+                    for (const item of items) {
+                      if (
+                        !item.url ||
+                        productIdentity(item.url)?.supplier !== "SHEIN"
+                      )
+                        continue;
+                      setProgress("جارٍ جلب بيانات المنتج…");
+                      try {
+                        const {
+                          jpeg,
+                          name,
+                          sku,
+                          referencePrice,
+                          referenceCurrency,
+                        } = await api<Partial<IntakeCard> & { jpeg?: string }>(
+                          "lookup",
+                          "POST",
+                          { url: item.url },
+                        );
+                        if (jpeg)
+                          item.file = new File(
+                            [
+                              Uint8Array.from(atob(jpeg), (c) =>
+                                c.charCodeAt(0),
+                              ),
+                            ],
+                            "shein.jpg",
+                            { type: "image/jpeg" },
+                          );
+                        Object.assign(item, {
+                          name,
+                          sku,
+                          referencePrice,
+                          referenceCurrency,
+                        });
+                      } catch {
+                        /* Link remains usable for manual review. */
+                      }
+                    }
+                    setProgress("");
                     const count = await add(items);
                     const accepted = items.slice(0, count);
                     if (count === items.length) {
@@ -597,7 +637,7 @@ export default function CustomerIntake() {
                       const remaining = items.slice(count);
                       const transfer = new DataTransfer();
                       remaining.forEach((i) => {
-                        if (i.file) transfer.items.add(i.file);
+                        if (i.file && !i.url) transfer.items.add(i.file);
                       });
                       (
                         form.elements.namedItem("photos") as HTMLInputElement
@@ -605,12 +645,13 @@ export default function CustomerIntake() {
                       setPhotos(transfer.files.length);
                       setLinks(
                         remaining
-                          .filter((i) => !i.file)
+                          .filter((i) => i.url)
                           .map((i) => i.url)
                           .join("\n"),
                       );
                     }
-                    if (accepted.some((i) => i.file)) void readCards(accepted);
+                    const images = accepted.filter((i) => i.file && !i.url);
+                    if (images.length) void readCards(images);
                   } finally {
                     setAdding(false);
                   }
@@ -636,6 +677,24 @@ export default function CustomerIntake() {
                     placeholder="https://…"
                     name="links"
                     value={links}
+                    onPaste={(e) => {
+                      if (links.trim() || photos) return;
+                      const urls = e.clipboardData
+                        .getData("text/plain")
+                        .match(/https:\/\/[^\s]+/gi);
+                      if (
+                        urls?.length !== 1 ||
+                        productIdentity(urls[0])?.supplier !== "SHEIN"
+                      )
+                        return;
+                      const input = e.currentTarget;
+                      e.preventDefault();
+                      setLinks(urls[0]);
+                      requestAnimationFrame(() => {
+                        if (input.value === urls[0] && !input.disabled)
+                          input.form?.requestSubmit();
+                      });
+                    }}
                     onChange={(e) => setLinks(e.target.value)}
                     rows={2}
                     disabled={busy || ocrBusy || locked}
@@ -674,6 +733,7 @@ export default function CustomerIntake() {
               )}
               {cards.map((item, index) => (
                 <IntakeProductCard
+                  csrf={csrf.current}
                   key={item.id}
                   item={item}
                   index={index}
@@ -787,6 +847,7 @@ export default function CustomerIntake() {
                 .map((i, index) => (
                   <IntakeProductCard
                     key={i.id}
+                    csrf={data.state === "draft" ? csrf.current : undefined}
                     item={i}
                     index={index}
                     saved

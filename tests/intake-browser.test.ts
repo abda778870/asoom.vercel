@@ -1,3 +1,8 @@
+import {
+  customerQuote,
+  supplierCard,
+} from "../src/lib/operations/customer-product";
+import { starterPolicy } from "../src/lib/intake/smart-pricing";
 // Real Chromium + same-origin Tesseract worker/WASM. Real public SHEIN crop at 768px; synthetic image at 360/1280. Mock HTTP storage, never a live owner session.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -81,6 +86,28 @@ test(
         let result: unknown = {};
         if (path.endsWith("/session"))
           result = { csrf: "synthetic-csrf", requestId: "synthetic-intake" };
+        else if (path.endsWith("/quote"))
+          result = {
+            quote: customerQuote(
+              starterPolicy,
+              body.referencePrice,
+              body.referenceCurrency,
+            ),
+          };
+        else if (path.endsWith("/lookup"))
+          result = await supplierCard(
+            body.url,
+            "browser-test",
+            async (input) =>
+              String(input).includes("ltwebstatic")
+                ? new Response(new Uint8Array(png), {
+                    headers: { "Content-Type": "image/png" },
+                  })
+                : new Response(
+                    '<script type="application/ld+json">{"@type":"Product","name":"Blue Dress","image":"https://img.ltwebstatic.com/a.png","offers":{"price":"100.00","priceCurrency":"SAR"}}</script>',
+                    { headers: { "Content-Type": "text/html" } },
+                  ),
+          );
         else if (path.endsWith("/request"))
           result = {
             requestId: "synthetic-intake",
@@ -135,6 +162,28 @@ test(
         await page
           .getByRole("heading", { name: "عميلة اختبار", exact: true })
           .waitFor();
+        await page.locator("textarea[name=links]").evaluate((el) => {
+          const d = new DataTransfer();
+          d.setData("text/plain", "https://ar.shein.com/Dress-p-12345678.html");
+          el.dispatchEvent(
+            new ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: d,
+            }),
+          );
+        });
+        await page
+          .locator('input[value="Blue Dress"]')
+          .waitFor({ timeout: 7000 });
+        await page.getByText(/120[.]00 SAR/).waitFor({ timeout: 5000 });
+        await page
+          .locator(".intake-product-card img")
+          .evaluate((img) => (img as HTMLImageElement).decode());
+        await page.getByRole("button", { name: "حذف من المسودة" }).click();
+        await page
+          .locator(".intake-product-card")
+          .waitFor({ state: "detached" });
         await page.locator("input[type=file]").setInputFiles({
           name:
             width === 768
@@ -179,6 +228,11 @@ test(
         );
         assert.equal(submissions.length, 0, "review is required before upload");
         const cards = page.locator(".intake-product-card");
+        if (width !== 768)
+          await cards
+            .first()
+            .getByText(/59[.]88 SAR/)
+            .waitFor({ timeout: 4000 });
         for (let i = 0; i < 3; i++) {
           await cards
             .nth(i)
