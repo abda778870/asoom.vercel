@@ -1,3 +1,4 @@
+import { sharedCart, cartLineKey } from "../intake/shared-cart";
 import { supplierCard, customerQuote } from "./customer-product";
 import { supplierAnalysisBudget } from "../server/work-budget";
 import { canonicalProduct } from "./product-intelligence";
@@ -269,6 +270,7 @@ export async function intakeAdmin(
         id: string;
         body: ProductAttributes & {
           uploadId: string;
+          cartUrl?: string;
           url: string;
           quantity: number;
           note: string;
@@ -354,6 +356,10 @@ export async function intakeAdmin(
         paymentMethod: "delivery",
       });
       const flow = state.flows[orderId];
+      for (const [i, line] of flow.lines.entries()) {
+        const link = sharedCart(converted[i].item.body.cartUrl);
+        if (link) (flow.sharedCarts ??= {})[line.lineId] = link;
+      }
       flow.products = Object.fromEntries(
         flow.lines.map((line, index) => [
           line.lineId,
@@ -693,6 +699,7 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         id,
       );
     }
+    if (path === "lookup" && sharedCart(url)) return reply({});
     if (path === "lookup")
       return supplierAnalysisBudget.run(id, async () =>
         reply(await supplierCard(url, id)),
@@ -933,12 +940,34 @@ export async function intakeCustomer(request: Request, segments: string[]) {
       );
       return reply({ confirmed: true });
     }
+    // The request lock also serializes duplicate checks across tabs and retries.
+    async function cartFields(p: Record<string, unknown>, itemId: string) {
+      if (sharedCart(p.url)) throw Error("USE_CART_FIELD");
+      if (!p.cartUrl) return {};
+      const cartUrl = sharedCart(p.cartUrl);
+      if (!cartUrl) throw Error("INVALID_SHARED_CART");
+      const key = cartLineKey({
+        ...safeProductAttributes(p),
+        url: productLink(p.url),
+        cartUrl,
+      });
+      if (!key) throw Error("CART_PRODUCT_NAME_REQUIRED");
+      const others = await tx.query<{
+        body: Parameters<typeof cartLineKey>[0];
+      }>(
+        "select body from intake_items where request_id=$1 and id<>$2 and body->>'cartUrl' is not null",
+        [id, itemId],
+      );
+      if (others.rows.some((row) => cartLineKey(row.body) === key))
+        throw Error("DUPLICATE_CART_PRODUCT");
+      return { cartUrl };
+    }
     if (path === "item" && request.method === "POST") {
       const p = await body(request),
         item = identifier(p.id),
         url = productLink(p.url),
         upload = p.uploadId ? identifier(p.uploadId) : "";
-      if (!url && !upload) throw Error("PHOTO_OR_LINK_REQUIRED");
+      if (!url && !upload && !p.cartUrl) throw Error("PHOTO_OR_LINK_REQUIRED");
       const quantity = Number(p.quantity || 1);
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000)
         throw Error("INVALID_QUANTITY");
@@ -951,6 +980,7 @@ export async function intakeCustomer(request: Request, segments: string[]) {
       }
       const payload = {
         ...safeProductAttributes(p),
+        ...(await cartFields(p, item)),
         url,
         uploadId: upload,
         quantity,
@@ -968,6 +998,7 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         // jsonb canonical key order is not a fingerprint
         const previous = old.rows[0].body as typeof payload;
         if (
+          previous.cartUrl !== payload.cartUrl ||
           previous.url !== url ||
           previous.uploadId !== upload ||
           previous.quantity !== quantity ||
@@ -1000,10 +1031,15 @@ export async function intakeCustomer(request: Request, segments: string[]) {
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000)
         throw Error("INVALID_QUANTITY");
       const url = productLink(p.url);
-      if (!url && !previous.uploadId) throw Error("PHOTO_OR_LINK_REQUIRED");
+      if (!url && !previous.uploadId && !p.cartUrl && !previous.cartUrl)
+        throw Error("PHOTO_OR_LINK_REQUIRED");
       const payload = {
         ...previous,
         ...safeProductAttributes(p),
+        ...(await cartFields(
+          { ...p, cartUrl: previous.cartUrl || p.cartUrl },
+          itemId,
+        )),
         url,
         quantity,
         note: typeof p.note === "string" ? p.note.slice(0, 2000) : "",
@@ -1012,6 +1048,7 @@ export async function intakeCustomer(request: Request, segments: string[]) {
       if (p.expectedRevision !== revision) {
         // A lost response may be retried, but a changed/stale edit must never overwrite.
         const same =
+          previous.cartUrl === payload.cartUrl &&
           previous.url === payload.url &&
           previous.quantity === payload.quantity &&
           previous.note === payload.note &&

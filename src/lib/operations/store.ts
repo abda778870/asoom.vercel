@@ -28,6 +28,7 @@ export type Flow = {
     invoiceDiscount: import("../v2/invoice-pricing").InvoiceDiscount;
     feeClasses: Record<string, import("../v2/financial-policy").FeeClass>;
   };
+  sharedCarts?: Record<string, string>;
   products?: Record<
     string,
     Partial<import("../intake/product").ProductAttributes> & { url?: string }

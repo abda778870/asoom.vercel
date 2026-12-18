@@ -4,6 +4,7 @@ import { Brand } from "./ui";
 import { statusLabel, type Status } from "@/lib/domain";
 import IntakeProductCard, { type IntakeCard } from "./intake-product-card";
 import { createProductReader } from "@/lib/intake/ocr-client";
+import { sharedCart, cartKey, cartLineKey } from "@/lib/intake/shared-cart";
 import { productIdentity } from "@/lib/intake/product";
 type Queued = IntakeCard & {
   done?: boolean;
@@ -200,6 +201,12 @@ export default function CustomerIntake() {
         : { body: value instanceof Blob ? value : JSON.stringify(value) }),
     });
     const p = await r.json();
+    if (!r.ok && p.error === "DUPLICATE_CART_PRODUCT")
+      throw Error(
+        "هذه القطعة محفوظة. عدّلي كميتها أو اختاري مقاسًا أو لونًا آخر.",
+      );
+    if (!r.ok && p.error === "INVALID_SHARED_CART")
+      throw Error("راجعي رابط مشاركة السلة من شي إن.");
     if (!r.ok) throw Error(p.error || "تعذر تأكيد الحفظ.");
     return p;
   }
@@ -213,6 +220,32 @@ export default function CustomerIntake() {
   }
   async function processQueue() {
     if (working.current || ocrBusy) return;
+    const lines = new Set<string>();
+    for (const item of queue.current.filter((i) => !i.done)) {
+      if (sharedCart(item.url)) {
+        setMessage("أضيفي رابط السلة في مربع الروابط الرئيسي.");
+        return;
+      }
+      if (!item.cartUrl) continue;
+      const key = cartLineKey(item);
+      if (!key) {
+        setMessage("أدخلي اسم كل منتج في السلة المشتركة.");
+        return;
+      }
+      if (
+        lines.has(key) ||
+        data?.items.some(
+          (i) =>
+            i.id !== item.id &&
+            cartLineKey(i) === key &&
+            !queue.current.some((q) => q.id === i.id),
+        )
+      ) {
+        setMessage("منتج مكرر في السلة. عدّلي الكمية أو حددي المقاس واللون.");
+        return;
+      }
+      lines.add(key);
+    }
     if (
       queue.current.some(
         (i) =>
@@ -221,7 +254,7 @@ export default function CustomerIntake() {
             i.quantity < 1 ||
             i.quantity > 1000000 ||
             (i.url && !productIdentity(i.url)) ||
-            (!i.file && !i.url)),
+            (!i.file && !i.url && !i.cartUrl && !i.imageUrl)),
       )
     ) {
       setMessage("راجعي رابط وكمية كل منتج قبل الحفظ.");
@@ -386,6 +419,17 @@ export default function CustomerIntake() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [watching, busy]);
+  async function another(cartUrl: string) {
+    if (busy || locked || ocrBusy) return;
+    setAdding(true);
+    try {
+      await add([
+        { id: crypto.randomUUID(), cartUrl, url: "", note: "", quantity: 1 },
+      ]);
+    } finally {
+      setAdding(false);
+    }
+  }
   async function add(items: Queued[]) {
     let stored = 0;
     try {
@@ -549,11 +593,10 @@ export default function CustomerIntake() {
                   ),
                 )}
               </ol>
-              <h2>أضيفي صورًا أو روابط أو الاثنين معًا</h2>
+              <h2>أضيفي سلة شي إن أو روابط أو صورًا</h2>
               <p>
-                تُقرأ الصور على جهازك. لكل صورة أو رابط بطاقة مستقلة. لربط صورة
-                برابط، أضيفي الرابط داخل بطاقتها. أبقي الصفحة مفتوحة أثناء
-                الرفع.
+                الصقي رابط السلة ثم أضيفي بطاقة لكل منتج فيها. يمكنك الجمع بين
+                السلال والمنتجات المنفردة.
               </p>
               <form
                 onSubmit={async (e) => {
@@ -569,6 +612,22 @@ export default function CustomerIntake() {
                       .map((s) => s.trim())
                       .filter(Boolean);
                   if (!files.length && !links.length) return;
+                  const known = new Set(
+                    [...queue.current, ...data.items]
+                      .map((i) => cartKey(i.cartUrl))
+                      .filter(Boolean),
+                  );
+                  const fresh = links.filter((url) => {
+                    const id = cartKey(url);
+                    if (!id) return true;
+                    if (known.has(id)) return false;
+                    known.add(id);
+                    return true;
+                  });
+                  if (fresh.length !== links.length)
+                    setMessage(
+                      "السلة موجودة. استخدمي «منتج آخر من السلة» لإضافة قطعها.",
+                    );
                   const items: Queued[] = [
                     ...files.map((file) => ({
                       id: crypto.randomUUID(),
@@ -577,9 +636,10 @@ export default function CustomerIntake() {
                       note: "",
                       quantity: 1,
                     })),
-                    ...links.map((url) => ({
+                    ...fresh.map((url) => ({
                       id: crypto.randomUUID(),
-                      url,
+                      url: sharedCart(url) ? "" : url,
+                      cartUrl: sharedCart(url) || undefined,
                       note: "",
                       quantity: 1,
                     })),
@@ -645,8 +705,8 @@ export default function CustomerIntake() {
                       setPhotos(transfer.files.length);
                       setLinks(
                         remaining
-                          .filter((i) => i.url)
-                          .map((i) => i.url)
+                          .filter((i) => i.url || i.cartUrl)
+                          .map((i) => i.cartUrl || i.url)
                           .join("\n"),
                       );
                     }
@@ -671,14 +731,14 @@ export default function CustomerIntake() {
                   />
                 </label>
                 <label>
-                  روابط المنتجات — رابط في كل سطر
+                  روابط السلال والمنتجات — رابط في كل سطر
                   <textarea
                     dir="ltr"
                     placeholder="https://…"
                     name="links"
                     value={links}
                     onPaste={(e) => {
-                      if (links.trim() || photos) return;
+                      if (links.trim()) return;
                       const urls = e.clipboardData
                         .getData("text/plain")
                         .match(/https:\/\/[^\s]+/gi);
@@ -690,6 +750,7 @@ export default function CustomerIntake() {
                       const input = e.currentTarget;
                       e.preventDefault();
                       setLinks(urls[0]);
+                      if (photos) return;
                       requestAnimationFrame(() => {
                         if (input.value === urls[0] && !input.disabled)
                           input.form?.requestSubmit();
@@ -736,6 +797,16 @@ export default function CustomerIntake() {
                   csrf={csrf.current}
                   key={item.id}
                   item={item}
+                  onAnother={another}
+                  onPhoto={
+                    !item.saved
+                      ? (file) => {
+                          const next = { ...item, file };
+                          updateCard(next);
+                          void readCards([next]);
+                        }
+                      : undefined
+                  }
                   index={index}
                   disabled={busy || ocrBusy || locked}
                   onChange={updateCard}
@@ -849,6 +920,7 @@ export default function CustomerIntake() {
                     key={i.id}
                     csrf={data.state === "draft" ? csrf.current : undefined}
                     item={i}
+                    onAnother={data.state === "draft" ? another : undefined}
                     index={index}
                     saved
                     onRemove={

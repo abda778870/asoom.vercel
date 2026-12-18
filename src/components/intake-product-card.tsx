@@ -4,6 +4,7 @@ import { ImagePlus, Link2, ScanText, CheckCircle2 } from "lucide-react";
 import { productIdentity, type ProductAttributes } from "@/lib/intake/product";
 export type IntakeCard = Partial<ProductAttributes> & {
   id: string;
+  cartUrl?: string;
   file?: File;
   url: string;
   note: string;
@@ -13,6 +14,8 @@ export type IntakeCard = Partial<ProductAttributes> & {
   status?: string;
 };
 export default function IntakeProductCard({
+  onAnother,
+  onPhoto,
   csrf,
   item,
   index,
@@ -24,6 +27,8 @@ export default function IntakeProductCard({
   saved,
   onRemoveLabel = "حذف من المسودة",
 }: {
+  onAnother?: (value: string) => void;
+  onPhoto?: (file: File) => void;
   csrf?: string;
   item: IntakeCard;
   index: number;
@@ -70,6 +75,39 @@ export default function IntakeProductCard({
             <small>{item.status || "مسودة على هذا الجهاز"}</small>
           )}
         </header>
+        {item.cartUrl && (
+          <div className="shared-basket">
+            <strong>سلة شي إن المشتركة</strong>
+            <small>
+              أدخلي اسم القطعة ومقاسها ولونها وكميتها. لا تُستورد محتويات السلة
+              تلقائيًا.
+            </small>
+            {onPhoto && !item.file && (
+              <label>
+                صورة هذه القطعة لقراءة السعر
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={disabled}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onPhoto(f);
+                  }}
+                />
+              </label>
+            )}
+            {onAnother && (
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn secondary"
+                onClick={() => onAnother(item.cartUrl!)}
+              >
+                منتج آخر من السلة
+              </button>
+            )}
+          </div>
+        )}
         <label>
           اسم المنتج{" "}
           <input
@@ -77,7 +115,9 @@ export default function IntakeProductCard({
             maxLength={160}
             disabled={disabled}
             onChange={(e) => field("name", e.target.value)}
-            placeholder="اختياري — مثل فستان صيفي"
+            placeholder={
+              item.cartUrl ? "اسم القطعة مطلوب" : "اختياري — مثل فستان صيفي"
+            }
           />
         </label>
         <div className="intake-variants">

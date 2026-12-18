@@ -1,3 +1,4 @@
+import { cartKey, sharedCart } from "../intake/shared-cart";
 /** One supplier-opening queue; opening/reviewing a link never confirms purchase. */
 import { createHash } from "node:crypto";
 import {
@@ -44,8 +45,46 @@ export function shoppingList(
   const overview = purchaseOverview(state, actor);
   if (actor.role !== "admin") return overview;
   const saved = state.purchaseJourneys?.[actor.id];
+  const buckets = new Map<
+    string,
+    { url: string; blocked: boolean; lines: string[]; count: number }
+  >();
+  const owners = new Map(
+    overview.groups.flatMap((g) =>
+      g.owners.map(
+        (o) => [JSON.stringify([o.orderId, o.lineId]), { o, g }] as const,
+      ),
+    ),
+  );
+  for (const [orderId, flow] of Object.entries(state.flows)) {
+    for (const [lineId, raw] of Object.entries(flow.sharedCarts || {})) {
+      const url = sharedCart(raw),
+        key = cartKey(url);
+      if (!key) continue;
+      const basket = buckets.get(key) || {
+        url,
+        blocked: false,
+        lines: [],
+        count: 0,
+      };
+      const found = owners.get(JSON.stringify([orderId, lineId]));
+      if (!found?.o.eligible || found.o.purchased > 0) basket.blocked = true;
+      else {
+        const id = ticket(found.g, found.o);
+        basket.lines.push(id);
+        if (saved?.cart?.[id]) basket.blocked = true;
+        basket.count += found.o.quantity;
+      }
+      buckets.set(key, basket);
+    }
+  }
+  const sharedBaskets = [...buckets.values()]
+    .filter((b) => !b.blocked && b.lines.length)
+    .map(({ url, lines, count }) => ({ url, lines, count }));
+
   return {
     ...overview,
+    sharedBaskets,
     cartVersion: saved?.version ?? 0,
     groups: overview.groups.map((group) => ({
       ...group,

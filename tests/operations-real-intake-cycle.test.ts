@@ -193,6 +193,8 @@ test(
           ...extraction,
           id: itemId,
           uploadId: itemId,
+          name: "وشاح",
+          cartUrl: "https://onelink.shein.com/64/test12?shc=2_testCart",
           url: "https://ar.shein.com/Dress-p-123456.html",
           quantity: 2,
           note: "مرجع GBP في الصورة؛ سعر البيع SAR أدناه اختيار إداري اصطناعي، ليس تحويلًا آليًا",
@@ -382,9 +384,18 @@ test(
       const transfer = current.flows[orderId].transfers.find(
         (t) => t.reference === reference,
       )!;
+      assert.deepEqual(
+        ok(await call("purchase-overview")).body.sharedBaskets,
+        [],
+      );
       await execute(orderId, "transfers", "transfer.approve:" + transfer.id);
     }
     const overview = ok(await call("purchase-overview")).body;
+    assert.equal(overview.sharedBaskets[0].count, 2);
+    assert.equal(
+      overview.sharedBaskets[0].url,
+      "https://onelink.shein.com/64/test12?shc=2_testCart",
+    );
     const group = overview.groups.find((g: { owners: { orderId: string }[] }) =>
       g.owners.some((o) => o.orderId === orderId),
     );

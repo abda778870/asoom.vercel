@@ -162,6 +162,32 @@ test(
         await page
           .getByRole("heading", { name: "عميلة اختبار", exact: true })
           .waitFor();
+        const shared = "https://onelink.shein.com/64/item88?shc=2_testShare";
+        await page.locator("textarea[name=links]").fill(shared + "\n" + shared);
+        await page
+          .getByRole("button", { name: "إضافة للمراجعة", exact: true })
+          .click();
+        await page.getByText("منتج آخر من السلة", { exact: true }).click();
+        const basketCards = page.locator(".intake-product-card");
+        await basketCards.nth(1).waitFor({ timeout: 4000 });
+        assert.equal(await basketCards.count(), 2);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        for (let n = 0; n < 2; n++) {
+          await page
+            .getByRole("button", { name: "حذف من المسودة" })
+            .first()
+            .click();
+          await page.waitForFunction(
+            (count) =>
+              document.querySelectorAll(".intake-product-card").length ===
+              count,
+            1 - n,
+          );
+        }
         await page.locator("textarea[name=links]").evaluate((el) => {
           const d = new DataTransfer();
           d.setData("text/plain", "https://ar.shein.com/Dress-p-12345678.html");
@@ -198,9 +224,10 @@ test(
         await page
           .locator("textarea[name=links]")
           .fill(
-            "https://ar.shein.com/Dress-p-12345678.html\nhttps://example.invalid/product-2",
+            "https://ar.shein.com/Dress-p-12345678.html\nhttps://example.invalid/product-2\n" +
+              shared,
           );
-        await page.getByText(/ستظهر 3 بطاقات منفصلة/).waitFor();
+        await page.getByText(/ستظهر 4 بطاقات منفصلة/).waitFor();
         const snap = async (stage: string) => {
           assert.ok(
             await page.evaluate(
@@ -223,8 +250,8 @@ test(
           .waitFor({ timeout: 45000 });
         assert.equal(
           await page.locator(".intake-product-card").count(),
-          3,
-          "one image + two links are three independent products, never auto-paired",
+          4,
+          "image, two links and shared basket remain separate",
         );
         assert.equal(submissions.length, 0, "review is required before upload");
         const cards = page.locator(".intake-product-card");
@@ -233,15 +260,19 @@ test(
             .first()
             .getByText(/59[.]88 SAR/)
             .waitFor({ timeout: 4000 });
-        for (let i = 0; i < 3; i++) {
+        await cards
+          .nth(3)
+          .getByLabel("اسم المنتج", { exact: true })
+          .fill("وشاح");
+        for (let i = 0; i < 4; i++) {
           await cards
             .nth(i)
             .getByLabel("المقاس", { exact: true })
-            .fill(["M", "XL", "38"][i]);
+            .fill(["M", "XL", "38", "S"][i]);
           await cards
             .nth(i)
             .getByLabel("اللون", { exact: true })
-            .fill(["أسود", "أزرق", "أحمر"][i]);
+            .fill(["أسود", "أزرق", "أحمر", "أخضر"][i]);
           await cards
             .nth(i)
             .getByLabel("الكمية", { exact: true })
@@ -293,7 +324,10 @@ test(
         await page
           .getByText("حُفظت العناصر على الخادم.", { exact: false })
           .waitFor();
-        assert.equal(submissions.length, 3);
+        assert.equal(submissions.length, 4);
+        assert.equal(submissions[3].cartUrl, shared);
+        assert.equal(submissions[3].quantity, 4);
+        assert.equal(submissions[3].color, "أخضر");
         assert.equal(submissions[0].size, "M");
         assert.equal(submissions[1].size, "XL");
         assert.equal(submissions[2].quantity, 3);

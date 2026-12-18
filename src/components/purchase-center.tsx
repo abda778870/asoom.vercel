@@ -9,6 +9,7 @@ import type {
   PurchaseVariant,
   PurchaseOwner,
 } from "@/lib/operations/purchase-overview";
+type Basket = { url: string; lines: string[]; count: number };
 export default function PurchaseCenter({
   production,
   data,
@@ -26,6 +27,7 @@ export default function PurchaseCenter({
   data: AppData;
   onSelect: (id: string) => void;
 }) {
+  const [baskets, setBaskets] = useState<Basket[]>([]);
   const [groups, setGroups] = useState<PurchaseVariant[]>([]);
   const [message, setMessage] = useState(""),
     [loading, setLoading] = useState(true),
@@ -40,14 +42,17 @@ export default function PurchaseCenter({
       const list = await smartApi<{
         groups: PurchaseVariant[];
         cartVersion?: number;
+        sharedBaskets?: Basket[];
       }>(production, "purchase-overview");
       if (id !== sequence.current) return;
       version.current = list.cartVersion ?? 0;
       setGroups(list.groups);
+      setBaskets(list.sharedBaskets || []);
       setMessage("");
     } catch {
       if (id === sequence.current) {
         setGroups([]);
+        setBaskets([]);
         setMessage("تعذر عرض القائمة. حاولي التحديث.");
       }
     } finally {
@@ -179,6 +184,69 @@ export default function PurchaseCenter({
             : "ستظهر المنتجات هنا بعد اعتماد الفاتورة واكتمال الدفع."}
         </p>
       )}
+      {!loading &&
+        baskets.map((b, i) => {
+          const ids = new Set(b.lines);
+          if (
+            !visible.some((g) =>
+              g.owners.some((o) => o.ticket && ids.has(o.ticket)),
+            )
+          )
+            return null;
+          const rows = groups.flatMap((g) =>
+            g.owners
+              .filter((o) => o.ticket && ids.has(o.ticket))
+              .map((o) => ({ o, g })),
+          );
+          return (
+            <article className="shared-basket" key={b.url}>
+              <strong>
+                سلة مشتركة {i + 1} · {b.count} قطعة
+              </strong>
+              <details>
+                <summary>مراجعة القطع والعميلات</summary>
+                {rows.map(({ o, g }) => (
+                  <p key={o.ticket}>
+                    {o.customerName} · #{o.orderNumber} · {g.name} ·{" "}
+                    {g.size || "راجعي المقاس"} · {g.color || "راجعي اللون"} ×{" "}
+                    {o.quantity}
+                  </p>
+                ))}
+              </details>
+              <small>
+                طابقي جميع القطع والكميات قبل اختيار «إضافة الكل» داخل شي إن. لا
+                تكرري الإضافة عند فتح الرابط مجددًا.
+              </small>
+              {!saving && (
+                <a
+                  className="btn primary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    const key = "asoom-opened-" + b.lines[0];
+                    try {
+                      if (
+                        sessionStorage.getItem(key) &&
+                        !window.confirm(
+                          "سبق فتح هذه السلة. راجعي عربة شي إن لتجنب تكرار الإضافة. هل تريدين فتحها مجددًا؟",
+                        )
+                      ) {
+                        event.preventDefault();
+                        return;
+                      }
+                      sessionStorage.setItem(key, "1");
+                    } catch {
+                      /* Keep the external link usable without browser storage. */
+                    }
+                  }}
+                  href={b.url}
+                >
+                  فتح السلة المشتركة
+                </a>
+              )}
+            </article>
+          );
+        })}
       <div className="bag-groups">
         {visible.map((g) => {
           const eligible = g.owners.filter((o) => o.eligible);

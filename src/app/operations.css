@@ -1526,3 +1526,34 @@ label.compact-task {
     padding-inline: 4px;
   }
 }
+
+.shared-basket {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  margin-block: 0.6rem;
+  border: 1px solid #ded1e7;
+  border-radius: 1rem;
+  background: #f9f5fc;
+  color: #553765;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shared-basket > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.shared-basket summary {
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+.shared-basket .btn {
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  min-height: 44px;
+}
+.shared-basket input[type="file"] {
+  width: 100%;
+  min-width: 0;
+}

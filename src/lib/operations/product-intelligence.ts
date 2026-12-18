@@ -239,6 +239,7 @@ export async function intelligenceHttp(
       );
       const row = r.rows[0];
       if (!row) throw Error("ITEM_NOT_FOUND");
+      delete (row.body as { cartUrl?: string }).cartUrl;
       let observation: LinkObservation | undefined;
       if (p.fetchLink === true && row.body.url) {
         try {

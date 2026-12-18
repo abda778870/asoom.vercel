@@ -60,6 +60,7 @@ export default function IntakeSmartReview({
   production: boolean;
   requestId: string;
   item: Partial<ProductAttributes> & {
+    cartUrl?: string;
     id: string;
     pricing?: { minor: string; currency: string; name: string };
   };
@@ -124,6 +125,9 @@ export default function IntakeSmartReview({
   }, [production, requestId, item.id, item.pricing, attempt]);
   return (
     <section className="smart-review" aria-label="تحليل المنتج واقتراح السعر">
+      {item.cartUrl && (
+        <strong>منتج من سلة مشتركة · راجعي المقاس واللون والكمية</strong>
+      )}
       {!analysis && !failure && (
         <p role="status">
           في قائمة التحليل: مراجعة الرابط والمكتبة واقتراح السعر…
