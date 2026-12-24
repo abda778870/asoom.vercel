@@ -56,7 +56,7 @@ test("Screen-only violet theme preserves paper and layout at 360/768/1366", { ti
       await page.route("**/*", r => r.abort());
       await page.setContent('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>');
       await page.addStyleTag({content:base});
-      const theme = await page.addStyleTag({content:""});
+      const theme = await page.addStyleTag({content:"/* screen palette */"});
       await page.addStyleTag({content:route + "\n* { transition: none !important; animation: none !important; }"});
       await page.addScriptTag({content:bundle.outputFiles[0].text});
       await page.waitForSelector(".auth-submit", {state:"attached", timeout:5000});
