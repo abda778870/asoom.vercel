@@ -260,6 +260,10 @@ export async function operationsHttp(
       const { sheinConnectPlan } = await import("./shein-connect");
       return reply(sheinConnectPlan(await readState(), s.profile));
     }
+    if (path === "purchase-basket")
+      return await (
+        await import("./purchase-journey")
+      ).basketHttp(request, s.profile);
     if (path === "purchase-journey")
       return await (
         await import("./purchase-journey")

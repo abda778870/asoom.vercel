@@ -9,7 +9,7 @@ import {
 import { body, reply } from "./http";
 import { readState, transact } from "./store";
 import { text } from "./service";
-import type { Profile } from "../domain";
+import { canManageWork, type Profile } from "../domain";
 export type PurchaseJourney = {
   version: number;
   currentId: string;
@@ -43,7 +43,7 @@ export function shoppingList(
   actor: Profile,
 ) {
   const overview = purchaseOverview(state, actor);
-  if (actor.role !== "admin") return overview;
+  if (!canManageWork(actor)) return overview;
   const saved = state.purchaseJourneys?.[actor.id];
   const buckets = new Map<
     string,
@@ -72,16 +72,44 @@ export function shoppingList(
       else {
         const id = ticket(found.g, found.o);
         basket.lines.push(id);
-        if (saved?.cart?.[id]) basket.blocked = true;
+        if (
+          Object.values(state.purchaseJourneys ?? {}).some((j) => j.cart?.[id])
+        )
+          basket.blocked = true;
         basket.count += found.o.quantity;
       }
       buckets.set(key, basket);
     }
   }
-  const sharedBaskets = [...buckets.values()]
-    .filter((b) => !b.blocked && b.lines.length)
-    .map(({ url, lines, count }) => ({ url, lines, count }));
-
+  const linked = new Map<string, string>();
+  const sharedBaskets = Array.from(buckets.entries()).flatMap(([code, b]) => {
+    if (b.blocked || !b.lines.length) return [];
+    const id = createHash("sha256").update(code).digest("hex");
+    const signature = createHash("sha256")
+      .update(JSON.stringify([...b.lines].sort()))
+      .digest("hex");
+    const action = state.basketActions?.[id];
+    const status = action?.status ?? "ready";
+    for (const key of b.lines) linked.set(key, status);
+    return [
+      {
+        id,
+        signature,
+        lines: b.lines,
+        count: b.count,
+        status,
+        version: action?.version ?? 0,
+        at: action?.at,
+        canConfirm:
+          status === "held" &&
+          action?.actor === actor.id &&
+          signature === action.signature,
+        canRelease:
+          status === "held" &&
+          (action?.actor === actor.id || actor.role === "admin"),
+      },
+    ];
+  });
   return {
     ...overview,
     sharedBaskets,
@@ -91,14 +119,70 @@ export function shoppingList(
       owners: group.owners.map((o) => {
         if (!o.eligible) return o;
         const key = ticket(group, o);
+        if (actor.role !== "admin" && !linked.has(key)) return o;
         return {
           ...o,
           ticket: key,
-          cartStatus: saved?.cart?.[key] ?? "pending",
+          basket: linked.has(key),
+          cartStatus:
+            linked.get(key) === "added"
+              ? ("added" as const)
+              : (saved?.cart?.[key] ?? "pending"),
         };
       }),
     })),
   };
+}
+export async function basketHttp(request: Request, actor: Profile) {
+  if (!actor.active || !canManageWork(actor) || request.method !== "POST")
+    throw Error("FORBIDDEN");
+  const p = await body(request),
+    id = text(p.id, 64);
+  let url = "";
+  const result = await transact(
+    actor,
+    text(p.operationId, 100),
+    p,
+    "purchase.basket",
+    id,
+    (state) => {
+      const list = shoppingList(state, actor);
+      const basket =
+        "sharedBaskets" in list && list.sharedBaskets.find((b) => b.id === id);
+      if (
+        !basket ||
+        basket.signature !== p.signature ||
+        basket.version !== p.version
+      )
+        throw Error("REVISION_CONFLICT");
+      let status: "ready" | "held" | "added";
+      if (p.action === "open" && basket.status === "ready") {
+        for (const flow of Object.values(state.flows)) {
+          const value = Object.values(flow.sharedCarts ?? {}).find(
+            (v) => createHash("sha256").update(cartKey(v)).digest("hex") === id,
+          );
+          if (value) {
+            url = sharedCart(value);
+            break;
+          }
+        }
+        if (!url) throw Error("INVALID_SHARED_CART");
+        status = "held";
+      } else if (p.action === "confirm" && basket.canConfirm) status = "added";
+      else if (p.action === "release" && basket.canRelease) status = "ready";
+      else throw Error("REVISION_CONFLICT");
+      (state.basketActions ??= {})[id] = {
+        status,
+        actor: actor.id,
+        version: basket.version + 1,
+        at: new Date().toISOString(),
+        signature: basket.signature,
+      };
+      return { status };
+    },
+  );
+  // The cached operation result never reissues the external URL.
+  return reply({ ...result, ...(url ? { url } : {}) });
 }
 export async function journeyHttp(request: Request, actor: Profile) {
   if (!actor.active || actor.role !== "admin") throw Error("FORBIDDEN");
@@ -149,6 +233,12 @@ export async function journeyHttp(request: Request, actor: Profile) {
         if (p.version !== current.version) throw Error("REVISION_CONFLICT");
         const groups = purchaseOverview(state, actor).groups;
         if (p.ticket !== undefined) {
+          const list = shoppingList(state, actor);
+          if (
+            "sharedBaskets" in list &&
+            list.sharedBaskets.some((b) => b.lines.some((k) => k === p.ticket))
+          )
+            throw Error("BASKET_ACTION_REQUIRED");
           const keys = new Set(
             groups.flatMap((g) =>
               g.owners.filter((o) => o.eligible).map((o) => ticket(g, o)),

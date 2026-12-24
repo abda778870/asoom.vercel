@@ -98,6 +98,68 @@ test(
         },
       }),
     );
+    const single = ok(
+      await call("intake/admin/invite", "POST", { customerId }),
+    ).body;
+    const guest = ok(
+      await call("intake/customer/exchange", "POST", {
+        token: single.path.split("#token=")[1],
+      }),
+    );
+    const singleCred = {
+      cookie: guest.cookie!.split(";")[0],
+      csrf: guest.body.csrf,
+    };
+    const only = {
+      cartUrl: "https://onelink.shein.com/64/basket1?shc=2_demoOnly",
+      id: randomUUID(),
+    };
+    ok(await call("intake/customer/item", "POST", only, singleCred));
+    assert.notEqual(
+      (
+        await call(
+          "intake/customer/item",
+          "POST",
+          { ...only, id: randomUUID() },
+          singleCred,
+        )
+      ).status,
+      200,
+    );
+    ok(await call("intake/customer/submit", "POST", {}, singleCred));
+    const ids = { requestId: single.requestId, itemId: only.id };
+    assert.notEqual(
+      (
+        await call("intake/admin/price", "POST", {
+          ...ids,
+          name: "unreviewed",
+          unitPrice: "10",
+          currency: "SAR",
+        })
+      ).status,
+      200,
+    );
+    const line = { name: "فستان", size: "M", color: "أحمر", quantity: 2 };
+    assert.notEqual(
+      (
+        await call("intake/admin/basket-review", "POST", {
+          ...ids,
+          lines: [line, line],
+        })
+      ).status,
+      200,
+    );
+    ok(
+      await call("intake/admin/basket-review", "POST", {
+        ...ids,
+        lines: [line, { ...line, size: "L", quantity: 1 }],
+      }),
+    );
+    const items = ok(await call("intake/admin/request/" + single.requestId))
+      .body.items;
+    assert.equal(items.length, 2);
+    assert.equal(items[0].quantity, 2);
+    assert.equal(items[1].size, "L");
     const invite = ok(
       await call("intake/admin/invite", "POST", { customerId }),
     );
@@ -193,7 +255,7 @@ test(
           ...extraction,
           id: itemId,
           uploadId: itemId,
-          name: "وشاح",
+          name: "",
           cartUrl: "https://onelink.shein.com/64/test12?shc=2_testCart",
           url: "https://ar.shein.com/Dress-p-123456.html",
           quantity: 2,
@@ -203,6 +265,16 @@ test(
       ),
     );
     ok(await call("intake/customer/submit", "POST", {}, cc));
+    const review = {
+      requestId: invite.body.requestId,
+      itemId,
+      lines: [{ name: "وشاح", size: "22(3XL)", color: "أزرق", quantity: 2 }],
+    };
+    ok(await call("intake/admin/basket-review", "POST", review));
+    assert.notEqual(
+      (await call("intake/admin/basket-review", "POST", review)).status,
+      200,
+    );
     ok(
       await call("intake/admin/price", "POST", {
         requestId: invite.body.requestId,
@@ -392,10 +464,35 @@ test(
     }
     const overview = ok(await call("purchase-overview")).body;
     assert.equal(overview.sharedBaskets[0].count, 2);
+    const basket = overview.sharedBaskets[0];
+    assert.equal(basket.url, undefined);
+    const action = (action: string, version: number) =>
+      call("purchase-basket", "POST", {
+        action,
+        id: basket.id,
+        signature: basket.signature,
+        version,
+        operationId: randomUUID(),
+      });
+    const race = await Promise.all([action("open", 0), action("open", 0)]);
+    assert.equal(race.filter((r) => r.status === 200).length, 1);
     assert.equal(
-      overview.sharedBaskets[0].url,
+      race.find((r) => r.status === 200)?.body.url,
       "https://onelink.shein.com/64/test12?shc=2_testCart",
     );
+    assert.equal(
+      ok(await call("purchase-overview")).body.sharedBaskets[0].status,
+      "held",
+    );
+    ok(await action("release", 1));
+    assert.notEqual((await action("open", 0)).status, 200);
+    ok(await action("open", 2));
+    ok(await action("confirm", 3));
+    assert.equal(
+      ok(await call("purchase-overview")).body.sharedBaskets[0].status,
+      "added",
+    );
+    assert.notEqual((await action("open", 4)).status, 200);
     const group = overview.groups.find((g: { owners: { orderId: string }[] }) =>
       g.owners.some((o) => o.orderId === orderId),
     );

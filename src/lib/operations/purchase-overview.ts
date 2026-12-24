@@ -6,6 +6,7 @@ import { exactVariantKey, variantFromDetails } from "../intake/variant";
 import { exact, display } from "./service";
 import { units } from "../v2/exact-money";
 export type PurchaseOwner = {
+  basket?: boolean;
   ticket?: string;
   cartStatus?: "added" | "unavailable" | "pending";
   orderId: string;

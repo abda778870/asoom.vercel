@@ -79,8 +79,8 @@ export default function IntakeProductCard({
           <div className="shared-basket">
             <strong>سلة شي إن المشتركة</strong>
             <small>
-              أدخلي اسم القطعة ومقاسها ولونها وكميتها. لا تُستورد محتويات السلة
-              تلقائيًا.
+              يمكنك حفظ الرابط كما هو. لإدخال التفاصيل بنفسك، أضيفي بطاقة لكل
+              قطعة.
             </small>
             {onPhoto && !item.file && (
               <label>
@@ -116,7 +116,9 @@ export default function IntakeProductCard({
             disabled={disabled}
             onChange={(e) => field("name", e.target.value)}
             placeholder={
-              item.cartUrl ? "اسم القطعة مطلوب" : "اختياري — مثل فستان صيفي"
+              item.cartUrl
+                ? "اختياري عند إرسال السلة كاملة"
+                : "اختياري — مثل فستان صيفي"
             }
           />
         </label>

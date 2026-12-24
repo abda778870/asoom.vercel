@@ -64,6 +64,16 @@ export type Flow = {
   excessMinor: string;
 };
 export type State = {
+  basketActions?: Record<
+    string,
+    {
+      version: number;
+      status: "ready" | "held" | "added";
+      actor: string;
+      at: string;
+      signature: string;
+    }
+  >;
   purchaseJourneys?: Record<
     string,
     import("./purchase-journey").PurchaseJourney

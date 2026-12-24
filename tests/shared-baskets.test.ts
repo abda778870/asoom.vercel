@@ -92,8 +92,8 @@ function sample() {
     return r;
   };
   assert.deepEqual(
-    get().sharedBaskets.map((x) => x.url),
-    [second],
+    get().sharedBaskets.map((x) => x.count),
+    [2],
   );
   state.data.payments[2].amount = 100;
   const result = get();
@@ -113,8 +113,8 @@ function sample() {
     },
   };
   assert.deepEqual(
-    get().sharedBaskets.map((x) => x.url),
-    [second],
+    get().sharedBaskets.map((x) => x.count),
+    [2],
   );
   return result;
 }
@@ -147,12 +147,41 @@ test(
         const c = await b.newContext({ ...devices[device] });
         const p = await c.newPage();
         p.setDefaultTimeout(6000);
+        let openedOnce = false,
+          confirmed = false;
         await c.route("**/*", (r) => {
           const url = r.request().url();
+          if (url.endsWith("/workspace"))
+            return r.fulfill({ json: { csrf: "mock" } });
+          if (url.endsWith("/purchase-basket")) {
+            const body = r.request().postDataJSON();
+            assert.equal(body.id, result.sharedBaskets[0].id);
+            if (body.action === "open") {
+              openedOnce = true;
+              return r.fulfill({ json: { url: first } });
+            }
+            if (body.action === "confirm") {
+              confirmed = true;
+              return r.fulfill({ json: { status: "added" } });
+            }
+          }
           if (url === first || url === second)
             return r.fulfill({ body: "isolated", contentType: "text/html" });
           if (url === "https://local.invalid/api/operations/purchase-overview")
-            return r.fulfill({ json: result });
+            return r.fulfill({
+              json: {
+                ...result,
+                sharedBaskets: result.sharedBaskets.map((x, i) =>
+                  i || !openedOnce
+                    ? x
+                    : {
+                        ...x,
+                        status: confirmed ? "added" : "held",
+                        canConfirm: !confirmed,
+                      },
+                ),
+              },
+            });
           if (url === "https://local.invalid/")
             return r.fulfill({
               contentType: "text/html",
@@ -165,10 +194,10 @@ test(
         });
         await p.goto("https://local.invalid/");
         await p.addScriptTag({ content: js });
-        const links = p.getByRole("link", { name: "فتح السلة المشتركة" });
+        const links = p.getByRole("button", { name: "فتح السلة المشتركة" });
         await links.nth(1).waitFor();
         assert.equal(await links.count(), 2);
-        assert.equal(await links.first().getAttribute("href"), first);
+
         await p.locator(".shared-basket summary").first().click();
         assert.ok(
           await p.evaluate(
@@ -179,16 +208,12 @@ test(
         const opened = c.waitForEvent("page", { timeout: 6000 });
         await links.first().click();
         const next = await opened;
-        await next.waitForLoadState();
-        assert.equal(next.url(), first);
-        let warned = false;
-        p.once("dialog", async (dialog) => {
-          warned = dialog.message().includes("سبق فتح");
-          await dialog.dismiss();
-        });
-        await links.first().click();
-        assert.ok(warned);
-        assert.equal(c.pages().length, 2);
+        await next.waitForURL(first);
+        await next.close();
+        p.once("dialog", (dialog) => void dialog.accept());
+        await p.getByText("تأكيد إضافة الكل", { exact: true }).click();
+        await p.getByText(/تم تأكيد الإضافة إلى شي إن/).waitFor();
+        assert.equal(await links.count(), 1);
         await c.close();
       }
     } finally {

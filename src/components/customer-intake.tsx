@@ -228,6 +228,14 @@ export default function CustomerIntake() {
       }
       if (!item.cartUrl) continue;
       const key = cartLineKey(item);
+      if (
+        !key &&
+        ![...queue.current, ...(data?.items ?? [])].some(
+          (i) =>
+            i.id !== item.id && cartKey(i.cartUrl) === cartKey(item.cartUrl),
+        )
+      )
+        continue;
       if (!key) {
         setMessage("أدخلي اسم كل منتج في السلة المشتركة.");
         return;
@@ -595,8 +603,8 @@ export default function CustomerIntake() {
               </ol>
               <h2>أضيفي سلة شي إن أو روابط أو صورًا</h2>
               <p>
-                الصقي رابط السلة ثم أضيفي بطاقة لكل منتج فيها. يمكنك الجمع بين
-                السلال والمنتجات المنفردة.
+                يكفي لصق رابط السلة وحده. سنراجع القطع قبل إصدار الفاتورة. يمكنك
+                الجمع بين السلال والمنتجات المنفردة.
               </p>
               <form
                 onSubmit={async (e) => {

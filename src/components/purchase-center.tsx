@@ -9,7 +9,17 @@ import type {
   PurchaseVariant,
   PurchaseOwner,
 } from "@/lib/operations/purchase-overview";
-type Basket = { url: string; lines: string[]; count: number };
+type Basket = {
+  id: string;
+  signature: string;
+  status: "ready" | "held" | "added";
+  version: number;
+  canConfirm: boolean;
+  canRelease: boolean;
+  at?: string;
+  lines: string[];
+  count: number;
+};
 export default function PurchaseCenter({
   production,
   data,
@@ -65,6 +75,65 @@ export default function PurchaseCenter({
       sequence.current++;
     };
   }, [data, load]);
+  useEffect(() => {
+    function refresh() {
+      if (!document.hidden && !lock.current) void load();
+    }
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load]);
+  async function changeBasket(
+    b: Basket,
+    action: "open" | "confirm" | "release",
+  ) {
+    if (lock.current || loading) return;
+    if (
+      action !== "open" &&
+      !window.confirm(
+        action === "confirm"
+          ? "تأكدتِ من إضافة جميع القطع بالكميات الصحيحة؟ سيُغلق رابط السلة على كل الأجهزة."
+          : "تأكدتِ من عدم إضافة أي قطعة وأغلقتِ رابط شي إن؟ ستتاح السلة مجددًا للجميع.",
+      )
+    )
+      return;
+    lock.current = true;
+    setSaving(true);
+    const tab = action === "open" ? window.open("about:blank", "_blank") : null;
+    if (tab) tab.opener = null;
+    try {
+      const r = await smartApi<{ url?: string }>(
+        production,
+        "purchase-basket",
+        "POST",
+        {
+          id: b.id,
+          version: b.version,
+          signature: b.signature,
+          action,
+          operationId: crypto.randomUUID(),
+        },
+      );
+      if (action === "open") {
+        if (!r.url) throw Error();
+        if (tab && !tab.closed) tab.location.replace(r.url);
+        else window.location.assign(r.url);
+      }
+      await load();
+    } catch {
+      tab?.close();
+      await load();
+      setMessage(
+        "تغيّرت حالة السلة أو تعذّر التأكيد. راجعي حالتها قبل المتابعة.",
+      );
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
   async function mark(
     o: PurchaseOwner,
     status: NonNullable<PurchaseOwner["cartStatus"]>,
@@ -199,12 +268,14 @@ export default function PurchaseCenter({
               .map((o) => ({ o, g })),
           );
           return (
-            <article className="shared-basket" key={b.url}>
+            <article className="shared-basket" key={b.id}>
               <strong>
-                سلة مشتركة {i + 1} · {b.count} قطعة
+                سلة{" "}
+                {[...new Set(rows.map(({ o }) => o.customerName))].join("، ")} (
+                {i + 1}) · {b.count} قطعة
               </strong>
               <details>
-                <summary>مراجعة القطع والعميلات</summary>
+                <summary>المقاسات والألوان والكميات</summary>
                 {rows.map(({ o, g }) => (
                   <p key={o.ticket}>
                     {o.customerName} · #{o.orderNumber} · {g.name} ·{" "}
@@ -213,36 +284,46 @@ export default function PurchaseCenter({
                   </p>
                 ))}
               </details>
-              <small>
-                طابقي جميع القطع والكميات قبل اختيار «إضافة الكل» داخل شي إن. لا
-                تكرري الإضافة عند فتح الرابط مجددًا.
-              </small>
-              {!saving && (
-                <a
-                  className="btn primary"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => {
-                    const key = "asoom-opened-" + b.lines[0];
-                    try {
-                      if (
-                        sessionStorage.getItem(key) &&
-                        !window.confirm(
-                          "سبق فتح هذه السلة. راجعي عربة شي إن لتجنب تكرار الإضافة. هل تريدين فتحها مجددًا؟",
-                        )
-                      ) {
-                        event.preventDefault();
-                        return;
-                      }
-                      sessionStorage.setItem(key, "1");
-                    } catch {
-                      /* Keep the external link usable without browser storage. */
-                    }
-                  }}
-                  href={b.url}
-                >
-                  فتح السلة المشتركة
-                </a>
+              {b.status === "ready" ? (
+                <>
+                  <small>
+                    بعد الفتح اختاري «إضافة الكل» في شي إن، ثم عودي للتأكيد.
+                  </small>
+                  <button
+                    className="btn primary"
+                    disabled={saving}
+                    onClick={() => void changeBasket(b, "open")}
+                  >
+                    فتح السلة المشتركة
+                  </button>
+                </>
+              ) : b.status === "added" ? (
+                <strong>
+                  تم تأكيد الإضافة إلى شي إن ·{" "}
+                  {b.at && new Date(b.at).toLocaleString("ar")}
+                </strong>
+              ) : (
+                <>
+                  <strong>قيد المتابعة · محجوزة على جميع الأجهزة</strong>
+                  {b.canConfirm && (
+                    <button
+                      className="btn primary"
+                      disabled={saving}
+                      onClick={() => void changeBasket(b, "confirm")}
+                    >
+                      تأكيد إضافة الكل
+                    </button>
+                  )}
+                  {b.canRelease && (
+                    <button
+                      className="btn secondary"
+                      disabled={saving}
+                      onClick={() => void changeBasket(b, "release")}
+                    >
+                      لم تتم الإضافة · تحرير السلة
+                    </button>
+                  )}
+                </>
               )}
             </article>
           );
@@ -283,7 +364,7 @@ export default function PurchaseCenter({
                   </strong>
                 </div>
               </div>
-              {eligible.length > 0 && (
+              {eligible.some((o) => !o.basket) && (
                 <div className="bag-links">
                   {g.url ? (
                     <>
@@ -317,7 +398,7 @@ export default function PurchaseCenter({
                   {o.pendingPurchase > 0 && (
                     <p>محجوز ينتظر الشراء: {o.pendingPurchase}</p>
                   )}
-                  {o.eligible && o.ticket && (
+                  {o.eligible && o.ticket && !o.basket && (
                     <label className="bag-mark">
                       حالة السلة
                       <select

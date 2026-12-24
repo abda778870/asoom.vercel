@@ -26,6 +26,7 @@ type IntakePage = {
   count: number;
   items: (Partial<ProductAttributes> & {
     id: string;
+    cartUrl?: string;
     imageUrl?: string;
     url: string;
     note: string;
@@ -641,7 +642,27 @@ export default function IntegratedDesk({
                         إدارة: {i.orderId}
                       </p>
                     ) : (
-                      request.state === "submitted" && (
+                      request.state === "submitted" &&
+                      (i.cartUrl && !i.name ? (
+                        <BasketReview
+                          item={i}
+                          busy={busy}
+                          save={(lines) =>
+                            void task(async () => {
+                              await api("intake/admin/basket-review", "POST", {
+                                requestId: request.requestId,
+                                itemId: i.id,
+                                lines,
+                              });
+                              setRequest(
+                                await api(
+                                  "intake/admin/request/" + request.requestId,
+                                ),
+                              );
+                            })
+                          }
+                        />
+                      ) : (
                         <IntakeSmartReview
                           production={production}
                           requestId={request.requestId}
@@ -654,7 +675,7 @@ export default function IntegratedDesk({
                             );
                           }}
                         />
-                      )
+                      ))
                     )}
                   </article>
                 ))}
@@ -1338,4 +1359,103 @@ async function originalAuthorization(): Promise<Record<string, string>> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   if (!token) throw Error("يرجى تسجيل الدخول أولاً");
   return { Authorization: `Bearer ${token}` };
+}
+
+function BasketReview({
+  item,
+  busy,
+  save,
+}: {
+  item: IntakePage["items"][number];
+  busy: boolean;
+  save: (lines: unknown[]) => void;
+}) {
+  const [rows, setRows] = useState([0]);
+  return (
+    <form
+      className="shared-basket"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        save(
+          rows.map((i) => ({
+            name: f.get("name" + i),
+            size: f.get("size" + i),
+            color: f.get("color" + i),
+            quantity: f.get("quantity" + i),
+          })),
+        );
+      }}
+    >
+      <a
+        className="btn secondary"
+        target="_blank"
+        rel="noopener noreferrer"
+        href={item.cartUrl}
+      >
+        معاينة السلة للتسعير
+      </a>
+      <small>
+        راجعي السلة دون إضافة للشراء. أدخلي كل مقاس ولون في صف مستقل.
+      </small>
+      {rows.map((i, n) => (
+        <fieldset key={i} disabled={busy}>
+          <legend>القطعة {n + 1}</legend>
+          <label>
+            المنتج
+            <input name={"name" + i} required maxLength={160} />
+          </label>
+          <label>
+            المقاس
+            <input
+              name={"size" + i}
+              required
+              maxLength={80}
+              defaultValue={i === 0 ? item.size : ""}
+            />
+          </label>
+          <label>
+            اللون
+            <input
+              name={"color" + i}
+              required
+              maxLength={80}
+              defaultValue={i === 0 ? item.color : ""}
+            />
+          </label>
+          <label>
+            الكمية
+            <input
+              name={"quantity" + i}
+              required
+              type="number"
+              min="1"
+              max="1000000"
+              defaultValue={i === 0 ? item.quantity : 1}
+            />
+          </label>
+          {n > 0 && (
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => setRows(rows.filter((k) => k !== i))}
+            >
+              إزالة
+            </button>
+          )}
+        </fieldset>
+      ))}
+      <button
+        className="btn secondary"
+        type="button"
+        disabled={busy || rows.length >= 100}
+        onClick={() => setRows([...rows, Math.max(...rows) + 1])}
+      >
+        إضافة قطعة
+      </button>
+      <button className="btn primary" disabled={busy}>
+        تثبيت القطع للتسعير
+      </button>
+    </form>
+  );
 }

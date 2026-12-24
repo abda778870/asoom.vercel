@@ -1,4 +1,4 @@
-import { sharedCart, cartLineKey } from "../intake/shared-cart";
+import { sharedCart, cartKey, cartLineKey } from "../intake/shared-cart";
 import { supplierCard, customerQuote } from "./customer-product";
 import { supplierAnalysisBudget } from "../server/work-budget";
 import { canonicalProduct } from "./product-intelligence";
@@ -151,6 +151,70 @@ export async function intakeAdmin(
       }),
     );
   }
+  if (path === "basket-review" && request.method === "POST") {
+    const p = await body(request),
+      requestId = identifier(p.requestId),
+      itemId = identifier(p.itemId);
+    const lines = p.lines;
+    if (!Array.isArray(lines) || !lines.length || lines.length > 100)
+      throw Error("INVALID_LINES");
+    await db.transaction(async (tx) => {
+      const req = await tx.query<{ state: string }>(
+        "select state from intake_requests where id=$1 for update",
+        [requestId],
+      );
+      if (req.rows[0]?.state !== "submitted")
+        throw Error("SUBMIT_REQUEST_FIRST");
+      const row = (
+        await tx.query<{ body: Record<string, unknown> }>(
+          "select body from intake_items where request_id=$1 and id=$2 and pricing is null and order_id is null for update",
+          [requestId, itemId],
+        )
+      ).rows[0];
+      const cartUrl = sharedCart(row?.body.cartUrl);
+      if (!row || !cartUrl || row.body.name)
+        throw Error("CART_ALREADY_REVIEWED");
+      const keys = new Set<string>();
+      for (const [n, line] of lines.entries()) {
+        const name = text(line.name, 160),
+          size = text(line.size, 80),
+          color = text(line.color, 80),
+          quantity = Number(line.quantity);
+        if (
+          !Number.isSafeInteger(quantity) ||
+          quantity < 1 ||
+          quantity > 1000000
+        )
+          throw Error("INVALID_QUANTITY");
+        const key = cartLineKey({ cartUrl, name, size, color });
+        if (!key || keys.has(key)) throw Error("DUPLICATE_CART_PRODUCT");
+        keys.add(key);
+        const product = {
+          ...(n === 0 ? row.body : { url: "", uploadId: "", note: "" }),
+          name,
+          color,
+          size,
+          quantity,
+          cartUrl,
+        };
+        if (!n)
+          await tx.query(
+            "update intake_items set body=$1 where request_id=$2 and id=$3",
+            [JSON.stringify(product), requestId, itemId],
+          );
+        else
+          await tx.query(
+            "insert into intake_items(id,request_id,body) values($1,$2,$3)",
+            [randomUUID(), requestId, JSON.stringify(product)],
+          );
+      }
+      await tx.query(
+        "insert into audit(actor,action,target) values($1,$2,$3)",
+        [actor.id, "intake.basket.review", itemId],
+      );
+    });
+    return reply({ confirmed: true });
+  }
   if (path === "price" && request.method === "POST") {
     const p = await body(request),
       requestId = identifier(p.requestId),
@@ -185,6 +249,7 @@ export async function intakeAdmin(
           [requestId, itemId],
         )
       ).rows[0];
+      if (row?.body.cartUrl && !row.body.name) throw Error("REVIEW_CART_FIRST");
       if (row && extracted) {
         const product = { ...row.body };
         for (const key of [
@@ -951,14 +1016,20 @@ export async function intakeCustomer(request: Request, segments: string[]) {
         url: productLink(p.url),
         cartUrl,
       });
-      if (!key) throw Error("CART_PRODUCT_NAME_REQUIRED");
+
       const others = await tx.query<{
         body: Parameters<typeof cartLineKey>[0];
       }>(
         "select body from intake_items where request_id=$1 and id<>$2 and body->>'cartUrl' is not null",
         [id, itemId],
       );
-      if (others.rows.some((row) => cartLineKey(row.body) === key))
+      if (
+        others.rows.some(
+          ({ body }) =>
+            cartKey(body.cartUrl) === cartKey(cartUrl) &&
+            (!key || !cartLineKey(body) || cartLineKey(body) === key),
+        )
+      )
         throw Error("DUPLICATE_CART_PRODUCT");
       return { cartUrl };
     }
