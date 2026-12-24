@@ -268,7 +268,14 @@ test(
     const review = {
       requestId: invite.body.requestId,
       itemId,
-      lines: [{ name: "وشاح", size: "22(3XL)", color: "أزرق", quantity: 2 }],
+      lines: [
+        {
+          name: "وشاح",
+          size: extraction.size,
+          color: extraction.color,
+          quantity: 2,
+        },
+      ],
     };
     ok(await call("intake/admin/basket-review", "POST", review));
     assert.notEqual(
