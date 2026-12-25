@@ -25,6 +25,7 @@ import { moneyToDecimal, units } from "../v2/exact-money";
 import { currencyExponent } from "../v2/financial-policy";
 import type { Profile } from "../domain";
 import { buildWhatsAppShare } from "../v2/notifications";
+import { intakeWhatsAppPhone } from "../intake/whatsapp-phone";
 const COOKIE = "asoom_intake";
 const CHUNK = 512 * 1024,
   FILE_LIMIT = 20 * 1024 * 1024;
@@ -143,9 +144,11 @@ export async function intakeAdmin(
       (c) => c.id === invite.rows[0]?.customer_id,
     );
     if (!c) throw Error("INVITE_EXPIRED_OR_USED");
+    const phone = intakeWhatsAppPhone(c.phone);
+    if (!phone) throw Error("INVALID_PHONE");
     return reply(
       buildWhatsAppShare({
-        phone: c.phone.replace(/^\+/, ""),
+        phone,
         message: `مرحبًا ${c.name}، أرسلي الصور والروابط في طلبك الخاص لدى ASOOM WORLDS: ${new URL(path, request.headers.get("origin")!).href}`,
         hasAttachment: false,
       }),

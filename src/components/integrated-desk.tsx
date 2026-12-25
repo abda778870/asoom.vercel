@@ -7,7 +7,8 @@ import IntakeArchiveStatus from "./intake-archive-status";
 import CopyShare from "./copy-share";
 import IntakeSmartReview from "./intake-smart-review";
 import type { ProductAttributes } from "@/lib/intake/product";
-import type { AppData, Profile } from "@/lib/domain";
+import { uid, type AppData, type Customer, type Profile } from "@/lib/domain";
+import { intakeWhatsAppPhone } from "@/lib/intake/whatsapp-phone";
 import type { OperationAction } from "@/lib/operations-ui";
 import type { advancedPanel } from "@/lib/operations/advanced";
 type Panel = ReturnType<typeof advancedPanel>;
@@ -61,6 +62,8 @@ export default function IntegratedDesk({
   customerId,
   focus,
   initialOrderId,
+  saveCustomer,
+  editCustomer,
 }: {
   data: AppData;
   profile: Profile;
@@ -70,6 +73,8 @@ export default function IntegratedDesk({
   customerId?: string;
   focus?: string;
   initialOrderId?: string;
+  saveCustomer?: (customer: Customer) => Promise<void>;
+  editCustomer?: (id: string) => void;
 }) {
   const [lookup, setLookup] = useState("");
   const [inbox, setInbox] = useState<Inbox>([]),
@@ -101,6 +106,14 @@ export default function IntegratedDesk({
   const [showEmpty, setShowEmpty] = useState(false);
   const [renewed, setRenewed] = useState(false);
   const [manual, setManual] = useState(false);
+  const [addingCustomer, setAddingCustomer] = useState(
+    Boolean(saveCustomer && !customerId && !data.customers.length),
+  );
+  const newCustomerId = useRef<string | null>(null);
+  const selectedCustomer = data.customers.find((c) => c.id === customer);
+  const selectedPhone = selectedCustomer
+    ? intakeWhatsAppPhone(selectedCustomer.phone)
+    : null;
   const emptyDraft = (r: Inbox[number]) =>
     r.state === "draft" && Number(r.count) === 0;
   const emptyCount = inbox.filter(emptyDraft).length;
@@ -286,51 +299,171 @@ export default function IntegratedDesk({
             className="panel invite-panel"
             hidden={!!preview || (view === "intake" && !links)}
           >
-            <label>
-              العميلة
-              <select
-                aria-label="العميلة"
-                value={customer}
-                disabled={busy}
-                onChange={(e) => {
-                  setRenewed(false);
-                  setCustomer(e.target.value);
-                  setInvite(null);
-                  setPreview(null);
-                  setManual(false);
-                  setMessage("");
+            {!addingCustomer && (
+              <>
+                <label>
+                  العميلة
+                  <select
+                    aria-label="العميلة"
+                    value={customer}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setRenewed(false);
+                      setCustomer(e.target.value);
+                      setInvite(null);
+                      setPreview(null);
+                      setManual(false);
+                      setMessage("");
+                    }}
+                  >
+                    {data.customers
+                      .filter((c) => !customerId || c.id === customerId)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {selectedCustomer && (
+                  <label>
+                    رقم واتساب العميلة
+                    <input
+                      dir="ltr"
+                      readOnly
+                      value={
+                        selectedPhone
+                          ? "+" + selectedPhone
+                          : selectedCustomer.phone
+                      }
+                    />
+                  </label>
+                )}
+                {!invite && editCustomer && selectedCustomer && (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={busy}
+                    onClick={() => editCustomer(selectedCustomer.id)}
+                  >
+                    تعديل بيانات العميلة
+                  </button>
+                )}
+                {!invite && saveCustomer && !customerId && (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      newCustomerId.current = null;
+                      setAddingCustomer(true);
+                      setMessage("");
+                    }}
+                  >
+                    عميلة جديدة
+                  </button>
+                )}
+                <button
+                  className="btn primary"
+                  disabled={busy || !selectedCustomer}
+                  hidden={!!invite}
+                  onClick={() =>
+                    void task(async () => {
+                      setRenewed(false);
+                      setInvite(
+                        await api("intake/admin/invite", "POST", {
+                          customerId: customer,
+                        }),
+                      );
+                      await refresh();
+                    })
+                  }
+                >
+                  إنشاء الرابط
+                </button>
+              </>
+            )}
+            {addingCustomer && saveCustomer && !customerId && (
+              <form
+                className="ops-action-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const fields = new FormData(event.currentTarget);
+                  const name = String(fields.get("name")).trim();
+                  const phone = intakeWhatsAppPhone(
+                    String(fields.get("phone")),
+                  );
+                  if (!name || !phone || phone.length < 9) {
+                    setMessage("أدخلي اسم العميلة ورقم واتساب صحيحًا.");
+                    return;
+                  }
+                  void task(async () => {
+                    const id = newCustomerId.current ?? uid();
+                    newCustomerId.current = id;
+                    await saveCustomer({
+                      id,
+                      name,
+                      phone,
+                      city: "",
+                      tag: "trusted",
+                    });
+                    setCustomer(id);
+                    setAddingCustomer(false);
+                    newCustomerId.current = null;
+                    setRenewed(false);
+                    setInvite(
+                      await api("intake/admin/invite", "POST", {
+                        customerId: id,
+                      }),
+                    );
+                    await refresh();
+                  });
                 }}
               >
-                {data.customers
-                  .filter((c) => !customerId || c.id === customerId)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <button
-              className="btn primary"
-              disabled={busy || !customer}
-              hidden={!!invite}
-              onClick={() =>
-                void task(async () => {
-                  setRenewed(false);
-                  setInvite(
-                    await api("intake/admin/invite", "POST", {
-                      customerId: customer,
-                    }),
-                  );
-                  await refresh();
-                })
-              }
-            >
-              إنشاء الرابط
-            </button>
+                <h3>عميلة جديدة</h3>
+                <label>
+                  اسم العميلة
+                  <input name="name" required maxLength={100} disabled={busy} />
+                </label>
+                <label>
+                  رقم الواتساب
+                  <input
+                    name="phone"
+                    type="tel"
+                    dir="ltr"
+                    placeholder="77xxxxxxx أو +96777xxxxxxx"
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <button className="btn primary" disabled={busy}>
+                  حفظ العميلة وإنشاء الرابط
+                </button>
+                <button
+                  type="button"
+                  className="back-link"
+                  disabled={busy}
+                  onClick={() => {
+                    setAddingCustomer(false);
+                    newCustomerId.current = null;
+                    setMessage("");
+                  }}
+                >
+                  اختيار عميلة موجودة
+                </button>
+              </form>
+            )}
             {invite && (
               <div className="invite-result">
                 <strong>{invite.customerName}</strong>
+                <p>
+                  واتساب:{" "}
+                  <bdi>
+                    {intakeWhatsAppPhone(invite.phone)
+                      ? "+" + intakeWhatsAppPhone(invite.phone)
+                      : invite.phone}
+                  </bdi>
+                </p>
                 <p>للفتح خلال ٧ أيام · الجلسة ٧ أيام</p>
                 <div className="invite-actions">
                   <button
@@ -393,6 +526,10 @@ export default function IntegratedDesk({
                     إيقاف الرابط
                   </button>
                 </div>
+                <small>
+                  مشاركة واتساب تفتح رسالة جاهزة للعميلة؛ اضغطي إرسال داخل
+                  واتساب.
+                </small>
                 {manual && (
                   <input
                     dir="ltr"

@@ -1040,6 +1040,8 @@ export default function SalesApp({
                     profile={profile}
                     reload={load}
                     production={productionOperations}
+                    saveCustomer={(entry) => mutate("customer", { ...entry })}
+                    editCustomer={(id) => props.open({ type: "customer", id })}
                   />
                 )}
               </>

@@ -12,6 +12,7 @@ import {
   newFlow,
   panelFor,
   executeEngine,
+  legacyCommand,
 } from "../src/lib/operations/service";
 import { businessOverview } from "../src/lib/operations/business-overview";
 import { purchaseOverview } from "../src/lib/operations/purchase-overview";
@@ -126,8 +127,17 @@ for (const width of [360, 1280]) {
           auth: request.headers().authorization,
           method: request.method(),
         });
-        if (u.pathname === "/api/data")
+        if (u.pathname === "/api/data") {
+          const input = request.postDataJSON as unknown as () => {
+            action: string;
+            payload: Record<string, unknown>;
+          };
+          const command = request.method() === "POST" ? input() : null;
+          if (command?.action === "customer") {
+            legacyCommand(state, profile, command.action, command.payload);
+          }
           return route.fulfill({ json: { data, profile } });
+        }
         if (u.pathname === "/api/operations/intelligence/library")
           return route.fulfill({ json: { count: 0, entries: [], next: null } });
         if (u.pathname === "/api/operations/intelligence/settings")
@@ -184,15 +194,21 @@ for (const width of [360, 1280]) {
               items: [],
             },
           });
-        if (u.pathname === "/api/operations/intake/admin/invite")
+        if (u.pathname === "/api/operations/intake/admin/invite") {
+          const { customerId } = request.postDataJSON() as unknown as {
+            customerId: string;
+          };
+          const selected = data.customers.find((c) => c.id === customerId);
+          assert(selected, "Invite must target a saved customer");
           return route.fulfill({
             json: {
               requestId: "item3",
               path: "/development/submit#token=" + "a".repeat(64),
-              phone: "967777000111",
-              customerName: "عميلة اختبار صناعية",
+              phone: selected.phone,
+              customerName: selected.name,
             },
           });
+        }
         if (u.pathname === "/api/operations/schedules")
           return route.fulfill({ json: { jobs: [], runs: [] } });
         if (u.pathname === "/api/operations/advanced")
@@ -409,6 +425,42 @@ for (const width of [360, 1280]) {
           await actions.getByText("إيقاف الرابط").click();
           await actions.waitFor({ state: "hidden" });
           assert(calls.some((c) => c.path.endsWith("/admin/revoke")));
+          await page
+            .getByRole("button", { name: "عميلة جديدة", exact: true })
+            .click();
+          await page
+            .getByLabel("اسم العميلة", { exact: true })
+            .fill("عميلة اختبار جديدة");
+          await page
+            .getByLabel("رقم الواتساب", { exact: true })
+            .fill("٧٧٧٠٠٠١٢٣");
+          const previousCustomerCount = data.customers.length;
+          await page
+            .getByRole("button", {
+              name: "حفظ العميلة وإنشاء الرابط",
+              exact: true,
+            })
+            .click();
+          await actions.waitFor();
+          assert.equal(data.customers.length, previousCustomerCount + 1);
+          assert.equal(data.customers.at(-1)?.phone, "967777000123");
+          assert.equal(data.customers.at(-1)?.name, "عميلة اختبار جديدة");
+          assert.equal(
+            await page.getByLabel("رقم واتساب العميلة").inputValue(),
+            "+967777000123",
+          );
+          assert.match(
+            await page.locator(".invite-result").innerText(),
+            /عميلة اختبار جديدة/,
+          );
+          const newPopup = page.waitForEvent("popup");
+          await actions.getByText("مشاركة واتساب").click();
+          const newTarget = await newPopup;
+          await newTarget.waitForURL("about:blank#whatsapp");
+          await newTarget.close();
+          page.once("dialog", (d) => void d.accept());
+          await actions.getByText("إيقاف الرابط").click();
+          await actions.waitFor({ state: "hidden" });
           await page
             .getByRole("button", { name: "الطلبات الواردة", exact: true })
             .click();

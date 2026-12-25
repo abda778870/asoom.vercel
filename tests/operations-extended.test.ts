@@ -490,6 +490,35 @@ test("extended financial transactions: excess liability, scoped wallet, approved
     403,
   );
 });
+test("customer intake shares the correct WhatsApp number for a saved Yemen local phone", async () => {
+  await login();
+  const id = randomUUID();
+  ok(
+    await call("command", "POST", {
+      action: "customer",
+      operationId: randomUUID(),
+      payload: {
+        id,
+        name: "عميلة اختبار الرابط",
+        phone: "777000123",
+        city: "",
+        tag: "trusted",
+      },
+    }),
+  );
+  const invite = await call("intake/admin/invite", "POST", { customerId: id });
+  ok(invite);
+  const share = await call("intake/admin/share", "POST", {
+    path: invite.body.path,
+  });
+  ok(share);
+  const url = new URL(share.body.url);
+  assert.equal(url.host, "wa.me");
+  assert.equal(url.pathname, "/967777000123");
+  assert.match(url.searchParams.get("text") || "", /عميلة اختبار الرابط/);
+  assert((url.searchParams.get("text") || "").includes(invite.body.path));
+  assert.equal(share.body.deliveryClaimed, false);
+});
 test("customer intake accepts >100 products, actual image bytes and resumable chunks with private paginated administration", async () => {
   await login();
   const customerId = (await readState()).data.customers[0].id,
